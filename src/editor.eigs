@@ -331,4 +331,4 @@ define editor_render(screen_w, screen_h) as:
 define editor_dispatch(ev) as:
     if _editor_root == null:
         return null
-    ui.dispatch of [_editor_root, ev]
+    ui.ui_dispatch of [_editor_root, ev]

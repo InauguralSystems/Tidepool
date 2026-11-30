@@ -588,7 +588,7 @@ loop while running == 1:
                                 if (check_button_click of [_editor_root, mx, my, f"ed_part_{pi}"]) == 1:
                                     editor_handle_part_click of [pi, _editor_spec, game]
                             # Let UI dispatch handle dropdowns/spinboxes
-                            ui.dispatch of [_editor_root, ev]
+                            ui.ui_dispatch of [_editor_root, ev]
                 elif game_state == STATE_PLAYING:
                     # HUD button clicks
                     if (check_button_click of [hud_panel, mx, my, "hud_spd"]) == 1:
@@ -603,15 +603,15 @@ loop while running == 1:
                 my is ev.y
                 if game_state == STATE_EDITOR:
                     if _editor_root != null:
-                        ui.dispatch of [_editor_root, ev]
+                        ui.ui_dispatch of [_editor_root, ev]
                 elif game_state == STATE_DIET_CHOICE:
-                    ui.dispatch of [diet_overlay, ev]
+                    ui.ui_dispatch of [diet_overlay, ev]
                 elif game_state == STATE_PAUSED:
-                    ui.dispatch of [pause_overlay, ev]
+                    ui.ui_dispatch of [pause_overlay, ev]
                 elif game_state == STATE_GAME_OVER:
-                    ui.dispatch of [gameover_overlay, ev]
+                    ui.ui_dispatch of [gameover_overlay, ev]
                 elif game_state == STATE_PLAYING:
-                    ui.dispatch of [hud_panel, ev]
+                    ui.ui_dispatch of [hud_panel, ev]
         ev is gfx_poll of null
 
     bg_tick is bg_tick + 1
