@@ -25,6 +25,7 @@ structural="$($EIG tools/gfx_oracle.eigs 2>&1)" || {
     exit 1
 }
 printf '%s\n' "$structural"
+SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIG" tools/bolt_pixels.eigs
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

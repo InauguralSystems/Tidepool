@@ -1,0 +1,31 @@
+load_file of "../src/game.eigs"
+load_file of "../src/renderer.eigs"
+
+if not (gfx_open of [80, 60, "Electric bolt pixel check"]):
+    exit of 2
+
+scene is {
+    "world_w": 40, "world_h": 20,
+    "electric_bolts": [new_electric_bolt of [0, 0, 1, 0]],
+    "poison_clouds": [], "epic_cells": [], "part_drops": []
+}
+# Sample the beam, its bright impact and the untouched water in both paths.
+for replay in [0, 1]:
+    gfx_clear of [80, 40, 20]
+    if replay == 1:
+        draw_record_begin of null
+    draw_combat_entities of [scene, 0, 0, 80, 60]
+    if replay == 1:
+        draw_record_end of null
+        draw_replay of (draw_ops of null)
+    beam is gfx_read of [50, 30]
+    spark is gfx_read of [60, 30]
+    outside is gfx_read of [50, 40]
+    # The restored alpha blend must draw opaque black over the beam.
+    draw_point of [50, 30, 0, 0, 0]
+    after is gfx_read of [50, 30]
+    print of f"GFX ORACLE electric bolt replay={replay} beam={beam} impact={spark} outside={outside} after={after}"
+    assert of [beam[0] >= 149 and beam[0] <= 152, "beam adds light scaled by lifetime"]
+    assert of [spark[0] == 255, "impact adds the point and halo"]
+    assert of [outside[0] == 80 and after[0] == 0, "outside color and restored alpha"]
+gfx_close of null
