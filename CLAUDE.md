@@ -50,12 +50,9 @@ before/after.
 ## Toolchain
 
 EigenScript is **not** vendored in this repo; it lives in the sibling
-`../EigenScript` repo (override with `EIGS_DIR=`). **Minimum version
-v0.19.0** — the neural policy stores its weights/obs as flat shaped buffers
-(`buffer of [r, c]`, shaped `VAL_BUFFER` #275), which land there. (Background
-music needs `audio_music_*` from v0.18.0.) **CI and the devcontainer pin the
-runtime** via `.devcontainer/Dockerfile`'s `EIGS_REF` — build that ref for
-parity.
+`../EigenScript` repo (override with `EIGS_DIR=`). Build the revision in
+`.devcontainer/Dockerfile`'s `EIGS_REF` to match CI. The renderer uses
+`gfx_blend_mode` and optional alpha on line and point draws.
 
 The **Makefile** wraps the toolchain so you don't hand-manage the binary
 path. These work from any directory:
