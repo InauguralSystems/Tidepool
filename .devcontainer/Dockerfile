@@ -26,7 +26,7 @@ RUN apt-get update \
 # dlopen'd at runtime, so building gfx needs no -dev headers — only libsdl2 to
 # *run* it. eigenscript resolves its stdlib relative to the binary (../lib).
 # The bolt renderer uses the graphics blend mode and optional line/point alpha.
-ARG EIGS_REF=2312bc78957b555112d6a8085e492728f90e06d8
+ARG EIGS_REF=c23ea1744dc9fd71298d59b559174367567b1921
 RUN mkdir -p /opt/eigenscript && cd /opt/eigenscript && git init -q \
  && git remote add origin https://github.com/InauguralSystems/EigenScript.git \
  && git fetch -q --depth 1 origin "${EIGS_REF}" && git checkout -q FETCH_HEAD \
