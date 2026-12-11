@@ -444,13 +444,15 @@ define draw_creature_body(spec, sx, sy, angle, radius, tick, spikes_lvl) as:
         draw_line of [mx - floor of (lx * ms), my - floor of (ly * ms), mx + floor of (lx * ms), my + floor of (ly * ms), pal.ar, pal.ag, pal.ab]
         draw_line of [mx + floor of (fx * 2) - floor of (lx * (ms - 2)), my + floor of (fy * 2) - floor of (ly * (ms - 2)), mx + floor of (fx * 2) + floor of (lx * (ms - 2)), my + floor of (fy * 2) + floor of (ly * (ms - 2)), pal.ar, pal.ag, pal.ab]
     elif spec.mouth_type == MOUTH_JAW:
-        # V-shape jaw
+        # Translucent jaw with a bright V-shaped cutting edge.
         jaw_tip_x is mx + floor of (fx * ms)
         jaw_tip_y is my + floor of (fy * ms)
         jaw_l_x is mx - floor of (fx * ms * 0.5) + floor of (lx * ms)
         jaw_l_y is my - floor of (fy * ms * 0.5) + floor of (ly * ms)
         jaw_r_x is mx - floor of (fx * ms * 0.5) - floor of (lx * ms)
         jaw_r_y is my - floor of (fy * ms * 0.5) - floor of (ly * ms)
+        local jaw is [[jaw_tip_x, jaw_tip_y], [jaw_l_x, jaw_l_y], [jaw_r_x, jaw_r_y]]
+        draw_polygon of [jaw, pal.ar, pal.ag, pal.ab, 180]
         draw_line of [jaw_tip_x, jaw_tip_y, jaw_l_x, jaw_l_y, pal.ar, pal.ag, pal.ab]
         draw_line of [jaw_tip_x, jaw_tip_y, jaw_r_x, jaw_r_y, pal.ar, pal.ag, pal.ab]
     elif spec.mouth_type == MOUTH_PROBOSCIS:
@@ -728,6 +730,16 @@ define draw_tier_transition(game, screen_w, game_h) as:
 # HUD — background, energy bar, text readouts.
 # ============================================================
 
+# Shared by the live widget panel and the recorded gameplay frame.
+define draw_energy_readout(energy, game_h) as:
+    local color is [50, 200, 50]
+    if energy < 30:
+        color is [220, 60, 60]
+    elif energy < 60:
+        color is [220, 180, 40]
+    local face is _draw.hud_font or 2
+    draw_text of [12, game_h + 28, f"Energy {floor of energy}", color[0], color[1], color[2], face]
+
 define draw_hud(game, screen_w, game_h) as:
     # Panel with a glowing cyan accent line along the top edge.
     draw_rect of [0, game_h, screen_w, HUD_HEIGHT, 11, 15, 25, 238]
@@ -756,7 +768,7 @@ define draw_hud(game, screen_w, game_h) as:
     if fw > 4:
         draw_rrect of [tx, ty, fw, th, 6, er, eg, eb, 235]
         draw_rrect of [tx, ty, fw, 4, 4, 255, 255, 255, 45]
-    draw_text of [tx + 3, ty + th + 4, f"Energy {floor of game.energy}", 165, 195, 210, 1]
+    draw_energy_readout of [game.energy, game_h]
 
     # Stats — two rows, colour-coded.
     draw_text of [232, game_h + 7, f"Score {game.score}", 235, 240, 245, 2]

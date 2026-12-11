@@ -18,7 +18,26 @@
 # State lives in a holder dict so the recorders mutate shared dict fields
 # (always visible across modules) rather than reassigning a module global.
 
-_draw is {"rec": 0, "ops": []}
+_draw is {"rec": 0, "ops": [], "polygons": true, "hud_font": null}
+
+# One face per window. A recorded text op borrows it until replay finishes.
+define draw_open_hud_font() as:
+    if _draw.hud_font != null:
+        return
+    local path is env_get of "EIGS_GFX_FONT"
+    if not path:
+        path is "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    try:
+        _draw.hud_font is gfx_font_open of [path, 12]  # lint: allow E003 -- optional on older runtimes
+    catch err:
+        # Older runtime, missing SDL2_ttf, or an unreadable/invalid face.
+        if err.kind != "undefined_name" and err.kind != "io" and err.kind != "value":
+            throw of err
+
+define draw_close_hud_font() as:
+    if _draw.hud_font != null:
+        gfx_font_close of _draw.hud_font  # lint: allow E003 -- paired with gfx_font_open
+        _draw.hud_font is null
 
 # Begin capturing draws into a fresh list (for headless render tests).
 define draw_record_begin() as:
@@ -66,6 +85,23 @@ define draw_circle(args) as:
     else:
         gfx_circle of args
 
+# The outline is drawn separately, so it survives an older SDL or runtime.
+define _paint_polygon(args) as:
+    if _draw.polygons:
+        try:
+            gfx_polygon of args  # lint: allow E003 -- optional on older runtimes
+        catch err:
+            if err.kind == "undefined_name" or (err.kind == "io" and (contains of [err.message, "SDL_RenderGeometry unavailable"])):
+                _draw.polygons is false
+            else:
+                throw of err
+
+define draw_polygon(args) as:
+    if _draw.rec == 1:
+        append of [_draw.ops, {"op": "polygon", "a": args}]
+    else:
+        _paint_polygon of args
+
 define draw_line(args) as:
     if _draw.rec == 1:
         append of [_draw.ops, {"op": "line", "a": args}]
@@ -108,6 +144,8 @@ define draw_replay(ops) as:
             gfx_blend_mode of o.a
         elif o.op == "circle":
             gfx_circle of o.a
+        elif o.op == "polygon":
+            _paint_polygon of o.a
         elif o.op == "line":
             gfx_line of o.a
         elif o.op == "text":

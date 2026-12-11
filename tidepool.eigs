@@ -150,6 +150,8 @@ running is 1
 if not result:
     print of "Failed to open graphics window"
     running is 0
+else:
+    draw_open_hud_font of null
 
 # ============================================================
 # Game state
@@ -200,15 +202,6 @@ define update_hud(g) as:
             energy_bar.value is g.energy / 100.0
         else:
             energy_bar.value is 0
-    energy_val is ui.find_by_id of [hud_panel, "hud_energy_val"]
-    if energy_val != null:
-        energy_val.text is f"{floor of g.energy}"
-        if g.energy < 30:
-            energy_val.color is [220, 60, 60]
-        elif g.energy < 60:
-            energy_val.color is [220, 180, 40]
-        else:
-            energy_val.color is [50, 200, 50]
 
     # Score
     score_w is ui.find_by_id of [hud_panel, "hud_score"]
@@ -692,6 +685,7 @@ loop while running == 1:
             try:
                 render_world_only of [game, WINDOW_W, WINDOW_H]
                 ui.render of [hud_panel, 0, 0]
+                draw_energy_readout of [game.energy, WINDOW_H - HUD_HEIGHT]
                 # Tutorial overlay
                 draw_tutorial of [game, WINDOW_W]
                 # Toast notifications
@@ -734,6 +728,7 @@ loop while running == 1:
         frame_next is gfx_ticks of null
 
 audio_game_shutdown of null
+draw_close_hud_font of null
 gfx_close of null
 if game != null:
     print of f"Game over: {game.message}"
