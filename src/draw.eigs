@@ -29,7 +29,7 @@ define draw_record_begin() as:
 define draw_record_end() as:
     _draw.rec is 0
 
-# The captured draw-list: list of {"op": <name>, "a": <args list>}.
+# The captured draw-list: list of {"op": <name>, "a": <builtin argument>}.
 define draw_ops() as:
     return _draw.ops
 
@@ -47,7 +47,13 @@ define draw_count_of(name) as:
     return c
 
 # Recorders ----------------------------------------------------------------
-# Each takes the same arg list it would pass to gfx_*.
+# Each takes the matching gfx_* argument.
+define draw_blend_mode(mode) as:
+    if _draw.rec == 1:
+        append of [_draw.ops, {"op": "blend_mode", "a": mode}]
+    else:
+        gfx_blend_mode of mode
+
 define draw_clear(args) as:
     if _draw.rec == 1:
         append of [_draw.ops, {"op": "clear", "a": args}]
@@ -98,6 +104,8 @@ define draw_replay(ops) as:
         o is ops[i]
         if o.op == "clear":
             gfx_clear of o.a
+        elif o.op == "blend_mode":
+            gfx_blend_mode of o.a
         elif o.op == "circle":
             gfx_circle of o.a
         elif o.op == "line":

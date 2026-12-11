@@ -5,7 +5,7 @@
 # So this image carries a full EigenScript source tree at a pinned tag, builds
 # the gfx binary (a strict superset of headless — runs the headless suite fine),
 # and ships SDL2 + Xvfb so a Codespace can actually render and screenshot the
-# game. CI uses the same image for the headless suite; the tag IS the version
+# game. CI uses the same image for the headless suite; the ref IS the version
 # pin (bump EIGS_REF to move the runtime).
 FROM debian:stable-slim
 
@@ -25,10 +25,8 @@ RUN apt-get update \
 # Full EigenScript source at a pinned ref; build the gfx variant. SDL2 is
 # dlopen'd at runtime, so building gfx needs no -dev headers — only libsdl2 to
 # *run* it. eigenscript resolves its stdlib relative to the binary (../lib).
-# EIGS_REF is a tag/SHA (fetched directly, so it stays reproducible). The neural
-# policy's buffer path needs v0.19.0 or later for flat-buffer tensors (shaped
-# VAL_BUFFER, #275).
-ARG EIGS_REF=phase2-consumers-3
+# The bolt renderer uses the graphics blend mode and optional line/point alpha.
+ARG EIGS_REF=c23ea1744dc9fd71298d59b559174367567b1921
 RUN mkdir -p /opt/eigenscript && cd /opt/eigenscript && git init -q \
  && git remote add origin https://github.com/InauguralSystems/EigenScript.git \
  && git fetch -q --depth 1 origin "${EIGS_REF}" && git checkout -q FETCH_HEAD \

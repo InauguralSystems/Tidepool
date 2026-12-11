@@ -30,9 +30,8 @@ make lint     # parse-check every source
 make run      # play the game (needs the graphical binary + a display)
 ```
 
-All targets work from any directory and require EigenScript **v0.19.0+** (the
-neural policy's flat buffers; CI pins the version in `.devcontainer/Dockerfile`'s
-`EIGS_REF`).
+Use the EigenScript revision pinned in `.devcontainer/Dockerfile`'s `EIGS_REF`
+to match CI. The renderer needs additive blending and alpha for lines and points.
 
 ## Before you open a PR
 
