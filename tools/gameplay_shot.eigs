@@ -5,6 +5,7 @@ load_file of "src/game.eigs"
 load_file of "src/renderer.eigs"
 
 gfx_open of [800, 600, "Tidepool"]
+draw_open_hud_font of null
 game is new_game of [40.0, 20.0, 42]
 
 i is 0
@@ -22,4 +23,5 @@ loop while i < 250:
     gfx_poll of null
     gfx_delay of 22
     i is i + 1
+draw_close_hud_font of null
 gfx_close of null

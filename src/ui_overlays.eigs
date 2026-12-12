@@ -264,19 +264,9 @@ define build_hud_panel(screen_w, screen_h, hud_h) as:
     sep.color is [60, 80, 120]
     ui.add_child of [hud, sep]
 
-    # Energy section
-    energy_lbl is ui.label of ["hud_energy_lbl", 10, 5, "ENERGY"]
-    energy_lbl.color is [120, 120, 140]
-    energy_lbl.scale is 1
-    ui.add_child of [hud, energy_lbl]
-
-    energy_bar is ui.progress_bar of ["hud_energy_bar", 10, 16, 200, 0.5]
+    # draw_energy_readout adds the label below the bar after the panel renders.
+    energy_bar is ui.progress_bar of ["hud_energy_bar", 10, 10, 200, 0.5]
     ui.add_child of [hud, energy_bar]
-
-    energy_val is ui.label of ["hud_energy_val", 10, 32, "100"]
-    energy_val.color is [50, 200, 50]
-    energy_val.scale is 2
-    ui.add_child of [hud, energy_val]
 
     # Score badge
     score_badge is ui.badge of ["hud_score", 230, 8, "Score: 0", [60, 60, 90]]

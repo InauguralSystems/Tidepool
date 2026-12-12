@@ -259,6 +259,18 @@ draw_record_begin of null
 draw_record_end of null
 assert of [(draw_op_count of null) == 0, "record_begin starts a fresh draw-list"]
 
+jaw_spec is new_creature_spec of null
+jaw_spec.mouth_type is MOUTH_JAW
+draw_record_begin of null
+draw_creature_body of [jaw_spec, 72, 54, 0.0, 40, 0, 0]
+draw_energy_readout of [29.5, 540]
+draw_record_end of null
+jaw_ops is draw_ops of null
+assert of [jaw_ops[-4].op == "polygon", "jaw fill beneath its two edges"]
+assert of [jaw_ops[-4].a == [[[110, 54], [95, 64], [95, 44]], 100, 210, 255, 180], "jaw vertices and translucent palette"]
+assert of [jaw_ops[-3].op == "line" and jaw_ops[-2].op == "line", "jaw outline survives without geometry support"]
+assert of [jaw_ops[-1].a == [12, 568, "Energy 29", 220, 60, 60, 2], "low energy in red with the default scale"]
+
 # Isolate one bolt so the complete sequence includes both blend changes.
 bolt_scene is {"world_w": 40, "world_h": 20, "electric_bolts": [new_electric_bolt of [1, 2, 3, 4]], "poison_clouds": [], "epic_cells": [], "part_drops": []}
 for life in [15, 2]:

@@ -7,6 +7,7 @@ All notable changes to Tidepool are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- Carnivore jaws have a translucent fill. The energy readout uses a bold TrueType face when available.
 - Electric bolts light the water along their path and fade at the point of impact.
 - **Fixed-timestep catch-up accumulator.** The main loop now accumulates real
   elapsed time and steps `game_tick` in fixed `SIM_DT` increments until the

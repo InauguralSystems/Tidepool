@@ -1,0 +1,44 @@
+load_file of "../src/game.eigs"
+load_file of "../src/renderer.eigs"
+import ui
+load_file of "../src/ui_overlays.eigs"
+
+assert of [gfx_open of [800, 200, "Jaw and HUD pixel check"], "open renderer"]
+draw_open_hud_font of null
+assert of [_draw.hud_font != null, "HUD oracle needs SDL2_ttf and DejaVu Sans Bold"]
+panel is build_hud_panel of [800, 200, HUD_HEIGHT]
+creature is new_creature_spec of null
+creature.mouth_type is MOUTH_JAW
+
+for replay in [0, 1]:
+    gfx_clear of [8, 16, 32]
+    ui.render of [panel, 0, 0]
+    if replay == 1:
+        draw_record_begin of null
+    draw_creature_body of [creature, 72, 54, 0.0, 40, 0, 0]
+    draw_energy_readout of [100, 140]
+    if replay == 1:
+        draw_record_end of null
+        ops is draw_ops of null
+        assert of [ops[-1].op == "text" and ops[-1].a[6] == _draw.hud_font, "recorded HUD borrows the open face"]
+        draw_replay of ops
+
+    # Both samples are on the membrane, away from the two jaw edges.
+    inside is gfx_read of [100, 54]
+    outside is gfx_read of [100, 45]
+    assert of [inside[2] > outside[2] + 50, "blue jaw fill inside the outline"]
+
+    # Only the green energy readout occupies this part of the panel.
+    width is gfx_text_width of ["Energy 100", _draw.hud_font]
+    height is gfx_text_height of _draw.hud_font
+    ink is 0
+    for y in range of height:
+        for x in range of width:
+            pixel is gfx_read of [12 + x, 168 + y]
+            if pixel[1] > 120:
+                ink += 1
+    assert of [ink > 50, "energy readout inside the measured box"]
+    print of f"GFX ORACLE replay={replay} jaw={inside} membrane={outside} energy ink={ink}"
+
+draw_close_hud_font of null
+gfx_close of null

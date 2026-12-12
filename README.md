@@ -45,6 +45,11 @@ all EigenScript.
 Build the EigenScript revision pinned by `EIGS_REF` in
 `.devcontainer/Dockerfile`, or a newer revision. The renderer uses
 `gfx_blend_mode` and the optional alpha on `gfx_line` and `gfx_point`.
+SDL 2.0.18 or newer fills the jaws of carnivores. With SDL2_ttf, the
+energy readout uses DejaVu Sans Bold at 12 pixels. Set `EIGS_GFX_FONT` to
+choose a different TrueType file. The game can fall back to outlined jaws
+and the default text renderer. The graphics tests exercise both features
+with `libsdl2-ttf-2.0-0` and `fonts-dejavu-core` in the devcontainer.
 Background music also needs `libsdl2-mixer-2.0-0` at runtime. To use the
 current EigenScript checkout alongside this repo:
 
