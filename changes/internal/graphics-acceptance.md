@@ -1,0 +1,1 @@
+- Graphics acceptance keeps the selected EigenScript binary and waits for the gameplay frame to be presented before capture.

@@ -71,6 +71,9 @@ make shot     # regenerate the gameplay screenshot headless (needs xvfb)
 make acceptance # CI/consumer contract: lint + tests + real gfx oracle
 ```
 
+`make acceptance` reuses `$(EIGS_DIR)/src/eigenscript` for all checks and
+builds it if missing. Run `make gfx` to explicitly rebuild the runtime.
+
 Or run directly: `/path/to/EigenScript/src/eigenscript tidepool.eigs`.
 
 The repo ships a devcontainer (`.devcontainer/`) that builds a pinned EigenScript
