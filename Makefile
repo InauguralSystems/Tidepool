@@ -30,8 +30,8 @@ build:
 gfx:
 	$(MAKE) -C $(EIGS_DIR) gfx
 
-# Build the binary on first use if it is missing (so test/lint work out of
-# the box). Either build flavour lives at the same path and runs headless.
+# All acceptance checks use the same binary. The default EigenScript build
+# includes graphics, so a missing binary only needs one bootstrap.
 $(EIG):
 	$(MAKE) -C $(EIGS_DIR) build
 
@@ -75,8 +75,8 @@ run: gfx
 shot: gfx
 	tools/screenshot.sh "$(EIG)" "$(HARNESS)" "$(OUT)"
 
-# Player-visible acceptance: draw-list semantics plus a real Xvfb pixel frame.
-gfx-oracle: gfx
+# Use the selected runtime for both draw-list checks and the real Xvfb frame.
+gfx-oracle: | $(EIG)
 	tools/gfx_oracle.sh "$(EIG)"
 
 # Documented consumer/release-wave acceptance command.

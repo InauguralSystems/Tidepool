@@ -18,6 +18,7 @@ loop while i < 150:
 # continuously animated frame makes Xvfb timing part of the screenshot.
 render_game of [game, 800, 600]
 gfx_present of null
+print of "TIDEPOOL_FRAME_READY"
 i is 0
 loop while i < 250:
     gfx_poll of null
