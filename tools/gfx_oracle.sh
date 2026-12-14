@@ -28,6 +28,8 @@ printf '%s\n' "$structural"
 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIG" tools/bolt_pixels.eigs
 SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software EIGS_GFX_FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf "$EIG" tools/jaw_hud_pixels.eigs
 
+SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIG" tools/light_pixels.eigs
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 tools/screenshot.sh "$EIG" tools/gameplay_shot.eigs "$tmp/frame.png"

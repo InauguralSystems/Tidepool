@@ -1,0 +1,25 @@
+load_file of "../src/renderer.eigs"
+assert of [gfx_open of [320, 216, "Water texture"], "renderer"]
+draw_ocean_depth of [320, 216]
+plain is gfx_read of [1, 1]
+draw_open_light of null
+assert of [_draw.light != null, "water texture"]
+assert of [(gfx_image_size of _draw.light) == [320, 216], "texture dimensions"]
+draw_ocean_depth of [320, 216]
+lit is gfx_read of [1, 1]
+assert of [lit[1] > plain[1], "surface light"]
+snapshot is gfx_image_capture of [0, 0, 8, 8]
+draw_record_begin of null
+draw_ocean_depth of [320, 216]
+ops is draw_ops of null
+draw_record_end of null
+assert of [(draw_count_of of "image") == 1 and ops[-1].a[0] == _draw.light, "texture in draw list"]
+gfx_clear of [0, 0, 0]
+draw_replay of ops
+assert of [(gfx_read of [1, 1]) == lit, "replay matches immediate mode"]
+draw_image of [snapshot, 100, 100, 8, 8, 255, 0]
+assert of [(gfx_read of [101, 101]) == lit, "captured light"]
+gfx_image_free of snapshot
+draw_close_light of null
+gfx_close of null
+print of "GFX ORACLE PASS: water texture"

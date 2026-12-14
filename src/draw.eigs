@@ -18,7 +18,22 @@
 # State lives in a holder dict so the recorders mutate shared dict fields
 # (always visible across modules) rather than reassigning a module global.
 
-_draw is {"rec": 0, "ops": [], "polygons": true, "hud_font": null}
+_draw is {"rec": 0, "ops": [], "polygons": true, "hud_font": null, "light": null}
+
+# Keep the texture alive through replay. Without a decoder or asset the
+# depth gradient and animated ripples still form a complete background.
+define draw_open_light() as:
+    if _draw.light == null:
+        try:
+            _draw.light is gfx_image_load of "assets/ocean-light.png"  # lint: allow E003 -- optional on older runtimes
+        catch err:
+            if err.kind != "undefined_name" and err.kind != "io":
+                throw of err
+
+define draw_close_light() as:
+    if _draw.light != null:
+        gfx_image_free of _draw.light  # lint: allow E003 -- paired with gfx_image_load
+        _draw.light is null
 
 # One face per window. A recorded text op borrows it until replay finishes.
 define draw_open_hud_font() as:
@@ -72,6 +87,12 @@ define draw_blend_mode(mode) as:
         append of [_draw.ops, {"op": "blend_mode", "a": mode}]
     else:
         gfx_blend_mode of mode
+
+define draw_image(args) as:
+    if _draw.rec == 1:
+        append of [_draw.ops, {"op": "image", "a": args}]
+    else:
+        gfx_image_draw of args  # lint: allow E003 -- recorded only with an open texture
 
 define draw_clear(args) as:
     if _draw.rec == 1:
@@ -140,6 +161,8 @@ define draw_replay(ops) as:
         o is ops[i]
         if o.op == "clear":
             gfx_clear of o.a
+        elif o.op == "image":
+            gfx_image_draw of o.a  # lint: allow E003 -- borrows the recorded texture
         elif o.op == "blend_mode":
             gfx_blend_mode of o.a
         elif o.op == "circle":
