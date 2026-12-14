@@ -1540,8 +1540,8 @@ define load_creature(spec) as:
                 break
         if eq < 0:
             continue
-        key is substr of [line, 0, eq]
-        val is substr of [line, eq + 1, len of line]
+        key is line[:eq]
+        val is line[eq + 1:]
         match key:
             case "palette":
                 spec.palette is floor of (num of val)
