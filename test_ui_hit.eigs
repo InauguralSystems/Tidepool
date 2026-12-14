@@ -99,7 +99,7 @@ game_sites is []
 pieces is split of [tp_src, "check_button_click of ["]
 for k in range of ((len of pieces) - 1):
     piece is pieces[k + 1]
-    site_args is split of [(substr of [piece, 0, (index_of of [piece, "]"])]), ", "]
+    site_args is split of [(piece[:(index_of of [piece, "]"])]), ", "]
     if (len of site_args) != 4 or not (has_key of [root_of_var, site_args[0]]):
         fail_row of f"unparsed check_button_click site: {site_args}"
     elif site_args[1] != "mx" or site_args[2] != "my":
@@ -108,8 +108,8 @@ for k in range of ((len of pieces) - 1):
         expect of [(index_of of [tp_src, "for pi in range of 8:"]) >= 0, "the part buttons are clicked for pi in range of 8"]
         for pi in range of 8:
             append of [game_sites, f"{root_of_var[site_args[0]]}/ed_part_{pi}"]
-    elif (substr of [site_args[3], 0, 1]) == "\"":
-        append of [game_sites, f"{root_of_var[site_args[0]]}/{substr of [site_args[3], 1, (len of site_args[3]) - 2]}"]
+    elif (char_at of [site_args[3], 0]) == "\"":
+        append of [game_sites, f"{root_of_var[site_args[0]]}/{site_args[3][1:-1]}"]
     else:
         fail_row of f"unparsed check_button_click site: {site_args}"
 
