@@ -50,6 +50,8 @@ energy readout uses DejaVu Sans Bold at 12 pixels. Set `EIGS_GFX_FONT` to
 choose a different TrueType file. The game can fall back to outlined jaws
 and the default text renderer. The graphics tests exercise both features
 with `libsdl2-ttf-2.0-0` and `fonts-dejavu-core` in the devcontainer.
+The optional underwater light texture uses libpng 1.6. Without it the
+renderer keeps the depth gradient and animated ripples.
 Background music also needs `libsdl2-mixer-2.0-0` at runtime. To use the
 current EigenScript checkout alongside this repo:
 

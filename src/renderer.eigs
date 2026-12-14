@@ -70,6 +70,8 @@ define draw_ocean_depth(screen_w, game_h) as:
         k is 1.0 - t
         y is floor of (t * game_h)
         draw_rect of [0, y, screen_w, bh, floor of (BG_R + k * 7), floor of (BG_G + k * 16), floor of (BG_B + k * 28)]
+    if _draw.light != null:
+        draw_image of [_draw.light, 0, 0, screen_w, game_h, 52, 0]
 
 define draw_caustics(screen_w, game_h, tick) as:
     for i in range of 4:

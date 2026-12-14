@@ -152,6 +152,7 @@ if not result:
     running is 0
 else:
     draw_open_hud_font of null
+    draw_open_light of null
 
 # ============================================================
 # Game state
@@ -728,6 +729,7 @@ loop while running == 1:
         frame_next is gfx_ticks of null
 
 audio_game_shutdown of null
+draw_close_light of null
 draw_close_hud_font of null
 gfx_close of null
 if game != null:
