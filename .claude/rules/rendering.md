@@ -21,8 +21,8 @@ paths:
 
 ## Seeing a frame without a monitor
 
-`make shot` runs the gfx binary under Xvfb and converts the frame with
+`make shot` runs the hosted binary under Xvfb and converts the frame with
 `tools/xwd2png.py` → `docs/screenshot.png`. That's how the README screenshot
-is generated and how to iterate on the renderer headless. `make gfx` builds
-the graphical binary (dlopens SDL2 at run time — needs `libsdl2-2.0-0`
+is generated and how to iterate on the renderer headless. `make build` builds
+the hosted release (dlopens SDL2 at run time — needs `libsdl2-2.0-0`
 installed, but NO `-dev` headers to build); `test_frametime.eigs` needs it too.

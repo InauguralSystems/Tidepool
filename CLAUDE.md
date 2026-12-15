@@ -58,16 +58,15 @@ The **Makefile** wraps the toolchain so you don't hand-manage the binary
 path. These work from any directory:
 
 ```bash
-make build   # build the headless EigenScript binary (no SDL2 needed)
+make build   # build the hosted EigenScript binary (no SDL2 needed)
 make test    # headless suite (test_regressions, test_ui_hit, test_obs_stack, test_game, test_pacing)
 make lint    # parse-check every .eigs source
-make gfx     # build the graphical (SDL2) binary
 make run     # play the game (needs gfx + a display)
 make shot    # headless screenshot -> docs/screenshot.png (needs xvfb + python3-PIL)
 ```
 
 Headless is enough for every `test_*.eigs`, `train.eigs`, and
-`eval_policy.eigs`. The graphical binary is required for `tidepool.eigs`
+`eval_policy.eigs`. SDL2 is required for `tidepool.eigs`
 itself and `test_frametime.eigs`. Training/eval are run directly since they
 take args — see the neural rule (`.claude/rules/neural-training.md`).
 

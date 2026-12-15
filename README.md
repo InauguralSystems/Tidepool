@@ -57,7 +57,7 @@ current EigenScript checkout alongside this repo:
 
 ```bash
 git clone https://github.com/InauguralSystems/EigenScript.git   # ../EigenScript
-cd EigenScript && make install-gfx
+cd EigenScript && make install
 ```
 
 ## Run
@@ -67,14 +67,14 @@ The Makefile builds the right binary from `../EigenScript` (override with
 
 ```bash
 make run      # build the graphical binary and play
-make test     # build the headless binary and run the test suite
+make test     # build the hosted binary and run the test suite
 make lint     # parse-check every source
 make shot     # regenerate the gameplay screenshot headless (needs xvfb)
 make acceptance # CI/consumer contract: lint + tests + real gfx oracle
 ```
 
 `make acceptance` reuses `$(EIGS_DIR)/src/eigenscript` for all checks and
-builds it if missing. Run `make gfx` to explicitly rebuild the runtime.
+builds it if missing. Run `make build` to explicitly rebuild the runtime.
 
 Or run directly: `/path/to/EigenScript/src/eigenscript tidepool.eigs`.
 

@@ -4,11 +4,10 @@
 # (defaults to the sibling repo). Every target builds and runs against the
 # right binary regardless of the current directory — no manual EIG=… paths.
 #
-#   make build   build the headless EigenScript binary (tests/lint)
-#   make gfx      build the graphical (SDL2) binary (play/screenshot)
+#   make build   build the hosted EigenScript binary (tests/lint)
 #   make test     run the headless test suite (marker-gated, like CI)
 #   make lint     parse-check every .eigs source
-#   make run      play the game (needs the gfx binary + a display)
+#   make run      play the game (needs the hosted binary + a display)
 #   make shot     capture a screenshot headless (needs xvfb + python3-PIL)
 #   make clean    remove generated models/, saves/, *.log
 
@@ -19,16 +18,12 @@ EIG      := $(EIGS_DIR)/src/eigenscript
 HARNESS ?= tools/gameplay_shot.eigs
 OUT     ?= docs/screenshot.png
 
-.PHONY: all build gfx test lint run shot gfx-oracle acceptance clean help
+.PHONY: all build test lint run shot gfx-oracle acceptance clean help
 .DEFAULT_GOAL := help
 
-# Always (re)build the headless EigenScript binary.
+# Always (re)build the hosted EigenScript binary.
 build:
 	$(MAKE) -C $(EIGS_DIR) build
-
-# Always (re)build the graphical EigenScript binary.
-gfx:
-	$(MAKE) -C $(EIGS_DIR) gfx
 
 # All acceptance checks use the same binary. The default EigenScript build
 # includes graphics, so a missing binary only needs one bootstrap.
@@ -68,11 +63,11 @@ lint: | $(EIG)
 	if [ $$fail -eq 0 ]; then echo "lint clean"; else exit 1; fi
 
 # Play the game (graphical; needs a display).
-run: gfx
+run: build
 	"$(EIG)" tidepool.eigs
 
 # Headless screenshot via Xvfb + xwd + PIL. Override HARNESS=… OUT=… .
-shot: gfx
+shot: build
 	tools/screenshot.sh "$(EIG)" "$(HARNESS)" "$(OUT)"
 
 # Use the selected runtime for both draw-list checks and the real Xvfb frame.
@@ -88,12 +83,11 @@ clean:
 
 help:
 	@echo "Tidepool targets (EIGS_DIR=$(EIGS_DIR)):"
-	@echo "  make build   build the headless EigenScript binary"
-	@echo "  make gfx     build the graphical (SDL2) binary"
+	@echo "  make build   build the hosted EigenScript binary"
 	@echo "  make test    run the headless test suite"
 	@echo "  make lint    parse-check every source"
 	@echo "  make run     play the game (needs gfx + a display)"
 	@echo "  make shot    headless screenshot (needs xvfb + python3-PIL); HARNESS=, OUT="
-	@echo "  make gfx-oracle  verify renderer structure and a real Xvfb frame"
+	@echo "  make -f Makefile gfx-oracle  verify renderer structure and a real Xvfb frame"
 	@echo "  make acceptance lint + headless tests + gfx oracle (CI contract)"
 	@echo "  make clean   remove generated models/, saves/, *.log"

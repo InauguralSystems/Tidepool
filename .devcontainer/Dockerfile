@@ -1,12 +1,7 @@
 # Self-contained dev/CI image for Tidepool (a graphical EigenScript game).
 #
-# Unlike the pure-language consumers, Tidepool builds EigenScript's *gfx*
-# variant from a source checkout (its Makefile drives `make -C $EIGS_DIR ...`).
-# So this image carries a full EigenScript source tree at a pinned tag, builds
-# the gfx binary (a strict superset of headless — runs the headless suite fine),
-# and ships SDL2 + Xvfb so a Codespace can actually render and screenshot the
-# game. CI uses the same image for the headless suite; the ref IS the version
-# pin (bump EIGS_REF to move the runtime).
+# The hosted release runs the headless suite and the renderer.
+# The image includes SDL2 and Xvfb for screenshots and the render oracle.
 FROM debian:stable-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -25,7 +20,7 @@ RUN apt-get update \
         python3-pil \
  && rm -rf /var/lib/apt/lists/*
 
-# Full EigenScript source at a pinned ref; build the gfx variant. SDL2 is
+# Full EigenScript source at a pinned ref; build the hosted release. SDL2 is
 # dlopen'd at runtime, so building gfx needs no -dev headers — only libsdl2 to
 # *run* it. eigenscript resolves its stdlib relative to the binary (../lib).
 # The bolt renderer uses the graphics blend mode and optional line/point alpha.
@@ -33,7 +28,7 @@ ARG EIGS_REF=a327a4b3cbda1f56d1eee1cbc7a69b1b2302ac5b
 RUN mkdir -p /opt/eigenscript && cd /opt/eigenscript && git init -q \
  && git remote add origin https://github.com/InauguralSystems/EigenScript.git \
  && git fetch -q --depth 1 origin "${EIGS_REF}" && git checkout -q FETCH_HEAD \
- && make -C /opt/eigenscript gfx CC=gcc
+ && make -C /opt/eigenscript build CC=gcc
 
 ENV EIGS_DIR=/opt/eigenscript
 ENV PATH="/opt/eigenscript/src:${PATH}"
