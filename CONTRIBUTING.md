@@ -19,12 +19,12 @@ Makefile finds it automatically (override with `EIGS_DIR=`):
 
 ```
 your-workspace/
-├── EigenScript/      # the language toolchain (build with `make install-gfx`)
+├── EigenScript/      # the language toolchain (build with `make install`)
 └── Tidepool/         # this repo
 ```
 
 ```bash
-make build    # build the headless EigenScript binary
+make build    # build the hosted EigenScript binary
 make test     # run the headless test suite
 make lint     # parse-check every source
 make run      # play the game (needs the graphical binary + a display)

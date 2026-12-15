@@ -5,7 +5,7 @@
 # dumps the root window with xwd, and converts it to PNG. Used to generate
 # the README screenshot and to iterate on the renderer without a monitor.
 #
-# Usage: tools/screenshot.sh <eigenscript-gfx-binary> <harness.eigs> <out.png>
+# Usage: tools/screenshot.sh <eigenscript-binary> <harness.eigs> <out.png>
 #   env: W, H  window size (default 800x600)
 #
 # Deps: Xvfb (apt install xvfb), xwd (apt install x11-apps), python3 + PIL.

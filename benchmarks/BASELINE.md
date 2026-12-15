@@ -6,7 +6,7 @@ universal performance claims.
 ## v0.12.0 baseline — 2026-06-10
 
 EigenScript v0.12.0 (JIT Stage 5 inline matrix + temporal compile-gate),
-binary built via `make gfx` (the gfx extension is required so
+binary built via the historical graphics target (the gfx extension is required so
 `test_frametime.eigs` can resolve `gfx_clear` and run all four
 measurements).
 
@@ -32,16 +32,15 @@ Per-tick figure: ~1.7 ms/tick (game_tick alone, no render).
 
 - The first run of this session, against an `./build.sh`-produced
   minimal binary, measured 100 game ticks at **381 ms** — over 2× the
-  `make gfx` number. Same v0.12.0 source, but `./build.sh` and
-  `make gfx` use different CFLAGS (`build.sh` skips
+  the historical graphics result. Same v0.12.0 source, but `./build.sh` and
+  the historical graphics target use different CFLAGS (`build.sh` skips
   `-D_FORTIFY_SOURCE=2 -fPIE` and the matching `-pie -Wl,-z,relro,-z,now`
   LDFLAGS). Not yet root-caused; should re-test cleanly with an
   in-repo `make` binary vs `./build.sh` binary on the same workload
   before next baseline. The release CI uses `./build.sh`, so if the
   delta is real it affects shipped binaries.
 - `test_frametime.eigs` requires gfx (line 661 uses `gfx_clear`). For
-  baselining, build with `make gfx` (and restore minimal with `make`
-  after).
+  baselining, use the hosted release (`make build`).
 
 ## v0.12.0 hoist sweep — 2026-06-10
 
