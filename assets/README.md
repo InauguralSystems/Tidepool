@@ -15,3 +15,10 @@ background music additionally requires EigenScript's `audio_music_*` builtins
 `ocean-light.png` is an original RGBA texture of refracted light. A
 cosine wave with a varying phase sets its opacity, which decays with depth.
 It is released under the repository's MIT license.
+
+## Sprites
+
+Everything in `sprites/` is painted by `tools/bake_art.eigs`, an EigenScript
+program: the creatures and their parts, food, light, icons, the water and the
+title. `make art` repaints them all. To change a picture, change the script.
+They are released under the repository's MIT license.

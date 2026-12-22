@@ -1,0 +1,691 @@
+# lint: allow-file E003 -- names come from the two files loaded below
+# bake_art — paint every picture the game draws and save it as a PNG.
+#
+#     make art                                     # all of them
+#     eigenscript tools/bake_art.eigs snap title   # only names that start so
+#
+# Run it from the repository root. The pictures in assets/sprites/ are its
+# output: change a picture here, not there. Look at the result with
+# `make art-sheet`.
+#
+# A swimmer's body and its parts share one canvas, so the game draws them all
+# at the same place and turned by the same angle. Everything faces right.
+
+load_file of "gfx_png.eigs"
+load_file of "gfx_paint.eigs"
+
+TAU is 6.283185307179586
+OUT is "assets/sprites"
+
+# ---- colours -----------------------------------------------------------
+ME is {"rim": [150, 255, 240], "dark": [8, 58, 70], "bright": [38, 164, 156], "nuc0": [52, 24, 120], "nuc1": [176, 120, 255], "solid": 0.84}
+KIN is {"rim": [186, 224, 255], "dark": [18, 44, 96], "bright": [70, 124, 206], "nuc0": [96, 30, 84], "nuc1": [255, 158, 214], "solid": 0.84}
+BONE is [255, 232, 188]
+
+define wide(w, h, r) as:
+    return canvas_new of [w, h, w * 0.5, h * 0.5, r]
+
+# colour from two stops across a shape, light falling from the upper right
+define shade(c, d, from_colour, to_colour, alpha, lo, hi) as:
+    local t is v_step of [lo, hi, add of [c.x, multiply of [c.y, -0.5]]]
+    lay_blend of [c, multiply of [cover of [c, d], alpha], from_colour, to_colour, t]
+
+define outline(c, d, inset, half, colour, alpha) as:
+    lay of [c, multiply of [cover of [c, d_shell of [add of [d, inset], half]], alpha], colour]
+
+define glow(c, d, reach, alpha, colour) as:
+    lay of [c, multiply of [halo of [d, reach], alpha], colour]
+
+# only where another shape is not
+define outside(c, amount, d) as:
+    return multiply of [amount, subtract of [1.0, cover of [c, d]]]
+
+# ---- the swimmer -------------------------------------------------------
+SWIM_R is 34
+define swimmer() as:
+    local w is 2 * (floor of (SWIM_R * 1.95))
+    return wide of [w, w, SWIM_R]
+define hull(c) as:
+    return d_melt of [d_oval of [c, 0.10, 0.0, 1.0, 0.84, 0.0], d_limb of [c, -0.45, 0.0, 0.50, -2.4, 0.0, 0.20], 0.50]
+
+ORGANS is [[0.50, 0.30, 0.14, 0.11, 0.5, [150, 50, 30], [255, 150, 90]], [0.62, -0.06, 0.11, 0.08, -0.6, [160, 110, 20], [255, 224, 120]], [-0.42, 0.24, 0.13, 0.08, 0.9, [30, 90, 60], [140, 246, 170]], [0.14, 0.45, 0.15, 0.09, -0.3, [140, 40, 70], [255, 130, 150]], [-0.50, -0.20, 0.09, 0.07, 0.2, [160, 110, 20], [255, 210, 110]], [0.36, -0.46, 0.09, 0.06, 0.2, [30, 90, 60], [120, 240, 170]], [-0.24, 0.46, 0.06, 0.05, 0.0, [150, 50, 30], [255, 170, 120]], [-0.72, 0.06, 0.05, 0.04, 0.0, [30, 90, 60], [170, 255, 200]]]
+
+define paint_body(k) as:
+    local c is swimmer of null
+    local d is hull of c
+    glow of [c, d, 0.70, 0.36, k.rim]
+    shade of [c, d, k.dark, k.bright, k.solid, -1.1, 1.1]
+    lit of [c, multiply of [multiply of [v_step of [-0.46, 0.0, d], cover of [c, d]], 0.55], k.rim]
+    lay_ball of [c, -0.02, -0.12, 0.35, 0.31, 0.3, k.nuc0, k.nuc1, 0.96]
+    lay_ball of [c, 0.03, -0.13, 0.12, 0.11, 0.0, k.nuc1, [244, 230, 255], 0.75]
+    for o in ORGANS:
+        lay_ball of [c, o[0], o[1], o[2], o[3], o[4], o[5], o[6], 0.92]
+    outline of [c, d, 0.045, 0.055, k.rim, 0.98]
+    outline of [c, d, 0.18, 0.016, k.rim, 0.42]
+    local gleam is d_cut of [d_oval of [c, 0.30, -0.42, 0.52, 0.20, 0.30], d_oval of [c, 0.26, -0.29, 0.60, 0.22, 0.30]]
+    lay of [c, multiply of [cover of [c, gleam], 0.42], [240, 255, 252]]
+    # the rear fades out where the tail takes over
+    wipe of [c, subtract of [1.0, v_step of [-1.62, -1.26, c.x]]]
+    return c
+
+# One slice of a tail. The game stretches a dozen of them along a curve; the
+# soft ends let them overlap without a seam.
+define paint_tube(k, bands) as:
+    local c is canvas_new of [40, 44, 20, 22, 15]
+    local across is v_abs of c.y
+    local ends is v_01 of (multiply of [subtract of [1.30, v_abs of c.x], 5.0])
+    local out is add of [across, -1.0]
+    lay of [c, multiply of [multiply of [halo of [out, 0.42], 0.34], ends], k.rim]
+    lay_blend of [c, multiply of [multiply of [cover of [c, out], ends], 0.97], k.dark, k.bright, v_step of [-1.0, 0.9, multiply of [c.y, -1.0]]]
+    if bands != null:
+        lay of [c, multiply of [multiply of [cover of [c, d_oval of [c, 0.0, 0.0, 0.42, 0.80, 0.0]], 0.75], ends], bands]
+    lay of [c, multiply of [multiply of [cover of [c, d_shell of [add of [across, -0.84], 0.15]], ends], 0.97], k.rim]
+    return c
+
+# fins beat: spread 0 swept back .. 1 wide
+define paint_fins(k, spread) as:
+    local c is swimmer of null
+    local under is subtract of [1.0, cover of [c, add of [hull of c, 0.10]]]
+    for s in [-1.0, 1.0]:
+        local ax is -0.40 - 0.16 * (1.0 - spread)
+        local tipx is -0.62 - 0.34 * (1.0 - spread)
+        local tipy is (1.14 + 0.36 * spread) * s
+        local d is d_melt of [d_limb of [c, 0.10, 0.62 * s, 0.19, ax, 1.04 * s, 0.22], d_limb of [c, ax, 1.04 * s, 0.22, tipx, tipy, 0.02], 0.24]
+        lay of [c, multiply of [multiply of [halo of [d, 0.32], 0.30], under], k.rim]
+        lay of [c, multiply of [multiply of [cover of [c, d], 0.66], under], k.bright]
+        for q in range of 3:
+            lay of [c, multiply of [multiply of [cover of [c, d_limb of [c, 0.0, 0.66 * s, 0.016, ax + 0.10 - q * 0.13, (1.18 - q * 0.05) * s, 0.012]], 0.5], under], k.rim]
+        lay of [c, multiply of [multiply of [cover of [c, d_shell of [add of [d, 0.035], 0.045]], 0.97], under], k.rim]
+    return c
+
+define paint_spikes() as:
+    local c is swimmer of null
+    for s in [-1.0, 1.0]:
+        for p in [[0.62, 0.70, 0.75], [0.20, 0.86, 1.25], [-0.26, 0.78, 1.75]]:
+            local ca is cos of p[2]
+            local sa is sin of p[2]
+            local x0 is p[0] - ca * 0.10
+            local y0 is (p[1] - sa * 0.10) * s
+            local x1 is p[0] + ca * 0.48
+            local y1 is (p[1] + sa * 0.48) * s
+            lay_shape of [c, d_limb of [c, x0, y0, 0.15, x1, y1, 0.03], [150, 84, 44], 1.0]
+            lay_shape of [c, d_limb of [c, x0, y0, 0.095, x1, y1, 0.0], [255, 226, 176], 1.0]
+    return c
+
+define paint_jaw(open) as:
+    local c is swimmer of null
+    for s in [-1.0, 1.0]:
+        local a is 0.12 + 0.60 * open
+        local hx is 0.86
+        local hy is 0.32 * s
+        local ex is hx + 0.46 * (cos of a)
+        local ey is hy + 0.46 * (sin of a) * s
+        local tx is ex + 0.32 * (cos of (a - 1.1))
+        local ty is ey + 0.32 * (sin of (a - 1.1)) * s
+        local d is d_melt of [d_limb of [c, hx - 0.08, hy, 0.14, ex, ey, 0.11], d_limb of [c, ex, ey, 0.11, tx, ty, 0.015], 0.05]
+        lay_shape of [c, add of [d, -0.035], [104, 46, 18], 0.95]
+        lay_shape of [c, d, [240, 170, 92], 1.0]
+        lay_shape of [c, add of [d, 0.055], [255, 226, 170], 0.95]
+    return c
+
+define paint_eyes(shut) as:
+    local c is swimmer of null
+    for s in [-1.0, 1.0]:
+        if shut == 1:
+            lay_shape of [c, d_limb of [c, 0.50, 0.38 * s, 0.045, 0.76, 0.46 * s, 0.045], [10, 40, 50], 0.95]
+        else:
+            lay_shape of [c, d_disc of [c, 0.62, 0.42 * s, 0.245], [14, 52, 62], 0.95]
+            lay_shape of [c, d_disc of [c, 0.63, 0.42 * s, 0.195], [250, 255, 252], 1.0]
+            lay_shape of [c, d_disc of [c, 0.71, 0.41 * s, 0.105], [10, 22, 34], 1.0]
+            lay_shape of [c, d_disc of [c, 0.75, 0.41 * s - 0.05, 0.038], [255, 255, 255], 1.0]
+    return c
+
+define paint_jet() as:
+    local c is swimmer of null
+    for s in [-1.0, 1.0]:
+        local d is d_melt of [d_limb of [c, -0.42, 0.46 * s, 0.20, -0.98, 0.64 * s, 0.14], d_disc of [c, -1.02, 0.65 * s, 0.17], 0.08]
+        lay_shape of [c, add of [d, -0.035], [22, 56, 100], 0.95]
+        lay_shape of [c, d, [104, 184, 255], 0.97]
+        lay_shape of [c, d_disc of [c, -1.08, 0.66 * s, 0.10], [10, 30, 60], 1.0]
+        lay_shape of [c, d_limb of [c, -0.46, 0.40 * s, 0.05, -0.88, 0.55 * s, 0.03], [226, 244, 255], 0.75]
+    return c
+
+define paint_filter() as:
+    local c is swimmer of null
+    for q in range of 9:
+        local a is (q - 4) * 0.23
+        local x0 is 0.10 + 0.98 * (cos of a)
+        local y0 is 0.84 * (sin of a)
+        lay_shape of [c, d_limb of [c, x0, y0, 0.055, x0 + 0.36 * (cos of (a * 1.25)), y0 + 0.40 * (sin of (a * 1.25)), 0.022], [176, 246, 150], 0.97]
+        lay_shape of [c, d_disc of [c, x0 + 0.38 * (cos of (a * 1.25)), y0 + 0.42 * (sin of (a * 1.25)), 0.058], [244, 255, 206], 1.0]
+    return c
+
+# ---- hunters -----------------------------------------------------------
+HUNT_R is 40
+SNAP is {"rim": [255, 184, 96], "dark": [92, 32, 10], "bright": [222, 122, 36], "glow": [255, 120, 40], "wart0": [104, 38, 12], "wart1": [255, 178, 92]}
+ANGL is {"rim": [255, 158, 128], "dark": [58, 18, 40], "bright": [170, 54, 74], "glow": [255, 90, 70], "wart0": [66, 18, 36], "wart1": [236, 116, 116]}
+EEL is {"rim": [255, 206, 92], "dark": [88, 46, 4], "bright": [206, 138, 22], "glow": [255, 176, 40], "wart0": [96, 52, 8], "wart1": [255, 220, 120]}
+
+# the ring of teeth round a mouth centred at mx, with radii rx and ry
+define teeth(c, mx, rx, ry, gape, n) as:
+    for k in range of n:
+        local a is TAU * (k + 0.5) / n
+        local ca is cos of a
+        local sa is sin of a
+        local reach is 0.20 + 0.17 * gape + 0.05 * (k % 2)
+        local bx is mx + ca * (rx + 0.02)
+        local by is sa * (ry + 0.02)
+        local tx is mx + ca * (max of [0.02, rx - reach])
+        local ty is sa * (max of [0.02, ry - reach])
+        local lx is 0.0 - sa * rx
+        local ly is ca * ry
+        local l is (sqrt of (lx * lx + ly * ly)) / 0.088
+        lx is lx / l
+        ly is ly / l
+        local tooth is d_join of [d_facet of [c, [[bx + lx, by + ly], [bx - lx, by - ly], [tx, ty]]], d_facet of [c, [[bx - lx, by - ly], [bx + lx, by + ly], [tx, ty]]]]
+        lay_shape of [c, tooth, BONE, 1.0]
+
+# gape 0 shut .. 1 wide; hot 1 when it is about to bite: the throat lights up
+define maw(c, mx, rx, ry, gape, hot, n) as:
+    local mouth is d_oval of [c, mx, 0.0, rx, ry, 0.0]
+    lay of [c, multiply of [cover of [c, add of [mouth, -0.09]], 0.95], [150, 40, 22]]
+    outline of [c, mouth, -0.05, 0.032, [255, 128, 74], 0.92]
+    local deep is v_step of [-0.42, 0.02, mouth]
+    if hot == 1:
+        lay_blend of [c, cover of [c, mouth], [255, 232, 130], [150, 44, 8], deep]
+    else:
+        lay_blend of [c, cover of [c, mouth], [22, 5, 6], [88, 22, 12], deep]
+    if gape > 0.05:
+        teeth of [c, mx, rx, ry, gape, n]
+
+define paint_snap(gape, hot, spines, tired) as:
+    local w is 2 * (floor of (HUNT_R * 1.75))
+    local c is wide of [w, w, HUNT_R]
+    local k is SNAP
+    local body is d_oval of [c, 0.0, 0.0, 1.0, 0.94, 0.0]
+    for q in range of spines:
+        local a is 0.75 + (TAU - 1.5) * (q + 0.5) / spines
+        local droop is 1.34 - 0.16 * tired
+        lay_shape of [c, d_limb of [c, (cos of a) * 0.88, (sin of a) * 0.84, 0.14, (cos of a) * droop, (sin of a) * (droop - 0.06), 0.035], [170, 52, 24], 1.0]
+        lay_shape of [c, d_limb of [c, (cos of a) * 1.08, (sin of a) * 1.03, 0.06, (cos of a) * droop, (sin of a) * (droop - 0.06), 0.03], [255, 184, 118], 0.95]
+    glow of [c, body, 0.55, 0.36 - 0.22 * tired, k.glow]
+    shade of [c, body, k.dark, k.bright, 0.96, -1.1, 1.0]
+    lit of [c, multiply of [multiply of [v_step of [-0.36, 0.0, body], cover of [c, body]], 0.42], [255, 150, 60]]
+    for o in [[-0.52, -0.42, 0.15], [-0.62, 0.22, 0.12], [-0.22, 0.62, 0.13], [-0.14, -0.70, 0.10], [-0.80, -0.08, 0.08], [-0.40, 0.42, 0.07], [0.26, -0.80, 0.07], [0.22, 0.80, 0.08]]:
+        lay_ball of [c, o[0], o[1], o[2], o[2], 0.0, k.wart0, k.wart1, 0.78]
+    outline of [c, body, 0.03, 0.04, k.rim, 0.92]
+    maw of [c, 0.34 + 0.08 * gape, 0.10 + 0.46 * gape, 0.44 + 0.26 * gape, gape, hot, 15]
+    if tired == 1:
+        # the tongue hangs out
+        lay_shape of [c, d_limb of [c, 0.44, 0.06, 0.12, 1.12, 0.24, 0.14], [255, 112, 120], 1.0]
+        lay_shape of [c, d_limb of [c, 0.52, 0.06, 0.02, 1.04, 0.21, 0.02], [190, 50, 70], 0.9]
+    return c
+
+# the angler: a dark lurker whose lure looks like food
+define paint_angl(gape, hot) as:
+    local w is 2 * (floor of (HUNT_R * 1.85))
+    local c is wide of [w, w, HUNT_R]
+    local k is ANGL
+    local body is d_melt of [d_oval of [c, 0.0, 0.0, 1.0, 1.0, 0.0], d_limb of [c, -0.7, 0.0, 0.42, -1.45, 0.0, 0.10], 0.35]
+    for s in [-1.0, 1.0]:
+        for q in range of 3:
+            lay_shape of [c, d_limb of [c, -0.35 - q * 0.22, (0.84 - q * 0.14) * s, 0.09, -0.75 - q * 0.26, (1.34 - q * 0.20) * s, 0.02], [150, 40, 60], 0.95]
+    glow of [c, body, 0.45, 0.26, k.glow]
+    shade of [c, body, k.dark, k.bright, 0.96, -1.2, 1.1]
+    lit of [c, multiply of [multiply of [v_step of [-0.36, 0.0, body], cover of [c, body]], 0.36], [255, 110, 90]]
+    for o in [[-0.50, -0.46, 0.14], [-0.66, 0.26, 0.11], [-0.24, 0.66, 0.12], [-0.12, -0.74, 0.09], [-0.86, -0.06, 0.08]]:
+        lay_ball of [c, o[0], o[1], o[2], o[2], 0.0, k.wart0, k.wart1, 0.72]
+    outline of [c, body, 0.03, 0.04, k.rim, 0.85]
+    maw of [c, 0.40 + 0.08 * gape, 0.12 + 0.46 * gape, 0.56 + 0.26 * gape, gape, hot, 17]
+    # small pale eyes
+    for s in [-1.0, 1.0]:
+        lay_shape of [c, d_disc of [c, 0.06, 0.66 * s, 0.14], [255, 240, 200], 1.0]
+        lay_shape of [c, d_disc of [c, 0.10, 0.66 * s, 0.06], [30, 6, 14], 1.0]
+    # the rod
+    lay_shape of [c, d_limb of [c, 0.0, -0.05, 0.05, 0.62, -0.10, 0.035], [255, 170, 140], 0.9]
+    return c
+
+# the eel: a long wedge of a head, striped tail slices behind
+define paint_eel(gape, hot) as:
+    local w is 2 * (floor of (HUNT_R * 1.75))
+    local c is wide of [w, w, HUNT_R]
+    local k is EEL
+    local body is d_melt of [d_oval of [c, 0.18, 0.0, 0.95, 0.72, 0.0], d_limb of [c, -0.4, 0.0, 0.55, -2.4, 0.0, 0.40], 0.40]
+    for s in [-1.0, 1.0]:
+        lay_shape of [c, d_limb of [c, -0.10, 0.60 * s, 0.12, -0.66, 1.10 * s, 0.03], [236, 150, 40], 0.95]
+    glow of [c, body, 0.50, 0.30, k.glow]
+    shade of [c, body, k.dark, k.bright, 0.96, -1.2, 1.1]
+    for q in range of 3:
+        lay of [c, multiply of [multiply of [cover of [c, d_oval of [c, -0.45 - q * 0.42, 0.0, 0.10, 0.70, 0.0]], cover of [c, add of [body, 0.10]]], 0.55], [70, 30, 2]]
+    lit of [c, multiply of [multiply of [v_step of [-0.34, 0.0, body], cover of [c, body]], 0.40], [255, 190, 70]]
+    outline of [c, body, 0.03, 0.045, k.rim, 0.95]
+    maw of [c, 0.62 + 0.06 * gape, 0.10 + 0.40 * gape, 0.34 + 0.24 * gape, gape, hot, 13]
+    for s in [-1.0, 1.0]:
+        lay_shape of [c, d_oval of [c, 0.10, 0.44 * s, 0.17, 0.12, 0.35 * s], [255, 250, 210], 1.0]
+        lay_shape of [c, d_disc of [c, 0.16, 0.44 * s, 0.065], [40, 14, 0], 1.0]
+    wipe of [c, subtract of [1.0, v_step of [-1.70, -1.40, c.x]]]
+    return c
+
+# the soft spot at the end of a hunter's tail; hot when it can be bitten
+define paint_bead(hot) as:
+    local c is wide of [56, 56, 14]
+    local d is d_disc of [c, 0.0, 0.0, 1.0]
+    if hot == 1:
+        glow of [c, d, 0.95, 0.75, [140, 255, 150]]
+        lay_ball of [c, 0.0, 0.0, 1.0, 1.0, 0.0, [36, 170, 90], [236, 255, 190], 1.0]
+        outline of [c, d, 0.0, 0.09, [240, 255, 220], 1.0]
+    else:
+        glow of [c, d, 0.60, 0.25, [255, 120, 40]]
+        lay_ball of [c, 0.0, 0.0, 1.0, 1.0, 0.0, [96, 34, 12], [240, 146, 66], 1.0]
+        outline of [c, d, 0.02, 0.08, [255, 184, 96], 0.9]
+    return c
+
+# ---- grazers and food --------------------------------------------------
+define paint_graz(sway) as:
+    local c is wide of [68, 68, 18]
+    local body is d_oval of [c, 0.0, 0.0, 1.0, 0.76, 0.0]
+    for k in range of 16:
+        local a is TAU * (k + 0.5) / 16
+        local b is a + sway * (1.0 - 2.0 * (k % 2) * 0.4)
+        lay_shape of [c, d_limb of [c, (cos of a) * 0.9, (sin of a) * 0.68, 0.055, (cos of b) * 1.34, (sin of b) * 1.06, 0.025], [150, 240, 150], 0.8]
+    glow of [c, body, 0.55, 0.32, [110, 255, 130]]
+    shade of [c, body, [14, 70, 38], [72, 190, 98], 0.9, -1.0, 1.0]
+    lit of [c, multiply of [multiply of [v_step of [-0.35, 0.0, body], cover of [c, body]], 0.5], [140, 255, 150]]
+    lay_ball of [c, -0.25, 0.05, 0.28, 0.24, 0.0, [16, 70, 30], [150, 236, 130], 0.9]
+    lay_ball of [c, -0.58, -0.18, 0.12, 0.10, 0.0, [16, 70, 30], [190, 250, 150], 0.9]
+    outline of [c, body, 0.05, 0.055, [166, 255, 166], 0.97]
+    lay_shape of [c, d_disc of [c, 0.52, -0.20, 0.21], [244, 255, 244], 1.0]
+    lay_shape of [c, d_disc of [c, 0.60, -0.20, 0.11], [12, 30, 20], 1.0]
+    lay_shape of [c, d_disc of [c, 0.52, 0.28, 0.17], [244, 255, 244], 1.0]
+    lay_shape of [c, d_disc of [c, 0.59, 0.28, 0.09], [12, 30, 20], 1.0]
+    return c
+
+# plants: a bud, a sprout and a pair of leaves
+define paint_leaf(kind) as:
+    local c is wide of [48, 48, 9]
+    local d is null
+    if kind == 0:
+        d is d_oval of [c, 0.0, 0.0, 1.0, 0.72, 0.5]
+    elif kind == 1:
+        d is d_melt of [d_limb of [c, -0.9, 0.5, 0.22, 0.2, 0.05, 0.42], d_limb of [c, 0.2, 0.05, 0.42, 0.9, -0.7, 0.10], 0.3]
+    else:
+        d is d_join of [d_oval of [c, -0.5, 0.25, 0.75, 0.40, 0.8], d_oval of [c, 0.5, -0.15, 0.75, 0.40, -0.5]]
+    glow of [c, d, 1.35, 0.55, [90, 255, 110]]
+    shade of [c, d, [26, 130, 50], [196, 255, 120], 1.0, -1.0, 1.0]
+    outline of [c, d, 0.06, 0.09, [226, 255, 170], 0.75]
+    return c
+
+define paint_meat(kind) as:
+    local c is wide of [48, 48, 10]
+    local d is d_melt of [d_oval of [c, -0.2, 0.1, 0.85, 0.62, 0.4 + kind], d_disc of [c, 0.5, -0.35, 0.42], 0.3]
+    glow of [c, d, 1.2, 0.45, [255, 110, 90]]
+    shade of [c, d, [130, 26, 40], [255, 142, 120], 1.0, -1.0, 1.0]
+    lay_shape of [c, d_oval of [c, -0.15, 0.0, 0.35, 0.14, 0.4 + kind], [255, 214, 190], 0.75]
+    outline of [c, d, 0.05, 0.08, [255, 190, 160], 0.85]
+    return c
+
+# a drop of the swimmer, knocked out by a bite
+define paint_drop(k) as:
+    local c is wide of [48, 48, 10]
+    local d is d_melt of [d_disc of [c, 0.15, 0.0, 0.78], d_disc of [c, -0.70, 0.12, 0.40], 0.35]
+    glow of [c, d, 1.25, 0.60, k.rim]
+    shade of [c, d, k.dark, k.bright, 0.9, -1.0, 1.0]
+    lay_ball of [c, 0.15, 0.0, 0.34, 0.32, 0.0, k.nuc0, k.nuc1, 0.95]
+    outline of [c, d, 0.05, 0.09, k.rim, 1.0]
+    return c
+
+# ---- the leviathan -----------------------------------------------------
+LEVI_R is 84
+define almond(c, x, y, size, turn, shut) as:
+    local lid is d_oval of [c, x, y, size, size * (0.50 - 0.40 * shut), turn]
+    lay of [c, multiply of [halo of [lid, size * 1.2], 0.46 * (1.0 - 0.7 * shut)], [255, 206, 80]]
+    lay_blend of [c, cover of [c, lid], [255, 252, 206], [226, 156, 30], v_step of [0.0, size * 0.95, d_disc of [c, x, y, 0.0]]]
+    if shut < 0.6:
+        lay_shape of [c, d_oval of [c, x, y, size * 0.15, size * 0.42, turn], [20, 8, 4], 1.0]
+    outline of [c, lid, 0.0, 0.014, [24, 10, 30], 0.95]
+
+LEVI_EYES is [[0.54, -0.42, 0.24, 0.45], [0.54, 0.42, 0.24, -0.45], [0.16, -0.70, 0.14, 0.9], [0.16, 0.70, 0.14, -0.9], [0.20, -0.30, 0.09, 0.2], [0.20, 0.30, 0.09, -0.2], [0.80, -0.17, 0.07, 0.1], [0.80, 0.17, 0.07, -0.1], [-0.20, -0.58, 0.08, 0.5], [-0.20, 0.58, 0.08, -0.5]]
+
+# The same creature far below: its colours sunk into the water's own, so the
+# overlapping links stay solid instead of showing through each other.
+define sink(c, water, depth) as:
+    c.red is add of [multiply of [c.red, 1.0 - depth], multiply of [c.a, water[0] / 255.0 * depth]]
+    c.green is add of [multiply of [c.green, 1.0 - depth], multiply of [c.a, water[1] / 255.0 * depth]]
+    c.blue is add of [multiply of [c.blue, 1.0 - depth], multiply of [c.a, water[2] / 255.0 * depth]]
+    return c
+DEEP is [9, 38, 56]
+
+# awake 0 dozing, 1 watching, 2 about to strike
+define paint_levi(awake) as:
+    local w is 2 * (floor of (LEVI_R * 1.55))
+    local h is 2 * (floor of (LEVI_R * 1.50))
+    local c is wide of [w, h, LEVI_R]
+    local d is d_melt of [d_oval of [c, 0.10, 0.0, 1.02, 0.94, 0.0], d_oval of [c, -0.65, 0.0, 0.72, 1.06, 0.0], 0.4]
+    local open is 0.0
+    if awake == 2:
+        open is 1.0
+    for s in [-1.0, 1.0]:
+        d is d_melt of [d, d_limb of [c, 0.82, 0.48 * s, 0.17, 1.24, (0.32 + 0.30 * open) * s, 0.075], 0.16]
+        d is d_melt of [d, d_limb of [c, 1.24, (0.32 + 0.30 * open) * s, 0.08, 1.42, (0.12 + 0.34 * open) * s, 0.02], 0.06]
+        # whiskers
+        for q in range of 2:
+            local tent is d_melt of [d_limb of [c, 0.30 - q * 0.62, 0.90 * s, 0.10, 0.52 - q * 0.50, 1.22 * s, 0.06], d_limb of [c, 0.52 - q * 0.50, 1.22 * s, 0.06, 0.92 - q * 0.42, 1.34 * s, 0.012], 0.06]
+            d is d_melt of [d, tent, 0.10]
+    glow of [c, d, 0.34, 0.60, [16, 6, 34]]
+    shade of [c, d, [14, 8, 32], [50, 30, 94], 0.98, -1.4, 1.2]
+    for k in range of 6:
+        local plate is d_oval of [c, -0.07 - k * 0.30, 0.0, 0.74, 1.00 - 0.02 * k, 0.0]
+        # only the front of each plate shows; the next one covers its back
+        local edge is multiply of [multiply of [v_step of [-0.16, 0.0, plate], cover of [c, plate]], v_step of [-0.10 - k * 0.30, 0.45 - k * 0.30, c.x]]
+        lay of [c, multiply of [multiply of [edge, cover of [c, d]], 0.42], [112, 80, 184]]
+    outline of [c, d, 0.02, 0.022, [118, 92, 196], 0.80]
+    local gullet is d_oval of [c, 1.02 - 0.04 * open, 0.0, 0.20 + 0.10 * open, 0.32 + 0.22 * open, 0.0]
+    local inside is multiply of [cover of [c, gullet], cover of [c, add of [d, 0.03]]]
+    if awake == 2:
+        lay_blend of [c, inside, [255, 224, 140], [150, 30, 70], v_step of [-0.34, 0.0, gullet]]
+    else:
+        lay_blend of [c, inside, [78, 16, 46], [14, 4, 16], v_step of [-0.3, 0.0, gullet]]
+    local shut is 0.0
+    if awake == 0:
+        shut is 0.85
+    for e in LEVI_EYES:
+        almond of [c, e[0], e[1], e[2], e[3], shut]
+    return c
+
+define paint_link() as:
+    local w is 2 * (floor of (62 * 1.45))
+    local c is wide of [w, w, 62]
+    local d is d_oval of [c, 0.0, 0.0, 0.96, 1.0, 0.0]
+    for s in [-1.0, 1.0]:
+        d is d_melt of [d, d_limb of [c, -0.05, 0.86 * s, 0.17, -0.42, 1.34 * s, 0.04], 0.14]
+    glow of [c, d, 0.34, 0.55, [16, 6, 34]]
+    shade of [c, d, [14, 8, 32], [44, 26, 84], 0.98, -1.1, 1.2]
+    for k in range of 3:
+        local plate is d_oval of [c, 0.30 - k * 0.40, 0.0, 0.66, 0.98, 0.0]
+        local edge is multiply of [multiply of [v_step of [-0.16, 0.0, plate], cover of [c, plate]], v_step of [0.30 - k * 0.40, 0.80 - k * 0.40, c.x]]
+        lay of [c, multiply of [multiply of [edge, cover of [c, d]], 0.42], [112, 80, 184]]
+    outline of [c, d, 0.03, 0.028, [118, 92, 196], 0.70]
+    return c
+
+# ---- light and marks ---------------------------------------------------
+define paint_glow(colour) as:
+    local c is wide of [96, 96, 46]
+    local t is v_01 of (subtract of [1.0, v_len of [c.x, c.y]])
+    lay of [c, multiply of [multiply of [t, t], 0.95], colour]
+    return c
+
+define paint_ring(colour) as:
+    local c is wide of [96, 96, 40]
+    local d is d_disc of [c, 0.0, 0.0, 1.0]
+    lay of [c, multiply of [halo of [v_abs of d, 0.18], 0.55], colour]
+    outline of [c, d, 0.0, 0.030, colour, 1.0]
+    return c
+
+define paint_bubble() as:
+    local c is wide of [28, 28, 10]
+    local d is d_disc of [c, 0.0, 0.0, 1.0]
+    lay_shape of [c, d, [170, 240, 235], 0.16]
+    outline of [c, d, 0.08, 0.09, [206, 255, 250], 0.75]
+    lay_shape of [c, d_disc of [c, -0.35, -0.35, 0.20], [255, 255, 255], 0.85]
+    return c
+
+# the lane of a coming lunge: bright along the middle, fading ahead
+define paint_lane() as:
+    local c is canvas_new of [128, 64, 0, 32, 1.0]
+    local along is multiply of [c.x, 1.0 / 128]
+    local across is multiply of [v_abs of c.y, 1.0 / 30]
+    local body is v_01 of (multiply of [subtract of [1.0, across], 6.0])
+    local fade is v_01 of (subtract of [1.0, multiply of [along, along]])
+    lay of [c, multiply of [multiply of [body, fade], 0.42], [255, 120, 30]]
+    lay of [c, multiply of [multiply of [v_01 of (multiply of [subtract of [0.10, v_abs of (add of [across, -0.90])], 16.0]), fade], 0.95], [255, 206, 110]]
+    return c
+
+# ---- the water ---------------------------------------------------------
+# A sum of waves that fit the tile a whole number of times: smooth, endless.
+# sin(a + b) = sin a cos b + cos a sin b, so the whole sum is one product of a
+# tall and a wide matrix.
+define waves(n, tops, fall) as:
+    local count is 2 * 5 * (len of tops)
+    local tall is buffer of [n, count]
+    local wide_ is buffer of [count, n]
+    local amp is 1.0
+    local at_ is 0
+    for top in tops:
+        for q in range of 5:
+            local kx is random_int of [0 - top, top]
+            local ky is random_int of [0 - top, top]
+            if kx == 0 and ky == 0:
+                kx is top
+            local p is random of null
+            for i in range of n:
+                local a is TAU * (kx * i / n + p)
+                local b is TAU * ky * i / n
+                wide_[at_ * n + i] is sin of a
+                wide_[(at_ + 1) * n + i] is cos of a
+                tall[i * count + at_] is amp * (cos of b)
+                tall[i * count + at_ + 1] is amp * (sin of b)
+            at_ is at_ + 2
+        amp is amp * fall
+    local out is matmul of [tall, wide_]
+    local biggest is 0.0
+    for i in range of (n * n):
+        local v is abs of out[i]
+        if v > biggest:
+            biggest is v
+    return multiply of [out, 1.0 / biggest]
+
+# Light on the floor of a pool: thin bright folds where a smooth field is
+# zero, bent by a second field, bright in some places and absent in others.
+define paint_web(n, seed) as:
+    seed_random of seed
+    local wx is multiply of [waves of [n, [2, 3, 5], 0.55], n / 15.0]
+    local wy is multiply of [waves of [n, [2, 3, 5], 0.55], n / 15.0]
+    local total is buffer of (n * n)
+    for fold in [[[2, 4], 0.040, 1.0], [[3, 5], 0.032, 0.62]]:
+        local field is waves of [n, fold[0], 0.55]
+        local bent is buffer of (n * n)
+        for j in range of n:
+            for i in range of n:
+                local at_ is j * n + i
+                # between pixels, or the folds come out combed
+                local u is i + wx[at_] + n
+                local v is j + wy[at_] + n
+                local iu is floor of u
+                local iv is floor of v
+                local fu is u - iu
+                local fv is v - iv
+                local a0 is (iv % n) * n
+                local a1 is ((iv + 1) % n) * n
+                local b0 is iu % n
+                local b1 is (iu + 1) % n
+                bent[at_] is (field[a0 + b0] * (1.0 - fu) + field[a0 + b1] * fu) * (1.0 - fv) + (field[a1 + b0] * (1.0 - fu) + field[a1 + b1] * fu) * fv
+        for j in range of n:
+            local up is ((j + 1) % n) * n
+            local down is ((j + n - 1) % n) * n
+            for i in range of n:
+                local gx is bent[j * n + (i + 1) % n] - bent[j * n + (i + n - 1) % n]
+                local gy is bent[up + i] - bent[down + i]
+                # divided by the slope, so a fold is as thick where the field is steep
+                local d is (abs of bent[j * n + i]) / ((sqrt of (gx * gx + gy * gy)) * n / 40.0 + 0.35)
+                total[j * n + i] is total[j * n + i] + fold[2] * ((exp of (0.0 - d / fold[1])) + 0.30 * (exp of (0.0 - d / (fold[1] * 5))))
+    local patch is waves of [n, [1, 2, 3], 0.55]
+    local fine is waves of [n, [3, 5, 8], 0.55]
+    local px is byte_buffer of (n * n * 4)
+    for i in range of (n * n):
+        local v is total[i] * (0.10 + 1.15 * (pow of [0.5 + 0.5 * patch[i], 1.8]) * (0.45 + 0.75 * (0.5 + 0.5 * fine[i]))) / 1.15
+        px[i * 4] is 90
+        px[i * 4 + 1] is 235
+        px[i * 4 + 2] is 215
+        px[i * 4 + 3] is floor of (255 * (max of [0.0, min of [1.0, v]]))
+    png_write of [f"{OUT}/web.png", n, n, px]
+
+# the pool: light in the middle, the dark at its edges
+define paint_pool() as:
+    local w is 320
+    local h is 200
+    local px is byte_buffer of (w * h * 4)
+    seed_random of 3
+    local near is [30, 98, 100]
+    local mid is [14, 54, 72]
+    local far is [6, 14, 30]
+    for j in range of h:
+        for i in range of w:
+            local nx is (i / w - 0.5) * 1.84
+            local ny is (j / h - 0.47) * 2
+            local t is min of [1.0, (sqrt of (nx * nx + ny * ny)) / 1.28]
+            t is t * t * (3.0 - 2.0 * t)
+            local at_ is (j * w + i) * 4
+            # a grain finer than one step of colour hides the bands
+            local grain is (random of null) * 1.6 - 0.3
+            for k in range of 3:
+                local v is 0.0
+                if t < 0.5:
+                    v is near[k] + (mid[k] - near[k]) * t * 2.0
+                else:
+                    v is mid[k] + (far[k] - mid[k]) * (t * 2.0 - 1.0)
+                px[at_ + k] is floor of (v + grain)
+            px[at_ + 3] is 255
+    png_write of [f"{OUT}/pool.png", w, h, px]
+
+# ---- the name ----------------------------------------------------------
+# letters as strokes of light; the two o's are cells
+define stroke(c, pts, half) as:
+    local d is null
+    for i in range of ((len of pts) - 1):
+        local a is pts[i]
+        local b is pts[i + 1]
+        local s is d_limb of [c, a[0], a[1], half, b[0], b[1], half]
+        if d == null:
+            d is s
+        else:
+            d is d_join of [d, s]
+    return d
+define arc(cx, cy, rx, ry, from_, to_, n) as:
+    return [[cx + rx * (cos of (from_ + (to_ - from_) * i / n)), cy + ry * (sin of (from_ + (to_ - from_) * i / n))] for i in range of (n + 1)]
+
+define paint_title() as:
+    local c is canvas_new of [508, 190, 20, 128, 46]
+    local half is 0.115
+    local x is 0.62
+    local d is stroke of [c, [[x, -1.55], [x, -0.30]], half]
+    d is d_join of [d, stroke of [c, arc of [x + 0.32, -0.32, 0.32, 0.32, 3.1416, 1.35, 8], half]]
+    d is d_join of [d, stroke of [c, [[x - 0.42, -1.02], [x + 0.55, -1.02]], half]]
+    x is 1.70
+    d is d_join of [d, stroke of [c, [[x, -1.00], [x, 0.0]], half]]
+    d is d_join of [d, d_disc of [c, x, -1.48, 0.17]]
+    x is 2.72
+    d is d_join of [d, d_shell of [d_disc of [c, x, -0.50, 0.50], half]]
+    d is d_join of [d, stroke of [c, [[x + 0.50, -1.95], [x + 0.50, 0.0]], half]]
+    x is 4.22
+    d is d_join of [d, stroke of [c, [[x - 0.50, -0.50], [x + 0.50, -0.50]], half]]
+    d is d_join of [d, stroke of [c, arc of [x, -0.50, 0.50, 0.50, 0.0, -5.35, 26], half]]
+    x is 5.62
+    d is d_join of [d, d_shell of [d_disc of [c, x, -0.50, 0.50], half]]
+    d is d_join of [d, stroke of [c, [[x - 0.50, -1.0], [x - 0.50, 0.92]], half]]
+    x is 10.12
+    d is d_join of [d, stroke of [c, [[x, -1.95], [x, 0.0]], half]]
+    glow of [c, d, 0.55, 0.50, ME.rim]
+    lay_blend of [c, cover of [c, d], [92, 226, 214], [236, 255, 250], v_step of [0.2, -1.9, c.y]]
+    # the cells
+    for o in [[7.22, ME, 0.68], [8.98, KIN, 0.68]]:
+        local cell is d_oval of [c, o[0], -0.50, o[2] * 1.08, o[2], 0.0]
+        local k is o[1]
+        glow of [c, cell, 0.60, 0.50, k.rim]
+        lay_blend of [c, multiply of [cover of [c, cell], 0.92], k.dark, k.bright, v_step of [0.3, -1.4, c.y]]
+        lit of [c, multiply of [multiply of [v_step of [-0.34, 0.0, cell], cover of [c, cell]], 0.5], k.rim]
+        lay_ball of [c, o[0] - 0.04, -0.54, 0.26, 0.24, 0.0, k.nuc0, k.nuc1, 1.0]
+        lay_ball of [c, o[0] + 0.34, -0.30, 0.09, 0.07, 0.4, [150, 50, 30], [255, 160, 100], 1.0]
+        lay_ball of [c, o[0] - 0.34, -0.22, 0.08, 0.06, 0.2, [30, 90, 60], [140, 250, 170], 1.0]
+        lay_ball of [c, o[0] + 0.20, -0.86, 0.07, 0.05, 0.2, [160, 110, 20], [255, 224, 120], 1.0]
+        outline of [c, cell, 0.04, 0.055, k.rim, 1.0]
+    return c
+
+# ---- icons -------------------------------------------------------------
+# One colour with a dark edge, drawn at 16 to 48 pixels.
+INK is [214, 250, 244]
+define icon(shape_of) as:
+    local c is wide of [64, 64, 24]
+    local d is shape_of of c
+    lay_shape of [c, add of [d, -0.10], [4, 18, 28], 0.75]
+    lay_shape of [c, d, INK, 1.0]
+    return c
+
+define bar(c, x0, y0, x1, y1, half) as:
+    return d_limb of [c, x0, y0, half, x1, y1, half]
+define tadpole(c, x, y, k) as:
+    return d_melt of [d_oval of [c, x + 0.20 * k, y, 0.52 * k, 0.42 * k, 0.0], d_limb of [c, x - 0.10 * k, y, 0.18 * k, x - 1.0 * k, y + 0.10 * k, 0.05 * k], 0.12 * k]
+
+define icon_dash(c) as:
+    local d is bar of [c, 0.05, -0.70, 0.80, 0.0, 0.12]
+    d is d_join of [d, bar of [c, 0.80, 0.0, 0.05, 0.70, 0.12]]
+    d is d_join of [d, bar of [c, -0.65, -0.70, 0.10, 0.0, 0.12]]
+    return d_join of [d, bar of [c, 0.10, 0.0, -0.65, 0.70, 0.12]]
+define icon_split(c) as:
+    local d is d_melt of [d_disc of [c, -0.46, 0.0, 0.50], d_disc of [c, 0.46, 0.0, 0.50], 0.22]
+    return d_cut of [d, d_join of [d_disc of [c, -0.46, 0.0, 0.17], d_disc of [c, 0.46, 0.0, 0.17]]]
+define icon_kin(c) as:
+    return d_join of [tadpole of [c, 0.20, -0.42, 0.72], tadpole of [c, 0.06, 0.46, 0.52]]
+define icon_eye(c) as:
+    local lid is d_cut of [d_disc of [c, 0.0, 0.62, 1.10], d_cut of [d_disc of [c, 0.0, 0.0, 9.0], d_disc of [c, 0.0, -0.62, 1.10]]]
+    return d_join of [d_shell of [lid, 0.09], d_disc of [c, 0.0, 0.0, 0.28]]
+define icon_pause(c) as:
+    return d_join of [bar of [c, -0.34, -0.55, -0.34, 0.55, 0.17], bar of [c, 0.34, -0.55, 0.34, 0.55, 0.17]]
+define speaker(c) as:
+    return d_join of [d_facet of [c, [[-0.70, -0.26], [-0.40, -0.26], [-0.40, 0.26], [-0.70, 0.26]]], d_facet of [c, [[-0.46, -0.24], [-0.02, -0.66], [-0.02, 0.66], [-0.46, 0.24]]]]
+define icon_sound(c) as:
+    local waves is d_join of [d_shell of [d_disc of [c, -0.05, 0.0, 0.42], 0.075], d_shell of [d_disc of [c, -0.05, 0.0, 0.78], 0.075]]
+    return d_join of [speaker of c, v_max of [waves, add of [multiply of [c.x, -1.0], 0.22]]]
+define icon_mute(c) as:
+    return d_join of [speaker of c, d_join of [bar of [c, 0.26, -0.28, 0.80, 0.28, 0.085], bar of [c, 0.80, -0.28, 0.26, 0.28, 0.085]]]
+define icon_crown(c) as:
+    local d is d_facet of [c, [[-0.72, 0.18], [0.72, 0.18], [0.66, 0.56], [-0.66, 0.56]]]
+    for q in [[-0.72, -0.44], [0.0, -0.64], [0.72, -0.44]]:
+        local spike is d_facet of [c, [[q[0], q[1]], [q[0] * 0.55 + 0.30, 0.24], [q[0] * 0.55 - 0.30, 0.24]]]
+        d is d_join of [d, d_join of [spike, d_disc of [c, q[0], q[1], 0.11]]]
+    return d
+define icon_skull(c) as:
+    local d is d_melt of [d_disc of [c, 0.0, -0.16, 0.62], d_oval of [c, 0.0, 0.44, 0.36, 0.26, 0.0], 0.15]
+    local holes is d_join of [d_disc of [c, -0.25, -0.10, 0.17], d_disc of [c, 0.25, -0.10, 0.17]]
+    return d_cut of [d, d_join of [holes, bar of [c, 0.0, 0.40, 0.0, 0.70, 0.045]]]
+define icon_leaf(c) as:
+    return d_cut of [d_melt of [d_oval of [c, 0.08, -0.08, 0.72, 0.42, -0.75], d_limb of [c, -0.35, 0.40, 0.09, -0.70, 0.75, 0.06], 0.08], bar of [c, -0.36, 0.38, 0.42, -0.44, 0.035]]
+define icon_fang(c) as:
+    local d is d_facet of [c, [[-0.70, -0.50], [-0.18, -0.50], [-0.42, 0.62]]]
+    d is d_join of [d, d_facet of [c, [[0.18, -0.50], [0.70, -0.50], [0.42, 0.62]]]]
+    return d_join of [d, bar of [c, -0.72, -0.56, 0.72, -0.56, 0.12]]
+define icon_seed(c) as:
+    return d_join of [d_shell of [d_disc of [c, 0.0, 0.0, 0.72], 0.08], d_join of [bar of [c, 0.0, 0.0, 0.0, -0.44, 0.075], bar of [c, 0.0, 0.0, 0.32, 0.16, 0.075]]]
+
+ICONS is [["dash", icon_dash], ["split", icon_split], ["kin", icon_kin], ["eye", icon_eye], ["pause", icon_pause], ["sound", icon_sound], ["mute", icon_mute], ["crown", icon_crown], ["skull", icon_skull], ["leaf", icon_leaf], ["fang", icon_fang], ["time", icon_seed]]
+
+# ---- what to bake ------------------------------------------------------
+JOBS is [["me_body", () => paint_body of ME], ["me_tail", () => paint_tube of [ME, null]], ["me_fins0", () => paint_fins of [ME, 0.0]], ["me_fins1", () => paint_fins of [ME, 0.5]], ["me_fins2", () => paint_fins of [ME, 1.0]], ["kin_body", () => paint_body of KIN], ["kin_tail", () => paint_tube of [KIN, null]], ["kin_fins0", () => paint_fins of [KIN, 0.0]], ["kin_fins1", () => paint_fins of [KIN, 0.5]], ["kin_fins2", () => paint_fins of [KIN, 1.0]], ["part_spikes", () => paint_spikes of null], ["part_jaw0", () => paint_jaw of 0.0], ["part_jaw1", () => paint_jaw of 0.5], ["part_jaw2", () => paint_jaw of 1.0], ["part_jet", () => paint_jet of null], ["part_filter", () => paint_filter of null], ["eyes_open", () => paint_eyes of 0], ["eyes_shut", () => paint_eyes of 1], ["snap0", () => paint_snap of [0.0, 0, 9, 0]], ["snap1", () => paint_snap of [0.38, 0, 9, 0]], ["snap2", () => paint_snap of [0.72, 1, 9, 0]], ["snap3", () => paint_snap of [1.0, 1, 9, 0]], ["snap_tired", () => paint_snap of [0.34, 0, 9, 1]], ["snap_tail", () => paint_tube of [{"rim": SNAP.rim, "dark": SNAP.dark, "bright": SNAP.bright}, null]], ["angl0", () => paint_angl of [0.0, 0]], ["angl1", () => paint_angl of [0.38, 0]], ["angl2", () => paint_angl of [0.72, 1]], ["angl3", () => paint_angl of [1.0, 1]], ["eel0", () => paint_eel of [0.0, 0]], ["eel1", () => paint_eel of [0.38, 0]], ["eel2", () => paint_eel of [0.72, 1]], ["eel3", () => paint_eel of [1.0, 1]], ["eel_tail", () => paint_tube of [{"rim": EEL.rim, "dark": EEL.dark, "bright": EEL.bright}, [70, 30, 2]]], ["bead0", () => paint_bead of 0], ["bead1", () => paint_bead of 1], ["graz0", () => paint_graz of -0.16], ["graz1", () => paint_graz of 0.16], ["leaf0", () => paint_leaf of 0], ["leaf1", () => paint_leaf of 1], ["leaf2", () => paint_leaf of 2], ["meat0", () => paint_meat of 0.0], ["meat1", () => paint_meat of 1.4], ["drop_me", () => paint_drop of ME], ["drop_kin", () => paint_drop of KIN], ["levi0", () => paint_levi of 0], ["levi1", () => paint_levi of 1], ["levi2", () => paint_levi of 2], ["levi_link", () => paint_link of null], ["deep_levi", () => sink of [paint_levi of 1, DEEP, 0.62]], ["deep_link", () => sink of [paint_link of null, DEEP, 0.72]], ["glow_teal", () => paint_glow of [90, 255, 230]], ["glow_green", () => paint_glow of [110, 255, 120]], ["glow_amber", () => paint_glow of [255, 170, 60]], ["glow_red", () => paint_glow of [255, 70, 50]], ["glow_violet", () => paint_glow of [150, 90, 255]], ["glow_white", () => paint_glow of [255, 255, 255]], ["ring", () => paint_ring of [200, 255, 248]], ["ring_hot", () => paint_ring of [255, 190, 90]], ["bubble", () => paint_bubble of null], ["lane", () => paint_lane of null], ["title", () => paint_title of null]]
+WATER is [["web", () => paint_web of [512, 5]], ["pool", () => paint_pool of null]]
+
+define wanted(name, picks) as:
+    if (len of picks) == 0:
+        return true
+    for p in picks:
+        if starts_with of [name, p]:
+            return true
+    return false
+
+for pair in ICONS:
+    local shape_of is pair[1]
+    append of [JOBS, [f"icon_{pair[0]}", () => icon of shape_of]]
+
+picks is args of null
+t0 is monotonic_ns of null
+done is 0
+for job in JOBS:
+    if wanted of [job[0], picks]:
+        local painter is job[1]
+        local pic is painter of null
+        png_write of [f"{OUT}/{job[0]}.png", pic.w, pic.h, canvas_bytes of pic]
+        done is done + 1
+for job in WATER:
+    if wanted of [job[0], picks]:
+        local painter is job[1]
+        painter of null
+        done is done + 1
+print of f"{done} pictures in {(floor of (((monotonic_ns of null) - t0) / 1000000))} ms"

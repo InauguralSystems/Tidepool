@@ -9,6 +9,7 @@
 #   make lint     parse-check every .eigs source
 #   make run      play the game (needs the hosted binary + a display)
 #   make shot     capture a screenshot headless (needs xvfb + python3-PIL)
+#   make art      repaint every picture in assets/sprites (ART="snap title" for a few)
 #   make clean    remove generated models/, saves/, *.log
 
 EIGS_DIR ?= ../EigenScript
@@ -18,7 +19,7 @@ EIG      := $(EIGS_DIR)/src/eigenscript
 HARNESS ?= tools/gameplay_shot.eigs
 OUT     ?= docs/screenshot.png
 
-.PHONY: all build test lint run shot gfx-oracle acceptance clean help
+.PHONY: all build test lint run shot art gfx-oracle acceptance clean help
 .DEFAULT_GOAL := help
 
 # Always (re)build the hosted EigenScript binary.
@@ -47,6 +48,11 @@ run: build
 shot: build
 	tools/screenshot.sh "$(EIG)" "$(HARNESS)" "$(OUT)"
 
+# The pictures the game draws are painted by tools/bake_art.eigs. No window.
+art: | $(EIG)
+	@mkdir -p assets/sprites
+	"$(EIG)" tools/bake_art.eigs $(ART)
+
 # Use the selected runtime for both draw-list checks and the real Xvfb frame.
 gfx-oracle: | $(EIG)
 	tools/gfx_oracle.sh "$(EIG)"
@@ -65,6 +71,7 @@ help:
 	@echo "  make lint    parse-check every source"
 	@echo "  make run     play the game (needs gfx + a display)"
 	@echo "  make shot    headless screenshot (needs xvfb + python3-PIL); HARNESS=, OUT="
+	@echo "  make art     repaint the pictures in assets/sprites (ART=\"snap title\" for a few)"
 	@echo "  make -f Makefile gfx-oracle  verify renderer structure and a real Xvfb frame"
 	@echo "  make acceptance lint + headless tests + gfx oracle (CI contract)"
 	@echo "  make clean   remove generated models/, saves/, *.log"
