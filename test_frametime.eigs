@@ -1,3 +1,4 @@
+# manual: a benchmark; needs a window, and its numbers only mean something on one machine
 # Benchmark: how long does each part of the game loop take?
 
 load_file of "src/game.eigs"

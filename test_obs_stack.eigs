@@ -1,3 +1,4 @@
+# test: All observation stacking tests passed
 load_file of "src/game.eigs"
 load_file of "src/persistence.eigs"
 load_file of "src/neural.eigs"

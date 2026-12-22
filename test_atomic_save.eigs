@@ -1,3 +1,4 @@
+# test-writes: All atomic save tests passed
 load_file of "src/persistence.eigs"
 
 mkdir of "saves"

@@ -1,3 +1,4 @@
+# manual: a benchmark; its numbers only mean something on one machine
 load_file of "src/game.eigs"
 
 game is new_game of [60.0, 20.0, 42]

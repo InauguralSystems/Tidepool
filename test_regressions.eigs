@@ -1,3 +1,4 @@
+# test: All regressions passed
 # Regression tests — assertions for bugs caught in code review.
 # Uses the `assert` builtin directly so it works without lib/test.eigs
 # being on the load path.

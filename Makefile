@@ -5,7 +5,7 @@
 # right binary regardless of the current directory — no manual EIG=… paths.
 #
 #   make build   build the hosted EigenScript binary (tests/lint)
-#   make test     run the headless test suite (marker-gated, like CI)
+#   make test     run the headless checks (TESTS="test_game" for a few)
 #   make lint     parse-check every .eigs source
 #   make run      play the game (needs the hosted binary + a display)
 #   make shot     capture a screenshot headless (needs xvfb + python3-PIL)
@@ -30,37 +30,14 @@ build:
 $(EIG):
 	$(MAKE) -C $(EIGS_DIR) build
 
-# Headless test suite — exit non-zero if any test misses its success marker.
+# Headless checks, one process each, side by side. A test enrols itself with a
+# "# test:" line near its top (see tools/test.sh); TESTS= runs a few by name.
 test: | $(EIG)
-	@fail=0; \
-	check() { out=$$("$(EIG)" "$$1" </dev/null 2>&1); \
-	  if printf '%s' "$$out" | grep -q "$$2"; then echo "  ok: $$1"; \
-	  else echo "  FAIL: $$1"; printf '%s\n' "$$out" | tail -3; fail=1; fi; }; \
-	check test_regressions.eigs "All regressions passed"; \
-	check test_ui_hit.eigs      "All ui hit tests passed"; \
-	asave=$$(mktemp -d); cp -r test_atomic_save.eigs src eigs.json "$$asave"/; \
-	out=$$(cd "$$asave" && "$(abspath $(EIG))" test_atomic_save.eigs </dev/null 2>&1); rm -rf "$$asave"; \
-	if printf '%s' "$$out" | grep -q "All atomic save tests passed"; then echo "  ok: test_atomic_save.eigs"; \
-	else echo "  FAIL: test_atomic_save.eigs"; printf '%s\n' "$$out" | tail -3; fail=1; fi; \
-	check test_obs_stack.eigs   "All observation stacking tests passed"; \
-	check test_game.eigs        "Test complete"; \
-	check test_pacing.eigs      "All pacing tests passed"; \
-	smoke=$$(mktemp -d); cp -r train.eigs src eigs.json "$$smoke"/ && mkdir -p "$$smoke/models"; \
-	out=$$(cd "$$smoke" && "$(abspath $(EIG))" train.eigs --training-check --episodes 1 --seed 80 --ticks 31 --batch 8 --buffer 128 </dev/null 2>&1); \
-	rm -rf "$$smoke"; \
-	if printf '%s' "$$out" | grep -q "Training smoke passed"; then echo "  ok: training smoke"; \
-	else echo "  FAIL: training smoke"; printf '%s\n' "$$out" | tail -8; fail=1; fi; \
-	if [ $$fail -eq 0 ]; then echo "all headless tests passed"; else exit 1; fi
+	@tools/test.sh "$(EIG)" $(TESTS)
 
-# Parse-check every source.
+# Parse-check every source, side by side.
 lint: | $(EIG)
-	@fail=0; \
-	for f in *.eigs src/*.eigs; do \
-	  if "$(EIG)" --lint "$$f" 2>&1 | grep -iqE "error"; then \
-	    echo "  LINT FAIL: $$f"; "$(EIG)" --lint "$$f" 2>&1 | grep -iE "error"; fail=1; \
-	  fi; \
-	done; \
-	if [ $$fail -eq 0 ]; then echo "lint clean"; else exit 1; fi
+	@tools/lint.sh "$(EIG)"
 
 # Play the game (graphical; needs a display).
 run: build

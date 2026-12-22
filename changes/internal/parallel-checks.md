@@ -1,0 +1,1 @@
+- `make test` and `make lint` run side by side, one process per file, in about two seconds. A test enrols itself with a `# test:` line near its top and must both exit 0 and print that text; a `test_*.eigs` with no such line fails the run, so a new test cannot be left out by accident. `make test TESTS="test_game test_net"` runs a few by name.

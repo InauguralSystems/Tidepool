@@ -1,3 +1,4 @@
+# test: All ui hit tests passed
 # check_button_click against the game's real widget trees and against
 # seeded random trees (#93). The oracle below is a rectangle test from each
 # button's absolute position, computed by its own walk over the tree; it calls
