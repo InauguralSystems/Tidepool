@@ -126,7 +126,7 @@ define draw_hud(game, frame, daughter, watched) as:
         if lw >= 2:
             draw_rrect of [kx + (px of 18), ky, lw, kh, kh / 2, kc[0], kc[1], kc[2], 230]
         ui_text of [kx + (px of 18), ky - (gfx_text_height of _ui.small) - 2, daughter, _ui.small, INK_BLUE]
-    if (may_divide of [game, me]) == 1:
+    if (may_divide of [game, me]) == 1 and not watched:
         local label is "E   divide, grow one"
         local c is INK_DIM
         if me.full == 1:

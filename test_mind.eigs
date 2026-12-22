@@ -139,6 +139,39 @@ for q in [[0.3, 0.0, false], [0.3, 60.0, true], [-0.1, 60.0, false]]:
     _own_weights of biter
     assert of [(_asked of [biter, true, S_TAIL, 2.0]) > (_asked of [biter, false, S_TAIL, 2.0]) + 1, "each of them would come from farther off"]
     assert of [(list_contains of [line_traits of biter, "bite tails"]) == q[2], f"but it is said only of what was seen ({q[0]}, {q[1]}: {line_traits of biter})"]
+# A dash is noticed in whatever tick it comes: a player who pounces on every
+# meal has a line that does, and one who never dashes has not.
+for late in range of (THINK_EVERY + 1):
+    line is new_line of shipped
+    g is empty_pool of 1
+    meals is 0
+    dashes is 0
+    loop while meals < 80:
+        if g.me.dash_wait == 0:
+            meals is meals + 1
+            meal is new_grazer of [GRAZER, 0]
+            meal.px is wrap_coord of [g.me.px + 2.2 * (cos of (meals * 0.7)), WORLD_W]
+            meal.py is wrap_coord of [g.me.py + 2.2 * (sin of (meals * 0.7)), WORLD_H]
+            g.grazers is [meal]
+            loop while g.tick % THINK_EVERY != 0:
+                game_tick of g
+            for t in range of (THINK_EVERY + 2):
+                steer of [g.me, cos of (meals * 0.7), sin of (meals * 0.7), 1.0]
+                if t == late and late < THINK_EVERY:
+                    g.me.dash is 1
+                    dashes is dashes + 1
+                g.me.bar is 60.0
+                line_watches of [line, g, g.me]
+                game_tick of g
+            g.grazers is []
+        steer of [g.me, 1.0, 0.0, 0.0]
+        g.me.bar is 60.0
+        game_tick of g
+    if late < THINK_EVERY:
+        assert of [dashes == 80 and line.habits[DASHES] > 0.3, f"a dash {late} ticks after a lesson is seen ({line.habits[DASHES]})"]
+        assert of [list_contains of [line_traits of line, "dash at food"], "and talked about"]
+    else:
+        assert of [line.habits[DASHES] < 0.0, f"who never dashes has a line that does not ({line.habits[DASHES]})"]
 print of "  it goes where you go: ok"
 
 # 5. in the lane of an open mouth it learns nothing about taste

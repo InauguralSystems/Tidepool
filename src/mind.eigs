@@ -308,6 +308,12 @@ define mind_from_text(text) as:
         w[i * 2 + 1] is num of words[1]
     return {"w": w, "lives": num of head[0]}
 
+define load_mind(path) as:
+    try:
+        return mind_from_text of (read_text of path)
+    catch err:
+        throw of {"kind": err.kind, "message": f"{path}: {err.message}"}
+
 # The minds that ship with the game, the youngest first and the trained one
 # last. Without the files a cell has the first guess.
 MIND_FILES is ["assets/minds/mind_0.txt", "assets/minds/mind_1.txt", "assets/minds/mind_2.txt", "assets/minds/mind.txt"]
@@ -315,7 +321,7 @@ define load_minds() as:
     local out is []
     for path in MIND_FILES:
         if file_exists of path:
-            append of [out, mind_from_text of (read_text of path)]
+            append of [out, load_mind of path]
     if (len of out) == 0:
         append of [out, {"w": first_guess of null, "lives": 0}]
     return out

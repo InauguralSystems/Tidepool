@@ -6,7 +6,8 @@
 # dice, so a watched run and an unwatched run are the same run.
 
 # Every window shows the same amount of water: a bigger window shows a bigger
-# picture. 1024 x 640 is 40 pixels a unit.
+# picture. 1024 x 640 is 40 pixels a unit. Only a very long or a very tall one
+# shows less, so that nobody sees farther than the rules think (UNSEEN_X, _Y).
 VIEW_AREA is 409.6
 
 _cam is {"x": 0.0, "y": 0.0, "w": 1024, "h": 640, "base": 40.0, "k": 40.0, "zoom": 1.0, "lean_x": 0.0, "lean_y": 0.0, "shake": 0.0, "sx": 512.0, "sy": 320.0}
@@ -14,7 +15,7 @@ _cam is {"x": 0.0, "y": 0.0, "w": 1024, "h": 640, "base": 40.0, "k": 40.0, "zoom
 define cam_resize(w, h) as:
     _cam.w is w
     _cam.h is h
-    _cam.base is sqrt of (w * h / VIEW_AREA)
+    _cam.base is max of [sqrt of (w * h / VIEW_AREA), w / VIEW_W, h / VIEW_H]
     cam_place of null
 
 define cam_place() as:
@@ -78,11 +79,16 @@ define toss() as:
 # whatever swims far below, then the light and the dust in the water between.
 define draw_pool(water) as:
     draw_blend_mode of "alpha"
-    draw_image of [_sprites[f"pool{water}"].img, 0, 0, _cam.w, _cam.h, 255, 0]
+    # more than one, side by side, where one would be too wide for the runtime
+    local n is ceil of (_cam.w / IMAGE_MOST)
+    local wide is ceil of (_cam.w / n)
+    for i in range of n:
+        draw_image of [_sprites[f"pool{water}"].img, i * wide, 0, wide, _cam.h, 255, 0]
 
 # Fill the window with a picture that goes on over its edges.
 define _tile(name, size, ox, oy, alpha) as:
     local img is _sprites[name].img
+    size is min of [size, IMAGE_MOST]
     local x0 is 0 - (floor of ((ox % size + size) % size))
     local y is 0 - (floor of ((oy % size + size) % size))
     loop while y < _cam.h:

@@ -23,20 +23,15 @@ load_file of "tools/run_stats.eigs"
 
 TEACHERS is ["gentle", "fierce", "reckless", "steady"]
 
-# Let a script play, alone, and call `asked` with what it sees and where it
-# goes, ten times a second.
+# Let a script play, alone, and call `asked` with the pool in every tick,
+# before its wishes are carried out.
 define plays(skill, seed, water, seconds, asked) as:
     local g is new_game of seed
     begin_in of [g, water]
     local p is new_pilot of [skill, seed]
-    local dashed is 0
     loop while g.tick < seconds * 60 and g.over == 0:
         script_pilot of [g, g.me, p]
-        if g.me.dash == 1:
-            dashed is 1
-        if g.tick % THINK_EVERY == 0:
-            asked of [sense of [g, g.me], g.me.wx, g.me.wy, dashed]
-            dashed is 0
+        asked of g
         game_tick of g
         if (len of g.offer) > 0:
             choose_part of g
@@ -64,16 +59,19 @@ define once(w, seed, seconds) as:
         local line is new_line of w
         # a third of the time in each of the first three waters
         for water in range of 3:
-            plays of [SKILLS[TEACHERS[q]], seed + 10 * q + water, water, seconds / 3.0, (x, wx, wy, dashed) => lesson of [line, x, wx, wy, dashed]]
+            plays of [SKILLS[TEACHERS[q]], seed + 10 * q + water, water, seconds / 3.0, (g) => line_watches of [line, g, g.me]]
         append of [lines, line]
     local out is []
     for q in range of (len of TEACHERS):
         local n is [0]
         local same is [0 for line in lines]
-        define asked(x, wx, wy, _dashed) as:
+        define asked(g) as:
+            if g.tick % THINK_EVERY != 0:
+                return null
+            local x is sense of [g, g.me]
             n[0] is n[0] + 1
             for i in range of (len of lines):
-                same[i] is same[i] + (same_way of [lines[i], x, wx, wy])
+                same[i] is same[i] + (same_way of [lines[i], x, g.me.wx, g.me.wy])
         for water in range of 3:
             plays of [SKILLS[TEACHERS[q]], seed + 50 + 10 * q + water, water, 20, asked]
         append of [out, f"{q} {join of [[f"{v / (max of [1, n[0]])}" for v in same], " "]}"]
@@ -84,7 +82,7 @@ define hire(command) as:
 
 o is read_options of [args of null, {"minds": "assets/minds/mind.txt", "secs": 60, "times": 12, "first": 510001, "procs": 4, "work": -1}, "lessons"]
 if o.work >= 0:
-    w is (mind_from_text of (read_text of o.minds)).w
+    w is (load_mind of o.minds).w
     lines is []
     for i in range of o.times:
         if i % o.procs == o.work:

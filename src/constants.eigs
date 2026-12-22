@@ -11,13 +11,13 @@ TICK is 1.0 / 60.0
 WATERS is 5
 
 # ---- the world ---------------------------------------------------------
-# It wraps round at its edges. The view never shows more than 30 x 18.75 u,
-# so anything placed outside UNSEEN_X or UNSEEN_Y appears off the screen, even
-# with the camera leaning.
+# It wraps round at its edges. No window shows more than VIEW_W x VIEW_H units
+# (scene.eigs), so anything placed outside UNSEEN_X or UNSEEN_Y appears off the
+# screen, even with the camera leaning ahead.
 WORLD_W is 64.0
 WORLD_H is 48.0
-VIEW_W is 30.0
-VIEW_H is 18.75
+VIEW_W is 30.6
+VIEW_H is 19.0
 UNSEEN_X is 16.6
 UNSEEN_Y is 10.9
 
@@ -36,6 +36,8 @@ BAR_DRAIN is [0.5, 0.6, 0.7, 0.8, 0.9]
 # divide, into two equal halves, and grow one part; whoever waits until all
 # three are full grows two.
 DIVIDE_FROM is 68.0
+# it still counts as full until the bar falls below this
+FULL_UNTIL is 90.0
 DASH_SPEED is 10.0
 DASH_COST is 2.0
 DASH_WAIT is 48

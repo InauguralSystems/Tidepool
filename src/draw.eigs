@@ -18,7 +18,7 @@
 # State lives in a holder dict so the recorders mutate shared dict fields
 # (always visible across modules) rather than reassigning a module global.
 
-_draw is {"rec": 0, "ops": [], "polygons": true}
+_draw is {"rec": 0, "ops": [], "polygons": true, "cut": 0}
 
 # Begin capturing draws into a fresh list (for headless render tests).
 define draw_record_begin() as:
@@ -60,8 +60,20 @@ define draw_blend_mode(mode) as:
     else:
         gfx_blend_mode of mode
 
+# The runtime paints no picture larger than this either way, and ends the
+# program when asked to. In a very large window a picture that would be larger
+# keeps its middle and stops growing; `cut` counts them for the tests.
+IMAGE_MOST is 4096
+define _cut_image(args) as:
+    local w is min of [args[3], IMAGE_MOST]
+    local h is min of [args[4], IMAGE_MOST]
+    _draw.cut is _draw.cut + 1
+    return [args[0], args[1] + (floor of ((args[3] - w) / 2)), args[2] + (floor of ((args[4] - h) / 2)), w, h, args[5], args[6]]
+
 define draw_image(args) as:
-    if _draw.rec == 1:
+    if args[3] > IMAGE_MOST or args[4] > IMAGE_MOST:
+        draw_image of (_cut_image of args)
+    elif _draw.rec == 1:
         append of [_draw.ops, {"op": "image", "a": args}]
     else:
         gfx_image_draw of args

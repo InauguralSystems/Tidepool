@@ -35,7 +35,18 @@ for q in [[-3, 9, 0, 0], [2, 9, 2, 2], [2, -2, 2, GENTLE_DEPTH], [2, 1.5, 2, 1]]
     write_text of [PATH, json_encode of {"deepest": q[0], "depth": q[1]}]
     r is load_record of PATH
     assert of [r.deepest == q[2] and r.depth == q[3], f"a pool that is not open cannot be chosen ({q})"]
+for q in [[-9, 0], [1.5, 1], [2, 2], [5, 5], [77, 5]]:
+    write_text of [PATH, json_encode of {"runs": 3, "water": q[0], "wins": -1, "fastest": 0.5}]
+    r is load_record of PATH
+    assert of [r.water == q[1] and r.wins == 0 and r.fastest == 0, f"no water outside the pool, no half runs ({q}: {r.water}, {r.wins}, {r.fastest})"]
 print of "  a damaged record: ok"
+
+# where nothing can be written the game goes on without a record
+write_text of ["saves/a_file", "x"]
+assert of [(save_record of ["saves/a_file/record.json", r]) == 0, "a record that cannot be written says so and stops nothing"]
+assert of [(json_encode of (load_record of "saves")) == blank, "and a folder in its place is a fresh start"]
+remove_file of "saves/a_file"
+print of "  no place for it: ok"
 
 g is new_game of 1
 r is blank_record of null

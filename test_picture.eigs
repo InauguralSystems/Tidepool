@@ -100,8 +100,9 @@ print of "  rings: ok"
 
 # ---- the crossing ------------------------------------------------------
 # From the first warning until the giant has swum past, its lane is there: from
-# its head on, as wide as it is, as far as it will go. In every direction: the
-# lane reaches further back than half the pool is high, and the pool wraps.
+# its head on, as wide as it is, as far as it will go or as you can see. In every
+# direction: the lane reaches further back than half the pool is high, and the
+# pool wraps.
 frames is 0
 seen_it is 0
 for way in [0.2, 1.5, 3.0, -1.7]:
@@ -114,26 +115,35 @@ for way in [0.2, 1.5, 3.0, -1.7]:
     view_reset of g
     loop while g.sweep != null:
         s is g.sweep
-        left is SWEEP_REACH - s.along
+        draw_now of g
+        # everything measured along its way, in pixels from the middle of it;
+        # pictures lie on whole pixels
+        zx is screen_x of s.px
+        zy is screen_y of s.py
+        eye is (_cam.w / 2 - zx) * (cos of way) + (_cam.h / 2 - zy) * (sin of way)
+        corner is (sqrt of (_cam.w * _cam.w + _cam.h * _cam.h)) / 2
+        begin is s.along * _cam.k
+        end is SWEEP_REACH * _cam.k
         # it takes a second to come up, and there is nothing left of it at the end
-        if s.t > 30 and s.t % 3 == 0 and left > 2.0:
-            draw_now of g
+        if s.t > 30 and s.t % 3 == 0 and (min of [end, eye + corner]) - begin > 2.0 * _cam.k:
             lanes is drawn of "lane"
             if s.t > SWEEP_WARNING:
                 lanes is drawn of "lane_set"
             assert of [(len of lanes) == 1, f"the lane of the crossing is there {s.t} ticks after the warning"]
             lane is lanes[0]
             assert of [(abs of (lane[3] * 60 / 64 / _cam.k - 2.0 * LEVI_R[SWEEP_WATER])) < 0.1, "as wide as the giant"]
-            assert of [(abs of (lane[2] / _cam.k - left)) < 0.1, "and as long as the way it still has to go"]
-            mid is (s.along + SWEEP_REACH) * 0.5 * _cam.k
-            assert of [(far_off of [lane[0], lane[1], (screen_x of s.px) + (cos of way) * mid, (screen_y of s.py) + (sin of way) * mid]) < 0.1, f"and it lies where the giant will swim ({s.t} ticks after the warning, direction {way})"]
+            mid is (lane[0] - zx) * (cos of way) + (lane[1] - zy) * (sin of way)
+            aside is (lane[1] - zy) * (cos of way) - (lane[0] - zx) * (sin of way)
+            assert of [(abs of aside) < 1.5, f"and it lies where the giant will swim ({s.t} ticks after the warning, direction {way})"]
+            first is mid - lane[2] / 2
+            last is mid + lane[2] / 2
+            assert of [first > begin - 1.5 and (first < begin + 1.5 or first < eye - corner), "it begins where the giant is, or out of sight"]
+            assert of [last < end + 1.5 and (last > end - 1.5 or last > eye + corner), "and it reaches as far as the giant goes, or out of sight"]
             frames is frames + 1
             head is drawn of "levi2"
-            if (len of head) == 1:
+            if (len of head) == 1 and first < begin + 1.5:
                 seen_it is seen_it + 1
-                hx is head[0][0] + (cos of way) * left * _cam.k * 0.5
-                hy is head[0][1] + (sin of way) * left * _cam.k * 0.5
-                assert of [(far_off of [hx, hy, lane[0], lane[1]]) < 0.1, "and it begins at its head"]
+                assert of [(far_off of [head[0][0], head[0][1], zx + (cos of way) * first, zy + (sin of way) * first]) < 0.1, "and it begins at its head"]
         tick_unhurt of g
 assert of [frames > 4 * SWEEP_WARNING / 3 and seen_it > 100, f"the warning and the crossing were both drawn ({frames}, {seen_it})"]
 print of f"  the crossing, {frames} frames in four directions: ok"

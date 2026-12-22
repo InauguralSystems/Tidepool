@@ -158,6 +158,25 @@ for depth in [0, 8]:
                 ate_ is g.tick
     assert of [ate_ > 0 and (len of stops) >= 2, f"the first eats a grazer and the second lunges ({ate_}, {stops})"]
     assert of [stops[1] - stops[0] >= DASH_WAIT, f"but not before a dash is back ({stops[1] - stops[0]} ticks, depth {depth})"]
+# A mouth that waits for a grazer never turns to you: if the grazer is gone, and
+# you may have eaten it yourself, the mouth shuts.
+for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
+    s is HUNTER_SPECS[kind]
+    for gone in [2, s.windup - s.lock - 1, s.windup - s.lock + 2, s.windup - 1]:
+        g is empty_pool of 2
+        h is hunter_at of [g, kind, 0.0, 2.6, 0.0, CHASE]
+        prey is new_grazer of [GRAZER, 0]
+        prey.px is wrap_coord of [h.px + 3.0, WORLD_W]
+        prey.py is h.py
+        append of [g.grazers, prey]
+        start_hunt of [h, prey, 1]
+        open_mouth of [g, h, s.windup, s.lock]
+        for t in range of (s.windup + s.lunge + 10):
+            if t == (max of [2, gone]):
+                prey.active is 0
+            game_tick of g
+            assert of [(len of [e for e in g.events if e.what == "bitten" or e.what == "lunge"]) == 0, f"{KIND_NAMES[kind]}: its meal is gone {gone} ticks after it opened its mouth, and it does not lunge"]
+            assert of [t <= (max of [2, gone]) or h.state == PATROL, f"{KIND_NAMES[kind]}: it looks for another"]
 # Whatever a hunter is doing when the leviathan announces itself, it breaks off.
 for st in [STALK, NOTICE, CHASE, WINDUP, LUNGE, TIRED, FEED, BOLT]:
     g is empty_pool of SWEEP_WATER
@@ -392,11 +411,20 @@ take_part of [g, FINS]
 assert of [(len of g.offer) == 2 and not (list_contains of [g.offer, FINS]), "one after the other"]
 take_part of [g, FILTER]
 assert of [(len of g.offer) == 0 and g.me.parts[FINS] + g.me.parts[FILTER] + g.me.parts[JAW] == 2, "and no more"]
-g is empty_pool of 0
-feed_cell of [g, g.me, 60.0, GREEN]
-hurt_cell of [g, g.me, g.me.px + 1.0, g.me.py, BITE_COST, SNAPPER]
-feed_cell of [g, g.me, 0.5, GREEN]
-assert of [g.me.full == 0, "a bite takes that away"]
+# That is taken away by a bite, and by waiting; never by eating.
+for bite in [BITE_COST, 0.0]:
+    g is empty_pool of 0
+    feed_cell of [g, g.me, 60.0, GREEN]
+    hurt_cell of [g, g.me, g.me.px + 1.0, g.me.py, bite, SNAPPER]
+    for t in range of 1800:
+        before is g.me.full
+        if t % 100 == 99:
+            feed_cell of [g, g.me, 0.2, GREEN]
+            assert of [g.me.full == before, f"a mouthful does not make you less full (at {g.me.bar})"]
+        game_tick of g
+        assert of [g.me.full == 1 or g.me.bar < FULL_UNTIL, f"you are full until the bar is below {FULL_UNTIL}"]
+        assert of [g.me.full == 0 or g.me.bar >= FULL_UNTIL, f"and not after ({g.me.bar})"]
+    assert of [g.me.full == 0, "a bite takes that away, and so does waiting"]
 # the next world is half the size again
 g is empty_pool of 0
 h is hunter_at of [g, SNAPPER, 12.0, 0.0, 0.0, CHASE]
@@ -483,6 +511,34 @@ for side in [-1.0, 1.0]:
     assert of [(beside_the_crossing of (side * (LEVI_R[SWEEP_WATER] + 0.8))) > 75.0, "just outside the lane is safe"]
     assert of [(beside_the_crossing of (side * (LEVI_R[SWEEP_WATER] - 0.3))) < 50.0, "just inside is not"]
 print of "  the crossing: ok"
+
+# It attacks in three ways, in turn, whether you bite it each time or never.
+for bitten in [0, 1]:
+    g is empty_pool of BOSS_WATER
+    h is hunter_at of [g, LEVIATHAN, 5.0, 0.0, 0.0, CHASE]
+    h.lunges is 0
+    h.hp is 100
+    start_hunt of [h, g.me, 0]
+    ways is []
+    mouth is 0
+    loop while (len of ways) < 9:
+        # you are always just in front of it, and nothing can touch you
+        g.me.px is wrap_coord of [h.px + 5.0 * (cos of h.ang), WORLD_W]
+        g.me.py is wrap_coord of [h.py + 5.0 * (sin of h.ang), WORLD_H]
+        g.me.safe is 9
+        g.me.bar is 90.0
+        game_tick of g
+        if h.state == PATROL:
+            start_hunt of [h, g.me, 0]
+        if h.state == WINDUP and h.openings != mouth and h.again == 0:
+            for i in range of 3:
+                if h.spec == LEVI_WAYS[i]:
+                    append of [ways, i]
+        mouth is h.openings
+        if h.state == TIRED and bitten == 1:
+            wound_hunter of [g, h, g.me, 1]
+            set_state of [h, BOLT]
+    assert of [ways == [(ways[0] + i) % 3 for i in range of 9], f"the three ways take turns ({ways})"]
 
 # the leviathan at last
 g is empty_pool of BOSS_WATER

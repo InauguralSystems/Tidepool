@@ -30,6 +30,8 @@ FAULTS = [
     ("it says what nobody showed it", HABITS, " and (now > was) == (line.habits[q[2]] * q[3] > 0.0) and (_has_seen of [line, q[2]])", "", MIND),
     ("it says the opposite of what it saw", HABITS, " and (now > was) == (line.habits[q[2]] * q[3] > 0.0)", "", MIND),
     ("it says what it only guesses", HABITS, "return line.proof[habit * HABITS + habit] > 1.6 * DOUBT", "return true", MIND),
+    ("a dash is only seen in one tick of six", HABITS,
+     "    if c.dash == 1 and (can_dash of c) == 1:\n", "    if c.dash == 1 and game.tick % THINK_EVERY == 0:\n", MIND),
     ("it takes a ring for a lane", MIND_SRC,
      "if h.spec.ring > 0.0 and (is_open of h) == 1:",
      "if h.spec.ring > 99.0 and (is_open of h) == 1:", MIND),

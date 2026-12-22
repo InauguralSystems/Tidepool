@@ -90,7 +90,7 @@ define new_hunter(game, kind, x, y) as:
     game.next_id is game.next_id + 1
     # small: 1 while what it hunts is a grazer; rest: until a lurker opens
     # again; fed: until it goes for another grazer; sick: a cloud has tired it
-    local h is {"id": game.next_id, "active": 1, "kind": kind, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": ang, "r": r, "hp": s.hp, "state": PATROL, "t": 0, "windup": 0, "lock": s.lock, "openings": 0, "again": 0, "lunges": 0, "more": deep_steps of game, "chased": 0, "rest": 0, "fed": 0, "sick": 0, "hit": 0, "sway": 0.0, "wander": ang, "stalking": 0, "small": 0, "prey": null, "lane_x": 0.0, "lane_y": 0.0, "links": [[x, y] for i in range of count], "spec": s}
+    local h is {"id": game.next_id, "active": 1, "kind": kind, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": ang, "r": r, "hp": s.hp, "state": PATROL, "t": 0, "windup": 0, "lock": s.lock, "openings": 0, "again": 0, "lunges": 0, "way": 0, "more": deep_steps of game, "chased": 0, "rest": 0, "fed": 0, "sick": 0, "hit": 0, "sway": 0.0, "wander": ang, "stalking": 0, "small": 0, "prey": null, "lane_x": 0.0, "lane_y": 0.0, "links": [[x, y] for i in range of count], "spec": s}
     lay_links of h
     return h
 
@@ -264,10 +264,21 @@ define calm_now(game) as:
     local stayed is (game.tick - game.entered) / CALM_SHRINKS
     return CALM_TICKS[game.water] * (pow of [DEEP_CALM, game.depth]) * (max of [CALM_LEAST, 1.0 - (1.0 - CALM_LEAST) * stayed])
 
+# The three ways of the leviathan take turns, whatever came of the last one.
+define _next_way(h) as:
+    if h.kind == LEVIATHAN:
+        h.way is (h.way + 1) % (len of LEVI_WAYS)
+        h.spec is LEVI_WAYS[h.way]
+
+define _next_attack(h) as:
+    set_state of [h, CHASE]
+    _next_way of h
+
 # The hunt is over: everything gets a rest before the next one. Only a hunt
 # on a cell starts a new calm.
 define end_hunt(game, h) as:
     set_state of [h, PATROL]
+    _next_way of h
     local was_small is h.small
     h.stalking is 0
     h.small is 0
@@ -307,12 +318,10 @@ define open_mouth(game, h, ticks, lock) as:
     tell of [game, "windup", h.px, h.py, h.id]
 
 define after_rest(game, h) as:
-    if h.kind == LEVIATHAN:
-        h.spec is LEVI_WAYS[h.lunges % 3]
     if h.lunges >= h.spec.lunges + h.more or h.small == 1 or h.spec.lurks == 1:
         end_hunt of [game, h]
     else:
-        set_state of [h, CHASE]
+        _next_attack of h
 
 # nobody to hunt just now: from bloom to bloom
 define _hunter_roams(game, h) as:
@@ -369,8 +378,9 @@ define hunter_think(game, h) as:
     if h.prey != null:
         if h.prey.active == 0:
             h.prey is null
-            if h.small == 1 and h.state <= CHASE:
-                # somebody else ate it: look for another at once
+            if h.small == 1 and h.state <= WINDUP:
+                # Somebody else ate it: look for another at once. An open mouth
+                # shuts; it never turns to whoever is near.
                 end_hunt of [game, h]
                 h.fed is 0
                 return null
@@ -458,7 +468,7 @@ define hunter_think(game, h) as:
             if s.lurks == 1 or h.lunges >= LUNGED_OUT:
                 end_hunt of [game, h]
             else:
-                set_state of [h, CHASE]
+                _next_attack of h
     elif st == FLEE:
         if h.t % 18 == 0:
             h.sway is rand_range_f of [-0.5, 0.5]

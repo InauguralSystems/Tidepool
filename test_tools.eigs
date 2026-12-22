@@ -39,7 +39,14 @@ before is said_by of (["same_runs", "--secs", "4"])
 assert of [before == (said_by of (["same_runs", "--secs", "4"])), "same_runs says the same about the same game"]
 assert of [before != (said_by of (["what_if", "CELL_SPEED is 6.00000001", "--", "tools/same_runs.eigs", "--secs", "4"])), "and something else when a speed changes in its ninth place"]
 
-for q in [["--tikcs", "20", "cannot read --tikcs"], ["--ticks", "many", "takes a number"]]:
+for q in [["--tikcs", "20", "cannot read --tikcs"], ["--ticks", "many", "takes a number"], ["--ticks", "0", "at least 1"]]:
     r is start of (["cost", q[0], q[1]])
     assert of [r[0] == 2 and (index_of of [r[1], q[2]]) >= 0, f"{q[0]} {q[1]} is refused ({r[0]}, {r[1]})"]
+
+# started from elsewhere it would find neither its pictures nor its mind
+here is getcwd of null
+r is exec_capture of (["sh", "-c", f"cd / && '{exe_path of null}' '{here}/tidepool.eigs' --demo 60 --seed 3"])
+assert of [r[0] == 2 and (index_of of [r[1], "in its own folder"]) >= 0, f"the game says where it wants to be started ({r[0]}, {r[1]})"]
+r is exec_capture of (["sh", "-c", f"'{exe_path of null}' tidepool.eigs --demo 60 --seed 3"])
+assert of [r[0] == 0 and (index_of of [r[1], "seed 3: 0:01"]) >= 0, f"and there it runs ({r[0]}, {r[1]})"]
 print of "All tools ran"

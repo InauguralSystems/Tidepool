@@ -40,7 +40,7 @@ define change_of(seed, count) as:
 
 # One program's share: "seed forwards backwards" for each pair it is given.
 define live_share(o) as:
-    local w is (mind_from_text of (read_text of o.from)).w
+    local w is (load_mind of o.from).w
     local free is mind_free of null
     local lines is []
     for i in range of o.pairs:
@@ -65,7 +65,7 @@ define breed(o) as:
     local w is first_guess of null
     local before is 0
     if o.from != "":
-        local kept is mind_from_text of (read_text of o.from)
+        local kept is load_mind of o.from
         w is kept.w
         before is kept.lives
     local free is mind_free of null
@@ -119,7 +119,7 @@ define breed(o) as:
             print of f"step {step + 1}: {lived} lives, worth {(round of (average * 1000)) / 1000}, {secs} s"
             atomic_write_text of [o.out, mind_to_text of [w, lived]]
     remove_file of passing
-    local back is mind_from_text of (read_text of o.out)
+    local back is load_mind of o.out
     print of f"{o.steps} steps, {back.lives - before} lives: the mind is in {o.out}"
 
 o is read_options of [args of null, {"out": "assets/minds/mind.txt", "steps": 120, "pairs": 24, "procs": 4, "secs": 60, "seed": 1, "from": "", "log": "", "keep": "", "work": ""}, "train"]

@@ -34,6 +34,9 @@ define options(argv) as:
     if not (has_key of [SKILLS, o.against]):
         print of f"eval_policy: no pilot is called {o.against}; there are {join of [keys of SKILLS, ", "]}"
         exit of 2
+    if o.pools < 2:
+        print of "eval_policy: an interval needs at least two pools"
+        exit of 2
     for path in (split of [o.minds, ","]):
         if not (file_exists of path):
             print of f"eval_policy: no mind at {path}"
@@ -43,7 +46,7 @@ define options(argv) as:
 # One program's share of the lives: "arm water pool worth alive bites seconds",
 # where arm 0 is the script.
 define work(o) as:
-    local minds is [(mind_from_text of (read_text of path)).w for path in (split of [o.minds, ","])]
+    local minds is [(load_mind of path).w for path in (split of [o.minds, ","])]
     local lines is []
     for i in range of (o.pools * WATERS):
         if i % o.procs == o.work:
@@ -142,10 +145,10 @@ define judge(o, rows) as:
                 line is line + (_pad of [percent of (g[0]), 9, true])
             local off is 1.96 * (sqrt of v)
             print of (line + (_pad of [percent of (total), 10, true]) + (_pad of [f"{percent of (total - off)} .. {percent of (total + off)}", 18, true]) + alive + tails)
-            local verdict is "passes"
-            if total - off < ALL_LEAST or worst < ONE_LEAST or rate < TAILS_LEAST:
-                verdict is "does NOT pass"
-            else:
+            # asked this way round, a number that could not be had never passes
+            local verdict is "does NOT pass"
+            if total - off >= ALL_LEAST and worst >= ONE_LEAST and rate >= TAILS_LEAST:
+                verdict is "passes"
                 passed is passed + 1
             print of f"  {verdict}: at least {percent of ALL_LEAST} over all waters, {percent of ONE_LEAST} in each, {TAILS_LEAST} tails a minute"
     return passed == (len of names)

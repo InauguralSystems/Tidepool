@@ -21,18 +21,26 @@ define load_record(path) as:
                 if (type of kept[k]) == (type of r[k]):
                     r[k] is kept[k]
     catch err:
-        if err.kind != "value" and err.kind != "type_mismatch":
+        if err.kind != "value" and err.kind != "type_mismatch" and err.kind != "io":
             throw of err
-    r.deepest is max of [0, floor of r.deepest]
+    for k in ["runs", "wins", "fastest", "deepest", "grazer", "hunter", "both"]:
+        r[k] is clamp of [floor of r[k], 0, 1000000000]
+    r.water is clamp of [floor of r.water, 0, WATERS]
     r.depth is clamp of [floor of r.depth, GENTLE_DEPTH, r.deepest]
     if r.depth < 0:
         r.depth is GENTLE_DEPTH
     return r
 
+# Returns 0 when it cannot be written: a full disk costs the record, not the game.
 define save_record(path, r) as:
-    if starts_with of [path, "saves/"]:
-        mkdir of "saves"
-    return atomic_write_text of [path, json_encode of r]
+    try:
+        if starts_with of [path, "saves/"]:
+            mkdir of "saves"
+        return atomic_write_text of [path, json_encode of r]
+    catch err:
+        if err.kind != "io":
+            throw of err
+    return 0
 
 # The next pool on the button: the first, then each one deeper that is open to
 # you, then the gentle one.

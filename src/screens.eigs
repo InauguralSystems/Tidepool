@@ -48,9 +48,12 @@ TITLE_MENU_X is 0.25
 define _record_line(r) as:
     if r.runs == 0:
         return ""
+    local runs is f"{r.runs} runs"
+    if r.runs == 1:
+        runs is "1 run"
     if r.wins == 0:
-        return f"{r.runs} runs, deepest: {WATER_NAMES[min of [r.water, WATERS - 1]]}"
-    return f"{r.runs} runs, {r.wins} won ({r.grazer} as a grazer, {r.hunter} as a hunter, {r.both} as both), fastest {clock_text of r.fastest}"
+        return f"{runs}, deepest: {WATER_NAMES[min of [r.water, WATERS - 1]]}"
+    return f"{runs}, {r.wins} won ({r.grazer} as a grazer, {r.hunter} as a hunter, {r.both} as both), fastest {clock_text of r.fastest}"
 
 define draw_title(app) as:
     draw_dim of 50
@@ -71,7 +74,7 @@ define draw_title(app) as:
     draw_rect of [0, h - foot, w, foot, 4, 14, 24, 150]
     if line != "":
         ui_text_mid of [w / 2, h - (px of 52), line, _ui.small, INK_DIM]
-    ui_text_mid of [w / 2, h - (px of 30), "WASD or the mouse to swim     SPACE to dash     E to divide     ESC to pause", _ui.small, INK_DIM]
+    ui_text_mid of [w / 2, h - (px of 30), "WASD or the mouse to swim     SPACE or right button to dash     E to divide     ESC to pause", _ui.small, INK_DIM]
 
 # Which pool this is, small in the corner: --seed swims in it again.
 define _pool_number(app) as:
@@ -164,8 +167,10 @@ define draw_part_choice(app) as:
     local gap is px of 18
     local cw is min of [px of 230, floor of ((w - (px of 40) - (n - 1) * gap) / n)]
     local ch is px of 300
+    # they rise into their place, and can be pressed once they are there
+    local below is 1.0 - (min of [1.0, app.since / UNREAD])
     for i in range of n:
-        _draw_card of [app, i, (w - n * cw - (n - 1) * gap) / 2 + i * (cw + gap), y, cw, ch]
+        _draw_card of [app, i, (w - n * cw - (n - 1) * gap) / 2 + i * (cw + gap), y + below * below * (px of 60), cw, ch]
     local learned is _learned_line of app.line
     if learned != "":
         ui_lines of [w / 2, y + ch + (px of 16), f"Your daughters have watched you: {learned}.", _ui.body, INK_BLUE, w - (px of 40)]
@@ -272,7 +277,10 @@ define app_draw(app) as:
                     daughter is name_in of [app.story, app.game.kin[0].id]
                 draw_hud of [app.game, app.frame, daughter, app.who == "brain"]
                 local text is ""
-                if app.who == "you":
+                if app_waits of app:
+                    draw_dim of 120
+                    text is "You are away, and the pool waits. Swim on when you are back."
+                elif app.who == "you":
                     text is guide_text of app.guide
                 if text != "":
                     foot is draw_sentence of [text, px of 44]

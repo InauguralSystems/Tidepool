@@ -117,6 +117,8 @@ app_start of [app, "you"]
 define ticks_in(app, frames) as:
     local t0 is app.game.tick
     for i in range of frames:
+        # nobody holds a key here, and the pool would wait
+        app.idle is 0
         app_tick of app
         app.events is []
     return app.game.tick - t0

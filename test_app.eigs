@@ -115,7 +115,68 @@ run of 60
 mouse of ["mousedown", 600, 320, 3]
 run of 1
 assert of [me.dash_wait > 0, "the right button dashes"]
+# the button on the screen is for the left one: the right one dashes over it too
+run of 60
+me.bar is 80.0
+frame of null
+over is [r for r in _ui.hot if r.id == "divide"]
+assert of [(len of over) == 1, "you may divide, and a button says so"]
+mouse of ["mousedown", over[0].x + 9, over[0].y + 9, 3]
+run of 1
+assert of [me.dash_wait > 0 and app.game.water == 0, "over a button it dashes just the same"]
+me.bar is 50.0
 print of "  mouse: ok"
+
+# every event is heard in the frame it came in, though the runtime puts an
+# answer of null between them
+inbox is {"q": []}
+define poll(_none) as:
+    if (len of inbox.q) == 0:
+        return null
+    local first is inbox.q[0]
+    inbox.q is inbox.q[1:]
+    return first
+for i in range of 40:
+    append of [inbox.q, {"type": "keydown", "key": "a"}]
+    append of [inbox.q, null]
+append of [inbox.q, {"type": "keyup", "key": "a"}]
+app_listen of [app, poll]
+assert of [(len of inbox.q) == 0 and app.keys["a"] == 0, f"a key held through a slow frame is let go in time ({len of inbox.q} events left)"]
+print of "  events: ok"
+
+# nobody there: the pool waits
+define idle_for(ticks) as:
+    for i in range of ticks:
+        me.bar is 50.0
+        me.safe is 9
+        app_tick of app
+run of 1
+tap of "d"
+idle_for of (AWAY_AFTER + 200)
+tick is app.game.tick
+assert of [app_waits of app, "after five seconds without a key the pool waits"]
+idle_for of 50
+frame of null
+assert of [app.game.tick == tick and app.screen == "play", "nothing moves"]
+assert of [(len of [o for o in (draw_ops of null) if o.op == "text" and (index_of of [o.a[2], "waits"]) >= 0]) == 1, "and it says so"]
+mouse of ["mousemove", 700, 300, 0]
+idle_for of 5
+assert of [app.game.tick == tick, "a mouse pushed aside does not wake it"]
+tap of "d"
+idle_for of 5
+assert of [app.game.tick == tick + 5, "a key does"]
+for held in ["d", "mouse"]:
+    if held == "d":
+        down of held
+    else:
+        mouse of ["mousedown", 700, 300, 1]
+    idle_for of (AWAY_AFTER * 2)
+    assert of [not (app_waits of app), f"{held}: whoever holds something down is there"]
+    if held == "d":
+        up of held
+    else:
+        mouse of ["mouseup", 700, 300, 1]
+print of "  away: ok"
 
 # 4. pause holds everything still
 down of "d"
@@ -149,6 +210,18 @@ define divide_at(bar, ate) as:
             run of 1
             g.me.bar is max of [g.me.bar, 40.0]
     assert of [app.screen == "part", "then the choice comes"]
+    # still dashing: nothing may be chosen by that
+    local cards is len of g.offer
+    tap of "space"
+    tap of "return"
+    assert of [app.screen == "part" and (len of g.offer) == cards, "a key that was meant for the pool takes no card"]
+    frame of null
+    if app.mouse == 0:
+        local card is ([r for r in _ui.hot if r.id == "part0"])[0]
+        mouse of ["mousedown", card.x + 5, card.y + 5, 1]
+        mouse of ["mouseup", card.x + 5, card.y + 5, 1]
+    assert of [app.screen == "part" and (len of g.offer) == cards, "and neither does a click"]
+    run of UNREAD
 me.bar is DIVIDE_FROM - 1.0
 tap of "e"
 run of 1
@@ -167,12 +240,13 @@ offer is [p for p in app.game.offer]
 click of "part2"
 frame of null
 assert of [app.game.me.parts[offer[2]] == 1 and app.screen == "part" and (len of app.game.offer) == 2, "whoever was full chooses again"]
+run of UNREAD
 offer is [p for p in app.game.offer]
 tap of "1"
 assert of [app.game.me.parts[offer[0]] == 1 and app.screen == "play", "the second by the number on the card"]
-run of 30
-assert of [app.game.me.thr == 0.0, "a click on a card is not a wish to swim"]
 assert of [(len of app.game.kin) == 1 and (len of app.game.leavers) == 1, "one daughter at a time: the one before her leaves"]
+run of 2
+assert of [app.game.me.thr == 0.0, "a click on a card is not a wish to swim"]
 app_event of [app, {"type": "resize", "w": 1366, "h": 768}]
 frame of null
 assert of [_cam.w == 1366 and _cam.h == 768, "the window can be resized"]
@@ -219,7 +293,11 @@ assert of [app.screen == "end", "then the card comes"]
 assert of [app.save == 1 and app.record.runs == 1 and app.record.water == 3 and app.record.wins == 0, "the run is remembered"]
 assert of [app.record.line.lessons == app.line.lessons, "and so is what your line learned"]
 tap of "return"
+assert of [app.screen == "end", "but not for a key that was meant for the pool"]
+run of UNREAD
+tap of "return"
 assert of [app.screen == "play" and app.game.tick == 0 and app.who == "you", "ENTER swims again at once"]
+assert of [app.record.runs == 1, "a run is counted once"]
 # a daughter goes on, and her name is the one you win with
 g is app.game
 divide_at of [80.0, [GREEN]]
@@ -237,9 +315,10 @@ g.ended is g.tick
 run of (END_AFTER + 2)
 assert of [app.screen == "end" and app.record.wins == 1 and app.record.champion == mira, "a win is hers"]
 assert of [app.record.deepest == 1 and app.record.depth == 1, "and opens the next pool"]
-frame of null
+run of UNREAD
 click of "again"
 assert of [app.game.depth == 1 and app.story.champion == mira, "where she is waiting"]
+assert of [app.record.runs == 2 and app.record.wins == 1, "a win is counted once too"]
 app.game.water is BOSS_WATER - 1
 divide_at of [DIVIDE_FROM + 1.0, [GREEN]]
 tap of "1"
@@ -251,12 +330,57 @@ for i in range of 300:
     if (index_of of [app.story.news, mira]) >= 0:
         told is told + 1
 assert of [app.game.water == BOSS_WATER and told > 100, f"in the last water you are told who the leviathan is ({told} ticks)"]
+# A run that is left before its last card counts as well: by the menu, by a new
+# pool, or by closing the window, and even in the moment after a win.
+for leave in ["title", "again", "window"]:
+    for wins in [0, 1]:
+        app_start of [app, "you"]
+        down of "d"
+        run of 200
+        up of "d"
+        runs is app.record.runs
+        won is app.record.wins
+        app.game.water is 3
+        app.record.water is 1
+        app.record.line is {}
+        app.save is 0
+        if wins == 1:
+            app.game.water is BOSS_WATER
+            app.game.over is 1
+            app.game.won is 1
+            run of 20
+        if leave == "window":
+            app_event of [app, {"type": "quit"}]
+            assert of [app.quit == 1, "closing the window leaves"]
+            app.quit is 0
+        else:
+            tap of "escape"
+            frame of null
+            click of leave
+        left is f"left by {leave}, won {wins}"
+        assert of [app.save == 1 and app.record.runs == runs + 1 and app.record.wins == won + wins, f"{left}: the run is remembered ({app.record.runs - runs} runs, {app.record.wins - won} wins)"]
+        assert of [app.record.water == 3 + 2 * wins, f"{left}: and the water it reached ({app.record.water})"]
+        assert of [app.record.line.lessons == app.line.lessons and app.line.lessons > 0, f"{left}: and what your line learned"]
+app_start of [app, "auto"]
+app_goto of [app, "title"]
+runs is app.record.runs
+app_event of [app, {"type": "quit"}]
+assert of [app.record.runs == runs, "the pool behind the title is nobody's run"]
+app.quit is 0
 print of "  the end: ok"
 
 # 8. watching: any of the minds, always in the same pool
+app.record.depth is 1
+app_start of [app, "you"]
+run of 1
 tap of "escape"
 frame of null
-click of "title"
+# the mouse moves in the frame in which the screen changes: the buttons it
+# would light are not there any more
+app_press of [app, "title"]
+for r in [[10, 10], [300, 300], [342, 330], [256, 360], [342, 400], [342, 450], [342, 500]]:
+    mouse of ["mousemove", r[0], r[1], 0]
+    assert of [_ui.focus == "swim", f"nothing of the last screen is lit on the title ({_ui.focus})"]
 frame of null
 assert of [app.record.depth == 1 and app.game.depth == 0, "the pool behind the title is always the first"]
 click of "watch"
@@ -273,8 +397,25 @@ tap of "space"
 run of 200
 assert of [app.line.lessons == taught, "a mind does not teach itself"]
 assert of [app.game.over == 1 or app.game.me.thr > 0.0, "and it swims"]
+app.game.me.bar is 80.0
+frame of null
+assert of [(may_divide of [app.game, app.game.me]) == 1 and (len of [r for r in _ui.hot if r.id == "divide"]) == 0, "nobody is offered to divide it"]
+# it ends, and may be watched again
+app.game.over is 1
+app.game.cause is "eel"
+run of (END_AFTER + 2 + UNREAD)
+assert of [app.screen == "end" and (len of [r for r in _ui.hot if r.id == _ui.focus]) == 1, f"a button of the end card is lit ({_ui.focus})"]
+runs is app.record.runs
+tap of "return"
+assert of [app.who == "brain" and app.pick == 1 and app.record.runs == runs, "ENTER watches the same mind again, and no run of yours is counted"]
 tap of "escape"
 assert of [app.screen == "title", "ESC goes back"]
+frame of null
+tap of "down"
+lit is _ui.focus
+app.game.over is 1
+run of (END_AFTER + 5)
+assert of [app.game.over == 0 and _ui.focus == lit and lit != "swim", f"another pool behind the title leaves the menu as it was ({_ui.focus})"]
 tap of "escape"
 assert of [app.quit == 1, "and ESC on the title leaves"]
 print of "  watching: ok"

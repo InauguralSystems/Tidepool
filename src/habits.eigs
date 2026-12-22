@@ -90,7 +90,7 @@ define _agrees(s, way) as:
     return 0
 
 # One lesson. x is what you sensed, (wx, wy) the way you went, dashed whether
-# you dashed since the last lesson.
+# you dashed.
 define lesson(line, x, wx, wy, dashed) as:
     local calm is calm_of of x
     local feel is matmul_bt of [line.adds, x]
@@ -143,6 +143,17 @@ define lesson(line, x, wx, wy, dashed) as:
         proof[DASHES * HABITS + DASHES] is weight * reach * reach * would * (1.0 - would)
     _weigh of [line, proof, pull]
     _own_weights of line
+
+# Your line watches a cell that somebody flies, before the tick that carries out
+# its wishes: every tenth of a second, and in the very tick it dashes. A moment
+# later the dash is spent, and nobody could tell what it was for.
+define line_watches(line, game, c) as:
+    if c.active == 0 or c.thr <= 0.0:
+        return null
+    if c.dash == 1 and (can_dash of c) == 1:
+        lesson of [line, sense of [game, c], c.wx, c.wy, 1]
+    elif game.tick % THINK_EVERY == 0:
+        lesson of [line, sense of [game, c], c.wx, c.wy, 0]
 
 # Add the evidence of one lesson, and move the habits to where it points now.
 define _weigh(line, proof, pull) as:

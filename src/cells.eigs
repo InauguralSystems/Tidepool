@@ -74,6 +74,9 @@ define cell_swim(game, c) as:
         c.bite_wait is c.bite_wait - 1
     c.bar is c.bar - game.drain * TICK
     c.r is cell_radius of (max of [c.bar, 0.0])
+    # whether you grow two parts may not hang on a last bite of food
+    if c.bar < FULL_UNTIL:
+        c.full is 0
 
 # ---- eating and being eaten --------------------------------------------
 # Everything a cell eats goes through here. What you eat yourself is also what
@@ -82,9 +85,7 @@ define cell_swim(game, c) as:
 define feed_cell(game, c, amount, kind) as:
     c.bar is min of [BAR_FULL, c.bar + amount]
     c.r is cell_radius of c.bar
-    if c.bar < BAR_FULL - 10.0:
-        c.full is 0
-    elif c.full == 0 and c.bar >= BAR_FULL:
+    if c.full == 0 and c.bar >= BAR_FULL:
         c.full is 1
         tell of [game, "full", c.px, c.py, c.id]
     if c.id != game.me.id:

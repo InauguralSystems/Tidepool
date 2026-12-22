@@ -52,6 +52,10 @@ define demo(ticks, seed, batch) as:
             ending is g.cause
         print of f"seed {g.seed}: {clock_text of g.tick}, water {g.water + 1}, {ending}; {t.plants} plants, {t.dodged} dodged, {t.bitten} bites taken, {t.bites} given"
 
+define keep(record) as:
+    if (save_record of [RECORD_PATH, record]) == 0:
+        print of f"tidepool: {RECORD_PATH} cannot be written, so this run will not be remembered"
+
 define play(seed) as:
     if not (gfx_open of [WINDOW_W, WINDOW_H, "Tidepool"]):
         print of "tidepool: no window. It needs SDL2 and a display."
@@ -65,10 +69,7 @@ define play(seed) as:
     local before is gfx_ticks of null
     local muted is -1
     loop while app.quit == 0:
-        local ev is gfx_poll of null
-        loop while ev != null:
-            app_event of [app, ev]
-            ev is gfx_poll of null
+        app_listen of [app, gfx_poll]
         local now is gfx_ticks of null
         local run is sim_catchup of [debt, now - before, step_ms, 5, 250.0]
         before is now
@@ -83,25 +84,30 @@ define play(seed) as:
         audio_step of null
         local danger is 0.0
         local heard is app.events
-        if app.screen == "play":
+        if app.screen == "play" and not (app_waits of app):
             danger is danger_of of app.game
         audio_frame of [heard, app.game, app.frame, danger]
         app.events is []
         if app.save == 1:
             app.save is 0
-            save_record of [RECORD_PATH, app.record]
+            keep of app.record
         # a screen that waits for its next picture has held the program back;
         # where none does, sleep out the step
         local rest is step_ms - ((gfx_ticks of null) - now)
         if rest >= 2.0:
             gfx_delay of (floor of rest)
-    save_record of [RECORD_PATH, app.record]
+    keep of app.record
     audio_end of null
     ui_close_fonts of null
     sprites_close of null
     gfx_close of null
 
 cli is parse_args of (args of null)
+# The pictures, the sounds and the trained mind are looked for where you are,
+# not where the program is: elsewhere it would play with an untrained mind.
+if not (file_exists of "assets/minds/mind.txt"):
+    print of "tidepool: start it in its own folder, the one that has assets in it"
+    exit of 2
 if cli.version == 1:
     print of f"Tidepool {trim of (read_text of "VERSION")}"
 elif cli.demo > 0:

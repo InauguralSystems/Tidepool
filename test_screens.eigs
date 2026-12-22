@@ -1,15 +1,16 @@
 # test: All screen tests passed
-# Every screen, and every moment of the game (tools/moments.eigs), at six
+# Every screen, and every moment of the game (tools/moments.eigs), at seven
 # window sizes, drawn without a window: all text fits and can be read, every
 # button is inside the window and clear of the others, and no frame needs more
-# draw calls than a slow laptop can make.
+# draw calls than a slow laptop can make, or a larger picture than the runtime
+# paints.
 load_file of "src/all.eigs"
 load_file of "tools/moments.eigs"
 load_file of "tools/gfx_layout.eigs"
 load_file of "tools/gfx_cost.eigs"
 
 MOST_CALLS is 250
-SIZES is [[1366, 768], [1024, 640], [800, 600], [640, 480], [1920, 1080], [480, 720]]
+SIZES is [[1366, 768], [1024, 640], [800, 600], [640, 480], [1920, 1080], [480, 720], [2560, 1440]]
 
 draw_record_begin of null
 sprites_open of null
@@ -115,6 +116,9 @@ define every_card(size) as:
     app.game.won is 0
     app.game.cause is "leviathan"
     look of [app, "end by the crossing", size]
+    app_start of [app, "you"]
+    app.idle is AWAY_AFTER
+    look of [app, "away", size]
     app_press of [app, "watch"]
     app.young[0].lives is 1234567
     _run of [app, 1]
@@ -129,5 +133,36 @@ for p in seen.problems:
     print of f"  {p}"
 assert of [(len of seen.problems) == 0, f"{len of seen.problems} problems in {seen.frames} frames"]
 assert of [seen.calls <= MOST_CALLS, f"{seen.at} needs {seen.calls} draw calls"]
+assert of [_draw.cut == 0, f"{_draw.cut} pictures were larger than the runtime paints, and are cut"]
+
+# In a window that is larger still such pictures are cut instead of ending the
+# program, and the water covers all of it.
+for size in [[3840, 2160], [5120, 1440]]:
+    unobserved:
+        every_moment of (size)
+    for m in MOMENTS:
+        stage is m[1]
+        app is new_app of [22, blank_record of null, load_minds of null]
+        app_resize of [size[0], size[1]]
+        stage of (app)
+        draw_record_begin of null
+        app_draw of app
+        pics is [o.a for o in (draw_ops of null) if o.op == "image"]
+        assert of [(max of [a[3] for a in pics]) <= 4096 and (max of [a[4] for a in pics]) <= 4096, f"{m[0]}: no picture is larger than the runtime paints"]
+        covered is 0
+        for a in pics:
+            if a[0] == f"pool{app.game.water}" and a[1] <= covered and a[2] == 0 and a[4] >= size[1]:
+                covered is a[1] + a[3]
+        assert of [covered >= size[0], f"{m[0]}: there is water up to the right edge ({covered} of {size[0]})"]
+
+# However long or tall the window is, nobody sees farther than the place where
+# hunters come into the pool. The camera leans ahead of you by a unit or so.
+for size in [[1024, 640], [1366, 768], [1920, 1080], [1280, 1024], [1024, 768], [960, 1080], [800, 1000], [720, 1280], [480, 720], [1400, 300], [300, 1400], [3440, 1440], [2560, 1080], [5120, 1440]]:
+    _cam.zoom is 1.0
+    cam_resize of [size[0], size[1]]
+    x is _cam.w / 2 / _cam.k
+    y is _cam.h / 2 / _cam.k
+    assert of [x <= UNSEEN_X - 1.29 and y <= UNSEEN_Y - 1.29, f"{size[0]}x{size[1]} shows {x} x {y} units each way"]
+    assert of [x * y * 4 > 0.6 * VIEW_AREA or x / y > 3.0 or y / x > 1.3, f"{size[0]}x{size[1]} shows enough ({x * 2} x {y * 2})"]
 print of f"  {seen.frames} frames, none with a problem; the heaviest is {seen.at} with {seen.calls} draw calls"
 print of "All screen tests passed"

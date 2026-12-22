@@ -5,7 +5,9 @@
 #
 # The dictionary names every option and its usual value, and comes back with
 # what was given. Where the usual value is a number, a whole number is wanted.
-# Anything that cannot be read ends the program with 2.
+# Anything that cannot be read ends the program with 2, and so does a count of
+# none: a tool that has done nothing must not look like one that is content.
+HOW_MANY is ["procs", "runs", "pools", "pairs", "steps", "secs", "times", "ticks"]
 define read_options(argv, o, program) as:
     local i is 0
     loop while i < (len of argv):
@@ -20,6 +22,9 @@ define read_options(argv, o, program) as:
                 o[name] is floor of (num of argv[i + 1])
             catch e:
                 print of f"{program}: {argv[i]} takes a number, not {argv[i + 1]}"
+                exit of 2
+            if o[name] < 1 and list_contains of [HOW_MANY, name]:
+                print of f"{program}: {argv[i]} is how many, so it has to be at least 1"
                 exit of 2
         i is i + 2
     return o

@@ -385,11 +385,11 @@ define draw_wishes(c, mind) as:
     draw_blend_mode of "alpha"
 
 # ---- the crossing ------------------------------------------------------
-# Where the head of the giant is, on the screen: measured from the middle of its
-# lane, because the lane reaches further back than half a pool, and the pool
+# Where the giant is on the screen when it is so far along its way: measured from
+# the middle of the way, which reaches further back than half a pool, and the pool
 # wraps round.
-define _sweep_head(s) as:
-    return [(screen_x of s.px) + (cos of s.ang) * s.along * _cam.k, (screen_y of s.py) + (sin of s.ang) * s.along * _cam.k]
+define _sweep_at(s, along) as:
+    return [(screen_x of s.px) + (cos of s.ang) * along * _cam.k, (screen_y of s.py) + (sin of s.ang) * along * _cam.k]
 
 # Its lane lies there from the warning on, and pale once it is coming. What is
 # behind its head is over, so the lane gets shorter as it swims through.
@@ -403,9 +403,15 @@ define _draw_sweep_lane(game) as:
     if s.t > SWEEP_WARNING:
         set is 1
         alpha is 190
-    local head is _sweep_head of s
-    if SWEEP_REACH - from_ > 1.0:
-        draw_lane of [head[0], head[1], s.ang, (SWEEP_REACH - from_) * k, half, set, max of [0, alpha]]
+    # it is nearly as long as the pool: only the part the window can show
+    local zero is _sweep_at of [s, 0.0]
+    local middle is ((_cam.w / 2 - zero[0]) * (cos of s.ang) + (_cam.h / 2 - zero[1]) * (sin of s.ang)) / k
+    local far is (sqrt of (_cam.w * _cam.w + _cam.h * _cam.h)) / 2 / k + 1.0
+    local to_ is min of [SWEEP_REACH, middle + far]
+    from_ is max of [from_, middle - far]
+    local start is _sweep_at of [s, from_]
+    if to_ - from_ > 1.0:
+        draw_lane of [start[0], start[1], s.ang, (to_ - from_) * k, half, set, max of [0, alpha]]
 
 define _draw_sweep(game) as:
     local s is game.sweep
@@ -415,7 +421,7 @@ define _draw_sweep(game) as:
     local r is LEVI_R[SWEEP_WATER] * k
     local ca is cos of s.ang
     local sa is sin of s.ang
-    local head is _sweep_head of s
+    local head is _sweep_at of [s, s.along]
     local x is head[0]
     local y is head[1]
     local links is []
