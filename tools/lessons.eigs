@@ -18,24 +18,10 @@
 # often than the untaught one, at the lower end of a 95% interval. With a
 # teacher who plays like the trained mind already there is little to learn.
 load_file of "src/all.eigs"
+load_file of "tools/options.eigs"
 load_file of "tools/run_stats.eigs"
 
 TEACHERS is ["gentle", "fierce", "reckless", "steady"]
-
-define options(argv) as:
-    local o is {"minds": "assets/minds/mind.txt", "secs": 60, "times": 12, "first": 510001, "procs": 4, "work": -1}
-    local i is 0
-    loop while i < (len of argv):
-        local name is (argv[i])[2:]
-        if not (has_key of [o, name]) or i + 1 >= (len of argv):
-            print of f"lessons: cannot read {argv[i]}; the options are at the top of tools/lessons.eigs"
-            exit of 2
-        if (type of o[name]) == "str":
-            o[name] is argv[i + 1]
-        else:
-            o[name] is floor of (num of argv[i + 1])
-        i is i + 2
-    return o
 
 # Let a script play, alone, and call `asked` with what it sees and where it
 # goes, ten times a second.
@@ -96,7 +82,7 @@ define once(w, seed, seconds) as:
 define hire(command) as:
     return exec_capture of (command)
 
-o is options of (args of null)
+o is read_options of [args of null, {"minds": "assets/minds/mind.txt", "secs": 60, "times": 12, "first": 510001, "procs": 4, "work": -1}, "lessons"]
 if o.work >= 0:
     w is (mind_from_text of (read_text of o.minds)).w
     lines is []

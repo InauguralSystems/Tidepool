@@ -1,0 +1,25 @@
+# lint: allow-file W001 -- for the programs that load this
+# The options of a program: pairs like --secs 60.
+#
+#     o is read_options of [args of null, {"secs": 60, "out": ""}, "playtest"]
+#
+# The dictionary names every option and its usual value, and comes back with
+# what was given. Where the usual value is a number, a whole number is wanted.
+# Anything that cannot be read ends the program with 2.
+define read_options(argv, o, program) as:
+    local i is 0
+    loop while i < (len of argv):
+        local name is (argv[i])[2:]
+        if not (starts_with of [argv[i], "--"]) or not (has_key of [o, name]) or i + 1 >= (len of argv):
+            print of f"{program}: cannot read {argv[i]}; the options are at the top of its file"
+            exit of 2
+        if (type of o[name]) == "str":
+            o[name] is argv[i + 1]
+        else:
+            try:
+                o[name] is floor of (num of argv[i + 1])
+            catch e:
+                print of f"{program}: {argv[i]} takes a number, not {argv[i + 1]}"
+                exit of 2
+        i is i + 2
+    return o

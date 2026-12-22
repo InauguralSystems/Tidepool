@@ -17,18 +17,7 @@
 # measured while nothing else runs. The first line says which one it was, and
 # how many programs wanted a processor meanwhile.
 load_file of "src/all.eigs"
-
-define options(argv) as:
-    local o is {"window": "", "ticks": "900", "limit": ""}
-    local i is 0
-    loop while i < (len of argv):
-        local name is (argv[i])[2:]
-        if not (has_key of [o, name]) or i + 1 >= (len of argv):
-            print of f"cost: cannot read {argv[i]}; the options are at the top of tools/cost.eigs"
-            exit of 2
-        o[name] is argv[i + 1]
-        i is i + 2
-    return o
+load_file of "tools/options.eigs"
 
 # the q-th of 100, in milliseconds
 define nth_of(times, q) as:
@@ -67,7 +56,7 @@ define measure(o, w, h, water) as:
         app.game.offer is []
         app.game.events is []
     local got is {"tick": [], "draw": [], "finish": [], "all": [], "calls": 0, "hunters": 0}
-    for i in range of (num of o.ticks):
+    for i in range of o.ticks:
         # nobody dies here
         for c in app.game.cells:
             c.bar is max of [c.bar, 50.0]
@@ -107,7 +96,7 @@ define machine() as:
     local load is (split of [(exec_capture of (["cat", "/proc/loadavg"]))[1], " "])[0]
     return f"on {count} x {name}, load {load}"
 
-o is options of (args of null)
+o is read_options of [args of null, {"window": "", "ticks": 900, "limit": ""}, "cost"]
 print of (machine of null)
 w is 1366
 h is 768

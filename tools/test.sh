@@ -45,7 +45,7 @@ one() { # index
     local dir=. t0=$EPOCHREALTIME rc=0 copy=
     if [ "${modes[$1]}" = copy ]; then
         copy=$(mktemp -d)
-        cp -r ./*.eigs src assets eigs.json "$copy"/
+        cp -r ./*.eigs src tools assets eigs.json "$copy"/
         dir=$copy
     fi
     # shellcheck disable=SC2086 -- a command and its arguments, on purpose

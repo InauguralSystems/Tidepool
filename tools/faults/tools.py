@@ -1,0 +1,16 @@
+"""Faults in the tools themselves: a tool that breaks, or answers without looking.
+
+make faults plants each in a copy and demands that test_tools.eigs goes red
+(tools/plant.py)."""
+
+RED = "ASSERT FAIL"
+
+TOOLS = '"$EIGENSCRIPT" test_tools.eigs'
+
+FAULTS = [
+    ("a tool calls what the game no longer has", "src/pilots.eigs", "define new_pilot(", "define make_pilot(", TOOLS),
+    ("what_if runs the game unchanged", "tools/what_if.eigs", "write_text of [path, r[0]]", "write_text of [path, text]", TOOLS),
+    ("same_runs looks at nothing", "tools/same_runs.eigs", "if g.tick % 10 == 0:", "if g.tick < 0:", TOOLS),
+    ("a misspelt option is taken", "tools/options.eigs", "not (has_key of [o, name]) or ", "", TOOLS),
+    ("a new tool that nobody starts", "test_tools.eigs", '["bake_art", "icon_dash"], "1 pictures in"', '["sounds", "wavs", "bite"], "1 sounds in wavs"', TOOLS),
+]

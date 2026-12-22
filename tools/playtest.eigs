@@ -20,6 +20,7 @@
 # A script is a guess at a kind of player. Use this to rank and to compare, and
 # not to say how hard the game is for a person.
 load_file of "src/all.eigs"
+load_file of "tools/options.eigs"
 load_file of "tools/run_stats.eigs"
 
 COLUMNS is ["seed", "pilot", "water", "won", "seconds", "bitten", "dodged", "bites", "kills", "swallowed", "plants", "grazers", "meat", "dashes", "daughters", "daughters_lost", "lives", "end", "parts", "crossings"]
@@ -30,18 +31,7 @@ for _q in PER_WATER:
         append of [COLUMNS, f"{_q}_{_w + 1}"]
 
 define options(argv) as:
-    local o is {"pilot": "novice,casual,steady,expert", "runs": 40, "first": 1001, "secs": 900, "depth": 0, "split": 0, "parts": "on", "kin": "on", "waters": 0, "procs": 4, "out": "", "work": -1}
-    local i is 0
-    loop while i < (len of argv):
-        local name is (argv[i])[2:]
-        if not (has_key of [o, name]) or i + 1 >= (len of argv):
-            print of f"playtest: cannot read {argv[i]}; the options are at the top of tools/playtest.eigs"
-            exit of 2
-        if (type of o[name]) == "str":
-            o[name] is argv[i + 1]
-        else:
-            o[name] is floor of (num of argv[i + 1])
-        i is i + 2
+    local o is read_options of [argv, {"pilot": "novice,casual,steady,expert", "runs": 40, "first": 1001, "secs": 900, "depth": 0, "split": 0, "parts": "on", "kin": "on", "waters": 0, "procs": 4, "out": "", "work": -1}, "playtest"]
     for name in (split of [o.pilot, ","]):
         if name != "mind" and not (has_key of [SKILLS, name]):
             print of f"playtest: no pilot is called {name}; there are {join of [keys of SKILLS, ", "]} and mind"

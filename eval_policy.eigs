@@ -22,6 +22,7 @@
 # water, and if it bites at least one tail a minute: one that hides may live
 # long, but it does not play. The program ends with 1 if a mind does not pass.
 load_file of "src/all.eigs"
+load_file of "tools/options.eigs"
 load_file of "tools/run_stats.eigs"
 
 ALL_LEAST is -5.0
@@ -29,18 +30,7 @@ ONE_LEAST is -15.0
 TAILS_LEAST is 1.0
 
 define options(argv) as:
-    local o is {"minds": "assets/minds/mind.txt", "against": "steady", "pools": 400, "first": 500001, "secs": 120, "procs": 4, "out": "", "work": -1}
-    local i is 0
-    loop while i < (len of argv):
-        local name is (argv[i])[2:]
-        if not (has_key of [o, name]) or i + 1 >= (len of argv):
-            print of f"eval_policy: cannot read {argv[i]}; the options are at the top of eval_policy.eigs"
-            exit of 2
-        if (type of o[name]) == "str":
-            o[name] is argv[i + 1]
-        else:
-            o[name] is floor of (num of argv[i + 1])
-        i is i + 2
+    local o is read_options of [argv, {"minds": "assets/minds/mind.txt", "against": "steady", "pools": 400, "first": 500001, "secs": 120, "procs": 4, "out": "", "work": -1}, "eval_policy"]
     if not (has_key of [SKILLS, o.against]):
         print of f"eval_policy: no pilot is called {o.against}; there are {join of [keys of SKILLS, ", "]}"
         exit of 2

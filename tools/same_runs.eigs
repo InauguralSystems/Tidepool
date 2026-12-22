@@ -8,10 +8,13 @@
 # Plays whole runs with scripted players, daughters and parts, in pools of
 # several depths, and prints for each one line that depends on where everything
 # was at every tenth tick. A single unit in the last place anywhere shows.
+#
+#   --secs N       stop each run after so many seconds                    (400)
 load_file of "src/all.eigs"
+load_file of "tools/options.eigs"
 
 RUNS is [[NOVICE, 1, 0], [STEADY, 2, 0], [EXPERT, 3, 0], [RECKLESS, 4, 0], [EXPERT, 5, 4], [SPIKY, 6, 4], [CASUAL, 7, GENTLE_DEPTH], [EXPERT, 8, 9]]
-SECONDS is 400
+o is read_options of [args of null, {"secs": 400}, "same_runs"]
 
 define mixed(sum_, v) as:
     # the number as text, so that nothing is rounded away
@@ -32,6 +35,6 @@ for q in RUNS:
                 line is line + f" {k.px} {k.bar}"
             mark.n is mixed of [mark.n, line]
         script_pilot of [g, c, pilot]
-    r is whole_run of [watched, q[1], new_line of ((load_minds of null)[0].w), SECONDS, choose_part, q[2]]
+    r is whole_run of [watched, q[1], new_line of ((load_minds of null)[0].w), o.secs, choose_part, q[2]]
     g is r.game
     print of f"pool {q[1]} depth {q[2]}: {g.tick} ticks, water {g.water + 1}, won {g.won}, {mark.n}"

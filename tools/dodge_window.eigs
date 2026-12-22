@@ -13,6 +13,7 @@
 # the tail can be reached after a dash just as the aim stops.
 # The design promises 0 from -10 to 9 (in deep pools from -5 to 0), and 12 tails.
 load_file of "src/all.eigs"
+load_file of "tools/options.eigs"
 load_file of "tools/stage.eigs"
 
 WHEN is [-20, -15, -10, -5, 0, 5, 9, 12, 15, 20]
@@ -24,16 +25,7 @@ define pad(text, width) as:
     return out
 
 define options(argv) as:
-    local o is {"depth": 0, "kind": ""}
-    local i is 0
-    loop while i < (len of argv):
-        local name is (argv[i])[2:]
-        if not (has_key of [o, name]) or i + 1 >= (len of argv):
-            print of f"dodge_window: cannot read {argv[i]}; the options are at the top of tools/dodge_window.eigs"
-            exit of 2
-        o[name] is argv[i + 1]
-        i is i + 2
-    o.depth is floor of (num of f"{o.depth}")
+    local o is read_options of [argv, {"depth": 0, "kind": ""}, "dodge_window"]
     if o.kind != "" and not (list_contains of [[KIND_NAMES[q[0]] for q in LUNGES_OF], o.kind]):
         print of f"dodge_window: {o.kind} does not lunge down a lane"
         exit of 2
