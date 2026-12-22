@@ -37,8 +37,12 @@ S_HOME is 12
 S_HUNGER is 13
 S_READY is 14
 S_ONE is 15
-SENSES is 16
-SENSE_NAMES is ["plants", "prey", "meat", "soft tails", "hunters", "a hunter behind", "a lane there", "a lane there after a dash", "kin", "the next bloom", "straight on", "drifting there", "home", "hunger", "a dash ready", "always"]
+# The last row is no sense, and the picture of the pool has only zeros for it.
+# Its two numbers say how full the cell is when it divides: in quiet water, and
+# with a mouth open on it. At 1 it waits until it has been full.
+S_DIVIDE is 16
+SENSES is 17
+SENSE_NAMES is ["plants", "prey", "meat", "soft tails", "hunters", "a hunter behind", "a lane there", "a lane there after a dash", "kin", "the next bloom", "straight on", "drifting there", "home", "hunger", "a dash ready", "always", "dividing"]
 
 THINK_EVERY is 6
 SEES is 11.0
@@ -88,6 +92,19 @@ define _sense_lane(x, sense_no, ax, ay, fx, fy, half, long, far, weight) as:
             local i is k * SENSES + sense_no
             if q > x[i]:
                 x[i] is q
+
+# The same for a sting: 1 inside the ring. ax, ay is the cell seen from its
+# middle.
+define _sense_ring(x, sense_no, ax, ay, ring, far, weight) as:
+    for k in range of WAYS:
+        local px is ax + WAY_X[k] * far
+        local py is ay + WAY_Y[k] * far
+        local q is (1.0 + ring - (sqrt of (px * px + py * py))) * weight
+        if q > weight:
+            q is weight
+        local i is k * SENSES + sense_no
+        if q > x[i]:
+            x[i] is q
 
 # how far a cell gets in t seconds, swimming, and after a dash
 define _swims(c, t) as:
@@ -146,8 +163,7 @@ define sense(game, c) as:
         local d is sqrt of (dx * dx + dy * dy)
         local gap is max of [0.0, d - c.r - h.r]
         if h.state == FLEE:
-            if h.kind == LEVIATHAN or (is_outgrown of [h, c]) == 1:
-                _splat of [x0, S_PREY, dx, dy, 3.0 / (1.0 + gap)]
+            _splat of [x0, S_PREY, dx, dy, 3.0 / (1.0 + gap)]
         elif h.state == TIRED:
             local tail is h.links[(len of h.links) - 1]
             local tx is torus_delta of [c.px, tail[0], WORLD_W]
@@ -159,13 +175,22 @@ define sense(game, c) as:
         elif gap < SEES and h.state != FEED and h.state != BOLT:
             local q is 1.0 - gap / SEES
             local w is q * q
-            if h.state == PATROL or h.state == STALK:
+            if h.state == PATROL or h.state == STALK or h.small == 1:
                 w is w * 0.3
             _splat of [x0, S_HUNTER, dx, dy, w]
     local x is matmul of [_BLUR, x0]
     # what lies in every direction after a stroke that way
     for h in game.hunters:
-        if h.state == WINDUP or h.state == LUNGE:
+        if h.spec.ring > 0.0 and (is_open of h) == 1:
+            local ax is torus_delta of [h.px, c.px, WORLD_W]
+            local ay is torus_delta of [h.py, c.py, WORLD_H]
+            local t is 0.1
+            if h.state == WINDUP:
+                t is max of [t, (h.windup - h.t) * TICK]
+            local ring is h.spec.ring + c.r * HURT_SHARE + 0.15
+            _sense_ring of [x, S_LANE, ax, ay, ring, _swims of [c, t], 1.0]
+            _sense_ring of [x, S_DASHED, ax, ay, ring, _dashes of [c, t], 1.0]
+        elif h.state == WINDUP or h.state == LUNGE:
             local ax is torus_delta of [h.px, c.px, WORLD_W]
             local ay is torus_delta of [h.py, c.py, WORLD_H]
             local fx is cos of h.ang
@@ -215,6 +240,14 @@ define sense(game, c) as:
         x[i + S_ONE] is 1.0
     return x
 
+# 1 in open water, 0 in the lane of an open mouth
+define calm_of(x) as:
+    local worst is 0.0
+    for k in range of WAYS:
+        if x[k * SENSES + S_LANE] > worst:
+            worst is x[k * SENSES + S_LANE]
+    return 1.0 - worst
+
 # ---- a mind ------------------------------------------------------------
 # w has a row for each sense and two columns: swim there, dash there.
 define new_mind_of(w) as:
@@ -223,7 +256,7 @@ define new_mind_of(w) as:
 # Numbers to begin from: a guess, good enough to stay alive and learn from.
 define first_guess() as:
     local w is buffer of [SENSES, 2]
-    for q in [[S_PLANT, 1.0, 0.0], [S_PREY, 0.5, 0.0], [S_MEAT, 0.75, 0.0], [S_TAIL, 1.5, 0.5], [S_HUNTER, -0.75, 0.0], [S_BEHIND, 0.25, 0.3], [S_LANE, -2.0, 1.5], [S_DASHED, 0.0, -1.5], [S_KIN, -0.1, 0.0], [S_BLOOM, 0.15, 0.0], [S_AHEAD, 0.08, 0.0], [S_DRIFT, 0.05, 0.0], [S_HOME, 0.5, 0.0], [S_HUNGER, 0.0, 0.0], [S_READY, 0.0, 0.0], [S_ONE, 0.0, -0.75]]:
+    for q in [[S_PLANT, 1.0, 0.0], [S_PREY, 0.5, 0.0], [S_MEAT, 0.75, 0.0], [S_TAIL, 1.5, 0.5], [S_HUNTER, -0.75, 0.0], [S_BEHIND, 0.25, 0.3], [S_LANE, -2.0, 1.5], [S_DASHED, 0.0, -1.5], [S_KIN, -0.1, 0.0], [S_BLOOM, 0.15, 0.0], [S_AHEAD, 0.08, 0.0], [S_DRIFT, 0.05, 0.0], [S_HOME, 0.5, 0.0], [S_HUNGER, 0.0, 0.0], [S_READY, 0.0, 0.0], [S_ONE, 0.0, -0.75], [S_DIVIDE, 0.85, 0.7]]:
         w[q[0] * 2] is q[1]
         w[q[0] * 2 + 1] is q[2]
     return w
@@ -238,6 +271,8 @@ define mind_free() as:
     local out is [i * 2 for i in GO_SENSES]
     for i in DASH_SENSES:
         append of [out, i * 2 + 1]
+    append of [out, S_DIVIDE * 2]
+    append of [out, S_DIVIDE * 2 + 1]
     return out
 
 # ---- a mind as text ----------------------------------------------------
@@ -326,11 +361,19 @@ define mind_think(game, c, mind) as:
     c.dash is 0
     if s[best * 2 + 1] > 0.0 and (can_dash of c) == 1:
         c.dash is 1
+    c.divide is 0
+    if (may_divide of [game, c]) == 1:
+        local calm is calm_of of x
+        local filled is c.bar / BAR_FULL
+        if c.full == 1:
+            filled is 1.0
+        if filled >= calm * mind.w[S_DIVIDE * 2] + (1.0 - calm) * mind.w[S_DIVIDE * 2 + 1]:
+            c.divide is 1
 
 # Fly a cell for one tick: think now and then, and keep swimming in between.
 define mind_pilot(game, c, mind) as:
-    c.divide is may_divide of [game, c]
     if (game.tick + c.id) % THINK_EVERY == 0 or mind.x == null:
         mind_think of [game, c, mind]
     else:
         c.dash is 0
+        c.divide is 0

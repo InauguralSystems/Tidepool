@@ -1,84 +1,151 @@
-# lint: allow-file E003 -- fragment: the rules, scene and widgets are loaded first by the entry point
+# lint: allow-file E003 -- fragment: the rules, scene, widgets and view are loaded first by the entry point
 # ============================================================
 # Tidepool: what is written over the pool while you swim
 # ============================================================
-# One bar, five marks for the five waters, your daughters, and one sentence.
-# Everything else is in the water itself.
+# The bar, the dash, what you may grow, your daughter, the ladder of what
+# hunts and what is food, and one sentence. Everything else is in the water.
+
+INK_BLUE is [150, 170, 255]
+# who hunts in which water, in the order you meet them
+LADDER is [[SNAPPER, 0], [LANCER, 1], [ANGLER, 1], [EEL, 2], [JELLY, 2], [SHARK, 3], [LEVIATHAN, 4]]
+# which picture shows each part; also used by the cards
+PART_ICON is ["icon_filter", "icon_fins", "icon_jaw", "icon_jet", "icon_spikes", "icon_coil", "icon_poison", "icon_hide"]
 
 define _icon(name, x, y, size, alpha) as:
-    sprite_box of [f"icon_{name}", x, y, size, size, 0, alpha]
+    sprite_box of [name, x, y, size, size, 0, alpha]
 
-define draw_hud(game, frame, text) as:
-    local w is _cam.w
-    local h is _cam.h
-    local me is game.me
-    local bw is clamp of [floor of (w * 0.36), px of 220, px of 460]
-    local bh is px of 14
-    local x is floor of ((w - bw) / 2)
-    local y is h - (px of 46)
-    local beat is 0.5 + 0.5 * (sin of (frame * 0.12))
-    # the bar: red when the next bite is the last
+# The ladder: amber hunts you now, green is food now, dark is still to come,
+# and what you have outgrown twice has faded away.
+define _draw_ladder(water, cx, cy) as:
+    local step is px of 34
+    local x is cx - step * ((len of LADDER) - 1) / 2
+    for q in LADDER:
+        local family is FAMILY[q[0]]
+        local size is px of 26
+        # a lancer is all length: at the same scale it would touch its neighbours
+        local r is px of 11
+        if q[0] == LANCER:
+            r is px of 7
+        if q[1] == water:
+            if q[0] == LEVIATHAN:
+                sprite of ["levi1", x, cy, r / LEVI_BAKED, 0, 255]
+            else:
+                sprite of [f"{family}0", x, cy, r / HUNT_BAKED, 0, 255]
+        elif q[1] == water - 1:
+            sprite of [f"fry_{family}", x, cy, r / HUNT_BAKED, 0, 235]
+        elif q[1] > water:
+            _icon of [f"dark_{family}", x, cy, size, 210]
+        else:
+            _icon of [f"dark_{family}", x, cy, size, 60]
+        x is x + step
+
+# The bar. What you would keep is teal, and from the moment you can divide the
+# half your daughter would get is blue. One dot over it for one part, two
+# where it is full.
+define _draw_bar(me, may, x, y, w, h) as:
     local c is INK_TEAL
     local glow is "glow_teal"
     if me.bar <= BITE_COST:
+        # the next bite is the last
         c is INK_RED
         glow is "glow_red"
-    elif me.ready == 1:
-        c is [196, 255, 246]
-    ui_gauge of [x, y, bw, bh, (max of [me.bar, 0.0]) / BAR_FULL, c, glow]
-    draw_rect of [x + (floor of (bw * BITE_COST / BAR_FULL)), y + 2, 2, bh - 4, 255, 255, 255, 90]
-    # one mark for each water; the last one is the leviathan's
-    for i in range of WATERS:
-        local mx is w / 2 + (i - (WATERS - 1) / 2) * (px of 26)
-        local my is y + bh + (px of 14)
-        if i == WATERS - 1:
-            local lit is 90
-            if game.water == i:
-                lit is 255
-            _icon of ["eye", mx, my, px of 20, lit]
-        elif i < game.water:
-            draw_circle of [mx, my, px of 5, 110, 250, 226, 230]
-        else:
-            draw_circle of [mx, my, px of 5, 110, 250, 226, 120]
-            draw_circle of [mx, my, (px of 5) - 1, 6, 24, 34, 255]
-            if i == game.water:
-                draw_circle of [mx, my, px of 2, 110, 250, 226, 255]
-    # the dash, dim until it is ready again
-    local lit is 255
-    if (can_dash of me) == 0:
-        lit is 70
-    _icon of ["dash", x - (px of 24), y + bh / 2, px of 26, lit]
-    # your daughters, and how each is doing
-    if (len of game.kin) > 0:
-        local kx is x + bw + (px of 26)
-        _icon of ["kin", kx, y + bh / 2, px of 26, 255]
-        local kw is px of 46
-        local kh is px of 7
-        local ky is y + bh / 2 - ((len of game.kin) * (kh + (px of 3)) - (px of 3)) / 2
-        for d in game.kin:
-            draw_rrect of [kx + (px of 18), ky, kw, kh, kh / 2, 8, 26, 36, 230]
-            local kc is [150, 170, 255]
-            if d.bar <= BITE_COST:
-                kc is INK_RED
-            local lw is floor of (kw * (max of [d.bar, 0.0]) / BAR_FULL)
-            if lw >= 2:
-                draw_rrect of [kx + (px of 18), ky, lw, kh, kh / 2, kc[0], kc[1], kc[2], 230]
-            ky is ky + kh + (px of 3)
-    if me.ready == 1 and game.water < WATERS - 1:
-        local tw is px of 150
-        local th is px of 30
-        local ty is y - th - (px of 12)
-        draw_blend_mode of "add"
-        sprite_box of ["glow_teal", w / 2, ty + th / 2, tw * 1.7, th * 3.4, 0, 90 + floor of (110 * beat)]
-        draw_blend_mode of "alpha"
-        ui_button of ["divide", (w - tw) / 2, ty, tw, th, "E   divide", INK_TEAL]
-    if (len of text) > 0:
-        draw_sentence of [text, y - (px of 74)]
+    local frac is (max of [me.bar, 0.0]) / BAR_FULL
+    if may == 1:
+        ui_gauge of [x, y, w, h, frac, INK_BLUE, "glow_teal"]
+        draw_rrect of [x + 2, y + 2, floor of ((w - 4) * frac * 0.5), h - 4, h / 2 - 2, c[0], c[1], c[2], 255]
+    else:
+        ui_gauge of [x, y, w, h, frac, c, glow]
+    for i in [1, 2]:
+        # each third is a bite
+        draw_rect of [x + (floor of (w * i * BITE_COST / BAR_FULL)), y + 2, 1, h - 4, 255, 255, 255, 60]
+    local mark is x + (floor of (w * DIVIDE_FROM / BAR_FULL))
+    draw_rect of [mark, y - (px of 3), 2, h + (px of 3), 222, 242, 242, 200]
+    local speck is px of 2
+    draw_circle of [mark, y - (px of 8), speck, 222, 242, 242, 220]
+    local dim is 110
+    if me.full == 1:
+        dim is 255
+    for i in [0, 1]:
+        draw_circle of [x + w - (px of 3) - i * (px of 7), y - (px of 8), speck, 222, 242, 242, dim]
 
-# one line of help, on a dark pill so that it reads over anything
-define draw_sentence(text, y) as:
-    local tw is gfx_text_width of [text, _ui.body]
-    local th is gfx_text_height of _ui.body
+define draw_hud(game, frame, text, daughter) as:
+    local w is _cam.w
+    local h is _cam.h
+    local me is game.me
+    local may is may_divide of [game, me]
+    local bw is clamp of [floor of (w * 0.36), px of 220, px of 460]
+    local bh is px of 14
+    local x is floor of ((w - bw) / 2)
+    local y is h - (px of 56)
+    _draw_bar of [me, may, x, y, bw, bh]
+    _draw_ladder of [game.water, w / 2, y + bh + (px of 22)]
+    # the dash, dim until it is ready again
+    local lit is 255 - (floor of (190 * me.dash_wait / (dash_rest of me)))
+    _icon of ["icon_dash", x - (px of 24), y + bh / 2, px of 26, max of [40, lit]]
+    # what you have eaten that you may grow, the newest next to the bar
+    for i in range of OFFER_MOST:
+        local gx is x - (px of 56) - i * (px of 26)
+        local n is (len of game.ate) - 1 - i
+        if n >= 0:
+            _icon of [PART_ICON[PART_OF[game.ate[n]]], gx, y + bh / 2, px of 22, 255]
+        elif game.water < WATERS - 1:
+            draw_circle of [gx, y + bh / 2, px of 2, 142, 178, 188, 110]
+    # your daughter, and how she is
+    if (len of game.kin) > 0:
+        local d is game.kin[0]
+        local kx is x + bw + (px of 24)
+        _icon of ["icon_kin", kx, y + bh / 2, px of 26, 255]
+        local kw is px of 60
+        local kh is px of 7
+        local ky is y + bh / 2 + (px of 2)
+        draw_rrect of [kx + (px of 18), ky, kw, kh, kh / 2, 8, 26, 36, 230]
+        local kc is INK_BLUE
+        if d.bar <= BITE_COST:
+            kc is INK_RED
+        local lw is floor of (kw * (max of [d.bar, 0.0]) / BAR_FULL)
+        if lw >= 2:
+            draw_rrect of [kx + (px of 18), ky, lw, kh, kh / 2, kc[0], kc[1], kc[2], 230]
+        ui_text of [kx + (px of 18), ky - (gfx_text_height of _ui.small) - 1, daughter, _ui.small, INK_BLUE]
+    local above is y - (px of 20)
+    if may == 1:
+        local label is "E   divide, grow one"
+        local c is INK_DIM
+        if me.full == 1:
+            label is "E   divide, grow two"
+            c is INK_TEAL
+        local tw is (gfx_text_width of [label, _ui.body]) + (px of 36)
+        local th is px of 28
+        above is above - th
+        if me.full == 1:
+            draw_blend_mode of "add"
+            sprite_box of ["glow_teal", w / 2, above + th / 2, tw * 1.7, th * 3.4, 0, 90 + floor of (110 * (0.5 + 0.5 * (sin of (frame * 0.12))))]
+            draw_blend_mode of "alpha"
+        ui_button of ["divide", (w - tw) / 2, above, tw, th, label, c]
+    if text != "":
+        draw_sentence of [text, above - (px of 12)]
+
+# A line of help on a dark pill, so that it reads over anything; two lines if
+# the window is narrow. `foot` is where it ends.
+define draw_sentence(text, foot) as:
+    local face is _ui.body
     local pad is px of 14
-    draw_rrect of [(_cam.w - tw) / 2 - pad, y - th / 2 - (px of 6), tw + pad * 2, th + (px of 12), px of 14, 4, 14, 24, 190]
-    ui_text_mid of [_cam.w / 2, y - th / 2, text, _ui.body, INK]
+    local lines is ui_wrap of [text, face, _cam.w - pad * 4]
+    local tall is (gfx_text_height of face) + 2
+    local wide is 0
+    for line in lines:
+        wide is max of [wide, gfx_text_width of [line, face]]
+    local h is tall * (len of lines) + (px of 12)
+    draw_rrect of [(_cam.w - wide) / 2 - pad, foot - h, wide + pad * 2, h, min of [h / 2, px of 14], 4, 14, 24, 190]
+    for i in range of (len of lines):
+        ui_text_mid of [_cam.w / 2, foot - h + (px of 6) + i * tall, lines[i], face, INK]
+
+# The headline of what just changed, and what your daughter is up to.
+define draw_story(story, top) as:
+    local cx is _cam.w / 2
+    if story.head_t > 0:
+        draw_blend_mode of "add"
+        sprite_box of ["glow_teal", cx, top + (px of 14), px of 460, px of 110, 0, floor of (110 * (min of [1.0, story.head_t / 40.0]))]
+        draw_blend_mode of "alpha"
+        ui_text_mid of [cx, top, story.head, _ui.head, INK]
+    if story.news_t > 0:
+        ui_text_mid of [cx, top + (px of 34), story.news, _ui.body, INK_BLUE]

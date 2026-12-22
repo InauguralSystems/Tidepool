@@ -84,33 +84,48 @@ assert of [refused of (join of [(split of [good, "\n"])[:SENSES - 2], "\n"]), "a
 assert of [refused of (str_replace of [good, "5 lives\n", ""]), "a file without the first line is refused"]
 print of "  text: ok"
 
-# 3. in the lane of an open mouth, the shipped mind is gone before it lunges
-define bitten_by(seed, away, w) as:
+# 3. every kind of hunter opens its mouth at a cell: the shipped mind is out of
+# the way before it lunges, and one that lies still (mind null) never is
+define bitten_by(seed, kind, mind, bait) as:
     local g is empty_pool of seed
-    local a is (seed % 16) * 0.39
     g.water is 1
-    g.me.bar is 60.0
-    local h is hunter_at of [g, 0.0 - away * (cos of a), 0.0 - away * (sin of a), a, WINDUP, 0]
-    h.windup is h.spec.windup
+    g.spawn_wait is 100000
+    local s is HUNTER_SPECS[kind]
+    local a is (seed % 16) * 0.39
+    local away is (max of [s.range * (1 - s.lurks), s.sight * s.lurks]) * (0.6 + 0.1 * (seed % 5))
+    local h is hunter_at of [g, 0.0 - away * (cos of a), 0.0 - away * (sin of a), a, CHASE, 0]
+    h.kind is kind
+    h.spec is s
+    for i in range of bait:
+        # a meal between the two, and round the cell
+        plant_at of [g, STRAYS_FROM + i, 0.0 - (cos of a) * (i % 4) * 0.7 + 0.3 * (cos of i), 0.0 - (sin of a) * (i % 4) * 0.7 + 0.3 * (sin of i)]
+    start_hunt of [h, g.me, 0]
     h.lunges is 9
-    local m is new_mind_of of w
-    for i in range of 120:
-        mind_pilot of [g, g.me, m]
+    open_mouth of [g, h, s.windup, s.lock]
+    loop while h.state != TIRED:
+        g.me.bar is 60.0
+        if mind != null:
+            mind_pilot of [g, g.me, mind]
         g.me.divide is 0
         game_tick of g
         for e in g.events:
             if e.what == "bitten":
                 return 1
     return 0
-nobody is buffer of [SENSES, 2]
+STRAYS_FROM is BLOOMS * BLOOM_PLANTS
 hit is 0
-hit_nobody is 0
+hit_still is 0
+stung is 0
+for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
+    for seed in range of 12:
+        hit is hit + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0])
+        hit_still is hit_still + (bitten_by of [seed + 1, kind, null, 0])
+assert of [hit <= 7, f"the shipped mind gets out of the way ({hit} of 72 lunges hit)"]
+assert of [hit_still == 72, f"and that takes a mind: lying still, {hit_still} of 72 hit"]
 for seed in range of 12:
-    hit is hit + (bitten_by of [seed + 1, 3.0, shipped])
-    hit_nobody is hit_nobody + (bitten_by of [seed + 1, 3.0, nobody])
-assert of [hit <= 3, f"the shipped mind leaves the lane ({hit} of 12 lunges hit)"]
-assert of [hit_nobody >= hit + 4, f"and that takes a mind: one without feelings is hit {hit_nobody} times"]
-print of f"  12 lunges from close by: the shipped mind is hit {hit} times, an empty one {hit_nobody}"
+    stung is stung + (bitten_by of [seed + 1, JELLY, new_mind_of of shipped, STRAYS])
+assert of [stung <= 2, f"it leaves a ring even when there is food in it ({stung} of 12 stung)"]
+print of f"  72 lunges of six kinds: the shipped mind is hit {hit} times, lying still {hit_still}"
 
 # 4. your line goes where you go
 define lessons(line, count, choose) as:

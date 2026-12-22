@@ -6,22 +6,31 @@
 # game_tick(game) moves it on by 1/60 s. A run is decided by its seed and by
 # what the pilots write into the cells; nothing here draws, sounds or waits.
 #
-# What happened in a tick is in `game.events`: {what, x, y, n}. The picture,
-# the sound and the statistics read that list and write nothing back.
+# What happened in a tick is in `game.events`: {what, x, y, n}, and for some
+# also `kind` (of hunter or food) and `who` (the cell that did it). The
+# picture, the sound and the statistics read that list and write nothing back.
+
+# what living costs a second, here and now
+define set_drain(game) as:
+    game.drain is BAR_DRAIN[game.water] * (1.0 + DEEP_HUNGER * game.depth)
 
 define tell(game, what, x, y, n) as:
-    append of [game.events, {"what": what, "x": x, "y": y, "n": n}]
+    local e is {"what": what, "x": x, "y": y, "n": n}
+    append of [game.events, e]
+    return e
 
-define new_game(seed) as:
+# depth: how many pools you have won before this one
+define new_game(seed, depth is 0) as:
     seed_random of seed
     local me is new_cell of [1, WORLD_W * 0.5, WORLD_H * 0.5, BAR_START]
-    local game is {"seed": seed, "tick": 0, "water": 0, "me": me, "cells": [me], "kin": [], "next_id": 10, "blooms": [], "plants": [], "grazers": [], "hunters": [], "meat": [], "calm": FIRST_CALM, "spawn_wait": FIRST_HUNTER, "sweep": null, "sweep_wait": SWEEP_FIRST, "sweeps": 0, "mouths": 0, "offer": [], "events": [], "over": 0, "won": 0, "cause": "", "most": me.r}
+    local game is {"seed": seed, "depth": depth, "tick": 0, "water": 0, "drain": 0.0, "me": me, "cells": [me], "kin": [], "leavers": [], "next_id": 10, "blooms": [], "plants": [], "grazers": [], "hunters": [], "meat": [], "clouds": [], "calm": FIRST_CALM, "shown": 0, "entered": 0, "spawn_wait": FIRST_SPAWN, "spawned": 0, "sweep": null, "sweep_wait": SWEEP_FIRST, "sweeps": 0, "mouths": 0, "aimed": -1000, "ate": [], "diet": {"green": 0.0, "flesh": 0.0}, "offer": [], "picks": 0, "events": [], "over": 0, "won": 0, "cause": ""}
+    set_drain of game
     for i in range of BLOOMS:
         append of [game.blooms, null]
     for i in range of (BLOOMS * BLOOM_PLANTS + STRAYS):
         append of [game.plants, {"active": 0, "px": 0.0, "py": 0.0}]
     # a trail of plants leads from your mouth to the first bloom
-    local a is grow_waters of [game, 11.0, 11.0]
+    local a is grow_waters of [game, 11.0, 8.0]
     me.ang is a
     for i in range of STRAYS:
         local p is game.plants[BLOOMS * BLOOM_PLANTS + i]
@@ -45,10 +54,10 @@ define grow_waters(game, away_x, away_y) as:
         grow_bloom of [game, i + 1, q[0], q[1]]
     game.grazers is []
     for i in range of GRAZERS:
-        local kind is 0
+        local kind is GRAZER
         if i < SMALL_IN[game.water]:
             # one of those that hunted you in the water before this one
-            local were is [k + 1 for k in range of 3 if HUNTERS_IN[game.water - 1][k] > 0]
+            local were is HUNTERS_IN[game.water - 1]
             kind is were[i % (len of were)]
         local g is new_grazer of [kind, 0]
         place_grazer of [game, g, i % BLOOMS]
@@ -57,7 +66,7 @@ define grow_waters(game, away_x, away_y) as:
 
 # ---- dividing ----------------------------------------------------------
 define may_divide(game, c) as:
-    if c.ready == 0 or game.water >= WATERS - 1 or c.id != game.me.id:
+    if c.bar < DIVIDE_FROM or game.water >= WATERS - 1 or c.id != game.me.id:
         return 0
     return 1
 
@@ -65,43 +74,57 @@ define may_divide(game, c) as:
 # what hunted you is now small enough to eat.
 define divide_cell(game, c) as:
     game.water is game.water + 1
+    set_drain of game
+    game.picks is 1 + c.full
     c.bar is c.bar * 0.5
-    c.ready is 0
     c.r is cell_radius of c.bar
+    c.full is 0
     c.safe is max of [c.safe, SAFE_AFTER_DIVIDE]
     for h in game.hunters:
         h.px is wrap_coord of [c.px + (torus_delta of [c.px, h.px, WORLD_W]) * 0.5, WORLD_W]
         h.py is wrap_coord of [c.py + (torus_delta of [c.py, h.py, WORLD_H]) * 0.5, WORLD_H]
         h.r is h.r * 0.5
         h.links is h.links[:1]
-        set_state of [h, FLEE]
         # one that had been outgrown already is now a speck
-        if h.r < 0.3:
+        if h.state == FLEE:
             h.active is 0
+        set_state of [h, FLEE]
     game.hunters is [h for h in game.hunters if h.active == 1]
     game.meat is []
+    game.clouds is []
     grow_waters of [game, 11.0, 8.0]
-    game.calm is DIVIDE_CALM
+    game.calm is SHOWN_CALM
+    game.shown is 0
+    game.entered is game.tick
+    game.spawned is 0
     game.spawn_wait is DIVIDE_SPAWN
     game.sweep is null
     game.sweep_wait is SWEEP_FIRST
     if game.water == BOSS_WATER:
         local q is far_point of game
         append of [game.hunters, new_hunter of [game, LEVIATHAN, q[0], q[1]]]
+        game.shown is 1
     bear_kin of [game, c]
-    game.offer is offer_parts of c
+    game.offer is offer_parts of game
+    game.ate is []
     tell of [game, "divided", c.px, c.py, game.water]
 
-# The other half of you. Those who swim with you already get a fresh start.
+# She is your other half. The one before her goes her own way.
 define bear_kin(game, c) as:
-    for k in game.kin:
-        k.bar is max of [k.bar, BAR_START]
-        k.r is cell_radius of k.bar
-    if (len of game.kin) >= FAMILY_MOST:
-        return null
+    loop while (len of game.kin) >= FAMILY_MOST:
+        local old is game.kin[0]
+        local a is atan2 of [torus_delta of [c.py, old.py, WORLD_H], torus_delta of [c.px, old.px, WORLD_W]]
+        old.ang is a
+        old.vx is (cos of a) * LEAVE_SPEED
+        old.vy is (sin of a) * LEAVE_SPEED
+        game.kin is [k for k in game.kin if k.id != old.id]
+        game.cells is [k for k in game.cells if k.id != old.id]
+        append of [game.leavers, old]
+        tell of [game, "kin_left", old.px, old.py, old.id]
     game.next_id is game.next_id + 1
-    local k is new_cell of [game.next_id, c.px, c.py, BAR_START]
+    local k is new_cell of [game.next_id, c.px, c.py, c.bar]
     k.kin is 1
+    k.born is game.tick
     k.ang is turn_of of (c.ang + PI)
     k.vx is (cos of k.ang) * DASH_SPEED
     k.vy is (sin of k.ang) * DASH_SPEED
@@ -111,23 +134,33 @@ define bear_kin(game, c) as:
     append of [game.cells, k]
     tell of [game, "kin_born", k.px, k.py, k.id]
 
-# ---- parts -------------------------------------------------------------
-define offer_parts(c) as:
-    local open is []
-    for i in range of PARTS:
-        if c.parts[i] < PART_TOP:
-            append of [open, i]
-    loop while (len of open) > 3:
-        local out is random_int of [0, (len of open) - 1]
-        open is [open[j] for j in range of (len of open) if j != out]
-    return open
+# She swims off, out of your sight, and nothing in this pool touches her.
+define _leavers_tick(game) as:
+    if (len of game.leavers) == 0:
+        return null
+    for k in game.leavers:
+        k.px is wrap_coord of [k.px + k.vx * TICK, WORLD_W]
+        k.py is wrap_coord of [k.py + k.vy * TICK, WORLD_H]
+        if (unseen of [game, k.px, k.py]) == 1:
+            k.active is 0
+    game.leavers is [k for k in game.leavers if k.active == 1]
 
+# ---- parts -------------------------------------------------------------
+# One card for each kind you tasted since you last divided whose part you do
+# not have yet: the newest first, three at most.
+define offer_parts(game) as:
+    local n is len of game.ate
+    return [PART_OF[game.ate[n - 1 - i]] for i in range of (min of [OFFER_MOST, n])]
+
+# Grow the part on one of the cards. Your daughter grows it with you. The other
+# cards stay on the table while there is still a pick left.
 define take_part(game, part) as:
     if not (list_contains of [game.offer, part]):
         return 0
-    game.me.parts[part] is game.me.parts[part] + 1
-    game.offer is []
-    tell of [game, "part", game.me.px, game.me.py, part]
+    for c in game.cells:
+        c.parts[part] is 1
+    game.picks is game.picks - 1
+    game.offer is [p for p in game.offer if p != part and game.picks > 0]
     return 1
 
 # ---- dying -------------------------------------------------------------
@@ -153,16 +186,13 @@ define settle_deaths(game) as:
     if (len of game.kin) == 0:
         game.over is 1
         return null
-    # you go on as the strongest of those who are left
+    # you go on as your daughter
     local k is game.kin[0]
-    for q in game.kin:
-        if q.bar > k.bar:
-            k is q
     k.kin is 0
     k.safe is SAFE_AFTER_RETURN
     game.me is k
-    game.kin is [q for q in game.kin if q.id != k.id]
-    game.calm is max of [game.calm, 240]
+    game.kin is []
+    game.calm is max of [game.calm, RETURN_CALM]
     tell of [game, "became_kin", k.px, k.py, k.id]
 
 # ---- the tick ----------------------------------------------------------
@@ -178,7 +208,7 @@ define game_tick(game) as:
 
 define _tick(game) as:
     game.tick is game.tick + 1
-    if game.calm > 0:
+    if game.calm > 0 and (game.shown == 1 or game.tick - game.entered > SHOW_LATEST):
         game.calm is game.calm - 1
     for c in game.cells:
         cell_swim of [game, c]
@@ -197,6 +227,8 @@ define _tick(game) as:
             gone is 1
     if gone == 1:
         game.hunters is [h for h in game.hunters if h.active == 1]
+    clouds_tick of game
+    _leavers_tick of game
     spawn_hunters of game
     if game.water == SWEEP_WATER:
         sweep_tick of game
@@ -206,4 +238,3 @@ define _tick(game) as:
         me.divide is 0
         if game.over == 0 and (may_divide of [game, me]) == 1:
             divide_cell of [game, me]
-    game.most is max of [game.most, me.r]

@@ -12,8 +12,21 @@ MUSIC_VOLUME is 34
 _audio is {"on": 0, "bank": {}, "todo": [], "pool": 0, "heart": 0, "muted": 0, "music": 0, "streak": 0, "streak_t": 0, "last": {}}
 
 # What each event sounds like, and the fewest ticks between two of the same.
-# "me" sounds only when it happened to you.
-EVENT_SOUND is {"ate_grazer": ["bite", 6, "me"], "ate_meat": ["bite", 6, "me"], "full": ["ready", 60, "me"], "dash": ["dash", 4, "me"], "bitten": ["hurt", 10, "me"], "windup": ["gape", 20, ""], "lunge": ["lunge", 10, ""], "tail_bitten": ["node", 10, ""], "spiked": ["node", 10, ""], "killed": ["bite", 6, ""], "swallowed": ["bite", 6, ""], "beaten": ["evolve", 60, ""], "won": ["win", 200, ""], "sweep_warning": ["deep", 200, ""], "divided": ["evolve", 60, ""], "kin_died": ["no", 30, ""], "died": ["death", 60, ""], "became_kin": ["hatch", 30, ""], "press": ["pick", 2, ""], "focus": ["move", 2, ""]}
+#   me     only when it happened to you
+#   by me  only when it was your doing
+#   near   only where you can see it: nothing far away makes a sound
+EVENT_SOUND is {"ate_grazer": ["bite", 6, "me"], "ate_meat": ["bite", 6, "me"], "tasted": ["taste", 10, ""], "full": ["ready", 60, "me"], "dash": ["dash", 4, "me"], "dash_ready": ["tick", 10, ""], "bitten": ["hurt", 10, "me"], "windup": ["gape", 20, "near"], "lunge": ["lunge", 10, "near"], "missed": ["dodge", 10, "by me"], "tail_bitten": ["node", 10, "near"], "spiked": ["node", 10, "near"], "poisoned": ["poison", 10, "near"], "killed": ["bite", 6, "near"], "swallowed": ["bite", 6, "near"], "beaten": ["evolve", 60, ""], "won": ["win", 200, ""], "sweep_warning": ["deep", 200, ""], "divided": ["evolve", 60, ""], "grown": ["grow", 10, ""], "kin_died": ["no", 30, ""], "died": ["death", 60, ""], "became_kin": ["hatch", 30, ""], "press": ["pick", 2, ""], "focus": ["move", 2, ""]}
+# half the diagonal of the view
+HEARD_FROM is 18.0
+
+define _is_heard(game, e, rule) as:
+    if rule == "me":
+        return e.n == game.me.id
+    if rule == "by me":
+        return e.who == game.me.id
+    if rule == "near":
+        return (torus_dist of [game.me.px, game.me.py, e.x, e.y]) < HEARD_FROM
+    return true
 
 # Open the devices. Returns 1 when effects can play. Effects and music are
 # separate outputs. A sound server mixes them in either order (checked on
@@ -63,11 +76,11 @@ define audio_play_sound(name) as:
 
 # What to play for a list of events: names, in order. Kept apart from playing
 # so that a test can listen without a sound card.
-define sounds_for(events, me, tick) as:
+define sounds_for(events, game, tick) as:
     local out is []
     for e in events:
         if e.what == "ate_plant":
-            if e.n == me:
+            if e.n == game.me.id:
                 # food in quick succession climbs the scale
                 if tick - _audio.streak_t > 90 or tick < _audio.streak_t:
                     _audio.streak is 0
@@ -76,19 +89,24 @@ define sounds_for(events, me, tick) as:
                 _audio.streak is min of [7, _audio.streak + 1]
         else:
             local s is EVENT_SOUND[e.what]
+            if e.what == "lunge" and e.kind == JELLY:
+                s is ["zap", 10, "near"]
             if s != null:
-                if s[2] == "" or e.n == me:
+                if _is_heard of [game, e, s[2]]:
                     local before is _audio.last[s[0]]
                     if before == null or tick < before or tick - before >= s[1]:
                         dict_set of [_audio.last, s[0], tick]
                         append of [out, s[0]]
     return out
 
-# How close danger is, 0 to 1: the nearest hunter that is after somebody.
+# How close danger is, 0 to 1: the nearest hunter that is after a cell, and a
+# little of it while the next bite would be your last.
 define danger_of(game) as:
     local worst is 0.0
+    if game.me.bar <= BITE_COST:
+        worst is 0.25
     for h in game.hunters:
-        if h.state >= NOTICE and h.state <= LUNGE:
+        if h.state >= NOTICE and h.state <= LUNGE and h.small == 0:
             local d is torus_dist of [game.me.px, game.me.py, h.px, h.py]
             local level is 1.0 - (d - 2.0) / 9.0
             if (is_open of h) == 1:
@@ -99,10 +117,10 @@ define danger_of(game) as:
     return clamp of [worst, 0.0, 1.0]
 
 # One frame: everything that happened since the last one, and the danger.
-define audio_frame(events, me, frame, danger) as:
+define audio_frame(events, game, frame, danger) as:
     if _audio.on == 0:
         return null
-    for name in (sounds_for of [events, me, frame]):
+    for name in (sounds_for of [events, game, frame]):
         audio_play_sound of name
     audio_danger of danger
 

@@ -50,10 +50,24 @@ assert of [app.sound == 0 and app.record.sound == 0, "a click on Sound turns it 
 tap of "m"
 assert of [app.sound == 1, "M turns it on again"]
 tap of "down"
-tap of "up"
-tap of "down"
 assert of [_ui.focus == "quit", f"down walks through the menu ({_ui.focus})"]
+tap of "down"
+tap of "down"
+assert of [_ui.focus == "pool", f"and round it ({_ui.focus})"]
+# nothing is won yet: only the first pool and the gentle one are open
+tap of "return"
+frame of null
+assert of [app.record.depth == GENTLE_DEPTH, "Pool goes from the first pool to the gentle one"]
+app.record.deepest is 2
+for want in [0, 1, 2, GENTLE_DEPTH, 0, 1, 2]:
+    click of "pool"
+    frame of null
+    assert of [app.record.depth == want, f"and round all that are open ({app.record.depth}, not {want})"]
 click of "swim"
+assert of [app.game.depth == 2 and app.record.depth == 2, "a run is swum in the pool you chose"]
+app.record.deepest is 0
+app.record.depth is 0
+app_start of [app, "you"]
 assert of [app.screen == "play" and app.who == "you", "a click on Swim starts a run"]
 print of "  title: ok"
 
@@ -92,7 +106,6 @@ for way in [[300, 0], [0, 200], [-300, -200]]:
 run of 1
 assert of [me.thr == 0.0, "let go of the button and it only drifts"]
 run of 60
-me.bar is 60.0
 mouse of ["mousedown", 600, 320, 3]
 run of 1
 assert of [me.dash_wait > 0, "the right button dashes"]
@@ -111,41 +124,56 @@ assert of [app.screen == "play" and app.game.tick == tick + 5, "Go on goes on"]
 up of "d"
 print of "  pause: ok"
 
-# 5. full: E divides, and the choice of a part can be clicked
-define fill_and_divide() as:
-    app.game.me.bar is 99.9
-    app.game.me.ready is 1
+# 5. E divides, and the choice of a part can be clicked
+define divide_at(bar, ate) as:
+    local g is app.game
+    g.hunters is []
+    g.me.bar is bar
+    g.me.full is 0
+    g.ate is ate
+    if bar >= BAR_FULL:
+        g.me.full is 1
+    local water is g.water
     tap of "e"
-    local water is app.game.water
     run of 1
-    assert of [app.game.water == water + 1, "E divides when the bar is full"]
+    assert of [g.water == water + 1, "E divides"]
     assert of [app.screen == "play", "the pool is seen for a moment before the choice"]
     for i in range of 200:
         if app.screen == "play":
             run of 1
-            app.game.me.bar is max of [app.game.me.bar, 50.0]
+            g.me.bar is max of [g.me.bar, 40.0]
     assert of [app.screen == "part", "then the choice comes"]
+me.bar is DIVIDE_FROM - 1.0
 tap of "e"
 run of 1
-assert of [app.game.water == 0, "E does nothing while the bar is not full"]
-fill_and_divide of null
+assert of [app.game.water == 0, "E does nothing below two thirds of the bar"]
+divide_at of [DIVIDE_FROM + 1.0, [GREEN, GRAZER, SNAPPER]]
 offer is [p for p in app.game.offer]
+assert of [(len of offer) == 3 and app.game.picks == 1, "three cards for three kinds eaten, and one to take"]
 click of "part1"
 assert of [app.game.me.parts[offer[1]] == 1 and app.screen == "play", "a click takes the part under it"]
 assert of [app.tally.parts == [offer[1]], "and it is written down"]
 assert of [(len of app.game.kin) == 1, "a daughter swims with you"]
+# full: two parts, one after the other
 app_resize of [800, 600]
-fill_and_divide of null
+divide_at of [BAR_FULL, [LANCER, ANGLER, GREEN, GRAZER]]
 offer is [p for p in app.game.offer]
 click of "part2"
-assert of [app.game.me.parts[offer[2]] >= 1, "it works at another window size"]
-fill_and_divide of null
+frame of null
+assert of [app.game.me.parts[offer[2]] == 1 and app.screen == "part" and (len of app.game.offer) == 2, "whoever was full chooses again"]
 offer is [p for p in app.game.offer]
 tap of "1"
-assert of [app.game.me.parts[offer[0]] >= 1, "and by the number on the card"]
+assert of [app.game.me.parts[offer[0]] == 1 and app.screen == "play", "the second by the number on the card"]
+assert of [(len of app.game.kin) == 1 and (len of app.game.leavers) == 1, "one daughter at a time: the one before her leaves"]
 app_event of [app, {"type": "resize", "w": 1366, "h": 768}]
 frame of null
 assert of [_cam.w == 1366 and _cam.h == 768, "the window can be resized"]
+# nothing new eaten, nothing to choose
+app.game.ate is []
+app.game.me.bar is 90.0
+tap of "e"
+run of (PART_AFTER + 20)
+assert of [app.screen == "play" and app.game.water == 3, "no card without anything new eaten"]
 print of "  dividing: ok"
 
 # 6. it learns from you while you swim, and from nobody else
@@ -162,10 +190,30 @@ run of 1
 assert of [app.game.over == 1 and app.screen == "play", "a death is seen before the card comes"]
 run of (END_AFTER + 2)
 assert of [app.screen == "end", "then the card comes"]
-assert of [app.save == 1 and app.record.runs == 1 and app.record.water == 3, "the run is remembered"]
+assert of [app.save == 1 and app.record.runs == 1 and app.record.water == 3 and app.record.wins == 0, "the run is remembered"]
 assert of [app.record.line.lessons == app.line.lessons, "and so is what your line learned"]
 tap of "return"
 assert of [app.screen == "play" and app.game.tick == 0 and app.who == "you", "ENTER swims again at once"]
+# a daughter goes on, and her name is the one you win with
+g is app.game
+divide_at of [80.0, [GREEN]]
+tap of "1"
+heir is g.kin[0].id
+g.me.bar is 0.001
+run of 2
+assert of [g.over == 0 and g.me.id == heir, "when you die you go on as your daughter"]
+mira is name_in of [app.story, heir]
+assert of [app.story.line[1] == mira and app.story.head == f"You are {mira} now.", "and are told who you are"]
+g.water is BOSS_WATER
+g.over is 1
+g.won is 1
+g.ended is g.tick
+run of (END_AFTER + 2)
+assert of [app.screen == "end" and app.record.wins == 1 and app.record.champion == mira, "a win is hers"]
+assert of [app.record.deepest == 1 and app.record.depth == 1, "and opens the next pool"]
+frame of null
+click of "again"
+assert of [app.game.depth == 1 and app.story.champion == mira, "where she is waiting"]
 print of "  the end: ok"
 
 # 8. watching: any of the minds, always in the same pool
@@ -173,6 +221,7 @@ tap of "escape"
 frame of null
 click of "title"
 frame of null
+assert of [app.record.depth == 1 and app.game.depth == 0, "the pool behind the title is always the first"]
 click of "watch"
 frame of null
 assert of [app.who == "brain" and app.pick == (len of app.young), "Watch begins with your own line"]
@@ -201,6 +250,7 @@ define pick(count) as:
     dice.s is (dice.s * 48271) % 2147483647
     return dice.s % count
 seen is {}
+runs is app.record.runs
 for i in range of 2000:
     act is pick of 12
     if act < 4:
@@ -215,20 +265,21 @@ for i in range of 2000:
         mouse of ["mouseup", pick of 1400, pick of 800, 1]
     elif act == 10 and i % 40 == 0:
         app_event of [app, {"type": "resize", "w": 300 + (pick of 1700), "h": 240 + (pick of 900)}]
-    if app.game.over == 0 and i % 200 == 0:
+    if app.game.over == 0 and i % 40 == 0:
         app.game.me.bar is 99.9
-        app.game.me.ready is 1
-    if app.screen == "play" and i % 300 == 299:
+        app.game.ate is [k for k in [pick of LEVIATHAN, pick of LEVIATHAN, GREEN] if app.game.me.parts[PART_OF[k]] == 0]
+    if app.screen == "play" and i % 160 == 159:
         for c in app.game.cells:
             c.bar is 0.0
     for t in range of 9:
         app_tick of app
     if i % 3 == 0:
         frame of null
-    dict_set of [seen, app.screen, 1]
+    dict_set of [seen, app.screen, 1 + (seen[app.screen] or 0)]
     app.quit is 0
     app.events is []
 assert of [(len of (keys of seen)) == 5, f"all five screens were reached ({keys of seen})"]
+assert of [app.record.runs >= runs + 3, f"and runs came to their end ({app.record.runs - runs})"]
 print of "  mashing every key: ok"
 
 print of "All session tests passed"

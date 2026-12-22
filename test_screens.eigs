@@ -1,8 +1,10 @@
 # test: All screen tests passed
-# Every screen at six window sizes, drawn without a window: all text fits and
-# can be read, every button is inside the window and clear of the others, and
-# no frame needs more draw calls than a slow laptop can make.
+# Every screen, and every moment of the game (tools/moments.eigs), at six
+# window sizes, drawn without a window: all text fits and can be read, every
+# button is inside the window and clear of the others, and no frame needs more
+# draw calls than a slow laptop can make.
 load_file of "src/all.eigs"
+load_file of "tools/moments.eigs"
 load_file of "tools/gfx_layout.eigs"
 load_file of "tools/gfx_cost.eigs"
 
@@ -36,60 +38,93 @@ define look(app, name, size) as:
             if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h:
                 append of [seen.problems, f"{where}: buttons {a.id} and {b.id} overlap"]
 
-define run(app, ticks) as:
-    for i in range of ticks:
-        app_tick of app
+# a record with the longest numbers
+define long_record() as:
+    local r is blank_record of null
+    r.runs is 12345
+    r.wins is 4321
+    r.fastest is 14000
+    r.deepest is 98
+    r.depth is 98
+    r.grazer is 1234
+    r.hunter is 1234
+    r.both is 1234
+    r.champion is "Tamsin"
+    return r
 
-define every_screen(size) as:
-    # the longest numbers and the longest words
-    local rec is blank_record of null
-    rec.runs is 1234
-    rec.wins is 321
-    rec.fastest is 14000
-    local app is new_app of [5, rec, load_minds of null]
+# one app for all moments: staging one begins a new run in it
+define every_moment(size) as:
+    local app is new_app of [20, blank_record of null, load_minds of null]
     app_resize of [size[0], size[1]]
-    run of [app, 30]
-    look of [app, "title", size]
+    for m in MOMENTS:
+        app.record is blank_record of null
+        local stage is m[1]
+        stage of (app)
+        look of [app, m[0], size]
+
+define every_card(size) as:
+    local app is new_app of [5, long_record of null, load_minds of null]
+    app_resize of [size[0], size[1]]
+    app_goto of [app, "title"]
+    look of [app, "title with a long record", size]
+    app.record.wins is 0
+    look of [app, "title without a win", size]
+    app.record.depth is GENTLE_DEPTH
+    look of [app, "title, gentle", size]
     app_start of [app, "you"]
-    run of [app, 30]
+    _run of [app, 30]
+    app.game.me.bar is 80.0
+    app.game.kin is [app.game.me]
+    app.story.names is {"1": "Tamsin"}
+    app.story.head_t is 100
+    app.story.news_t is 100
     for g in GUIDE:
         app.guide.now is g.id
-        app.game.me.ready is 1
+        app.story.head is outgrown_line of (1 + seen.frames % (WATERS - 1))
+        app.story.news is "Tamsin was bitten by the leviathan."
         look of [app, f"hint {g.id}", size]
-    app.game.me.ready is 0
-    app_goto of [app, "pause"]
-    look of [app, "pause", size]
-    for first in range of 3:
-        for level in [0, 1]:
-            app.game.offer is [first, first + 1, first + 2]
-            app.game.me.parts is [level, level, level, level, level]
-            app_goto of [app, "part"]
-            look of [app, f"part {first} level {level}", size]
+    app.game.kin is []
+    for first in range of PARTS:
+        for picks in [1, 2]:
+            for own in [0, 1]:
+                app.game.picks is picks
+                app.game.offer is [first, (first + 3) % PARTS, (first + 5) % PARTS]
+                app.game.me.parts is [own for i in range of PARTS]
+                app_goto of [app, "part"]
+                look of [app, f"part {PART_NAMES[first]} picks {picks}", size]
     app.game.offer is []
-    app_press of [app, "watch"]
-    app.young[0].lives is 1234567
-    run of [app, 1]
-    look of [app, "watch", size]
-    app_start of [app, "you"]
-    app.game.water is 4
+    app.game.depth is 98
+    app.game.water is WATERS - 1
     app.game.tick is 47000
     app.tally.dodged is 888
     app.tally.bites is 888
     app.tally.swallowed is 88
+    app.story.line is ["Tamsin", "Ysolde", "Vesna", "Xenia", "Willa"]
     for who in ["you", "brain"]:
         app.who is who
         for won in [0, 1]:
-            for cause in (keys of CAUSE_TEXT):
-                for best in ["", "water", "fastest"]:
-                    app.game.won is won
-                    app.game.cause is cause
-                    app.best is best
-                    app_goto of [app, "end"]
-                    look of [app, f"end {who} won {won} {cause} {best}", size]
+            for cause in (keys of LESSONS):
+                if cause != "crossing":
+                    for best in ["", "water", "fastest", "pool"]:
+                        app.game.won is won
+                        app.game.cause is cause
+                        app.best is best
+                        app_goto of [app, "end"]
+                        look of [app, f"end {who} won {won} {cause} {best}", size]
+    app.game.water is SWEEP_WATER
+    app.game.won is 0
+    app.game.cause is "leviathan"
+    look of [app, "end by the crossing", size]
+    app_press of [app, "watch"]
+    app.young[0].lives is 1234567
+    _run of [app, 1]
+    look of [app, "watch", size]
 
 print of "=== Screen tests ==="
-for size in SIZES:
-    every_screen of (size)
+unobserved:
+    for size in SIZES:
+        every_moment of (size)
+        every_card of (size)
 for p in seen.problems:
     print of f"  {p}"
 assert of [(len of seen.problems) == 0, f"{len of seen.problems} problems in {seen.frames} frames"]

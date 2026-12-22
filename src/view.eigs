@@ -8,7 +8,8 @@
 
 _view is {"frame": 0, "tails": {}, "flash": {}, "gape": {}, "want": buffer of WAYS, "fear": buffer of WAYS}
 
-FAMILY is ["", "snap", "angl", "eel", "levi"]
+# the pictures of each kind, in the order of KIND_NAMES
+FAMILY is ["graz", "snap", "lanc", "angl", "eel", "jell", "shrk", "levi"]
 # pixels from the middle to the edge in the eddy pictures (tools/bake_art.eigs)
 EDDY_BAKED is 124.0
 
@@ -43,6 +44,8 @@ define _swim_tail(c) as:
 
 define view_tick(game) as:
     for c in game.cells:
+        _swim_tail of c
+    for c in game.leavers:
         _swim_tail of c
     # mouths ease open and shut
     for h in game.hunters:
@@ -84,6 +87,16 @@ define _show_event(game, e) as:
         dict_set of [_view.flash, f"{e.n}", 1.0]
         if e.n == game.me.id:
             cam_shake of 6.0
+    elif w == "missed":
+        # it went past you: that was well done
+        if e.who == game.me.id:
+            spawn_burst of ["glow_white", game.me.px, game.me.py, 7, 3.6, 26, 0.16]
+    elif w == "hunter_ate":
+        spawn_burst of ["glow_green", x, y, 6, 4.0, 26, 0.2]
+        spawn_burst of ["bubble", x, y, 5, 3.0, 50, 0.13]
+    elif w == "poisoned":
+        spawn_burst of ["glow_teal", x, y, 10, 4.0, 40, 0.3]
+        spawn_burst of ["bubble", x, y, 8, 3.0, 60, 0.14]
     elif w == "tail_bitten":
         spawn_burst of ["glow_green", x, y, 14, 6.0, 34, 0.3]
         dict_set of [_view.flash, f"{e.n}", 1.0]
@@ -102,18 +115,20 @@ define _show_event(game, e) as:
         spawn_burst of ["bubble", x, y, 14, 3.0, 90, 0.16]
 
 # ---- the leviathan below -----------------------------------------------
-# In the first waters it only passes, far down. It is the same creature all
-# along: each division halves its size, and it swims up to meet you.
+# In the first waters it only passes, far down, soon after you came and then
+# now and again. It is the same creature all along: each division halves its
+# size, and it swims up to meet you.
 BELOW_EVERY is 2400
-BELOW_FIRST is 700
+BELOW_FIRST is 240
 BELOW_LASTS is 1100
 define draw_below(game) as:
     if game.water > 2:
         return null
-    local t is (game.tick - BELOW_FIRST) % BELOW_EVERY
-    if game.tick < BELOW_FIRST or t > BELOW_LASTS:
+    local since is game.tick - game.entered - BELOW_FIRST
+    local t is since % BELOW_EVERY
+    if since < 0 or t > BELOW_LASTS:
         return null
-    local n is floor of ((game.tick - BELOW_FIRST) / BELOW_EVERY)
+    local n is floor of (since / BELOW_EVERY)
     local k is _cam.k * 0.5
     local r is LEVI_R[game.water] * k
     if game.water == 0:
@@ -147,10 +162,6 @@ define draw_below(game) as:
     sprite of ["deep_levi", hx, hy, r / LEVI_BAKED, turn, alpha]
 
 # ---- one frame ---------------------------------------------------------
-define _lane_of(h) as:
-    # how far a lunge will carry it, from its mouth
-    return h.spec.speeds[LUNGE] * h.spec.lunge * TICK
-
 define view_draw(game) as:
     _view.frame is _view.frame + 1
     local frame is _view.frame
@@ -162,15 +173,24 @@ define view_draw(game) as:
     if game.sweep != null:
         _draw_sweep_lane of game
     for h in game.hunters:
-        if h.state == WINDUP:
-            local x is screen_x of h.px
-            local y is screen_y of h.py
-            local half is (h.r + 0.0) * k
-            local long is (_lane_of of h) * k
+        if h.spec.ring > 0.0 and (is_open of h) == 1:
+            local alpha is 130 + floor of (125 * h.t / (max of [1, h.windup]))
+            if h.state == LUNGE:
+                alpha is 255
+            draw_ring of [screen_x of h.px, screen_y of h.py, h.spec.ring * k, alpha]
+        elif h.state == WINDUP:
+            local half is h.r * k
             local alpha is 90 + floor of (110 * h.t / h.windup)
             if h.t > h.windup - h.lock:
                 alpha is 255
-            draw_lane of [x, y, h.ang, long + half, half, alpha]
+            draw_lane of [screen_x of h.px, screen_y of h.py, h.ang, (lunge_reach of h) * k + half, half, alpha]
+    for q in game.clouds:
+        # thick at first, and gone when it is used up
+        local x is screen_x of q.px
+        local y is screen_y of q.py
+        if (on_screen of [x, y, 2.0 * k]) == 1:
+            local alpha is floor of (230 * (min of [1.0, (CLOUD_LIFE - q.t) / 60.0, q.t / 8.0]))
+            sprite of ["cloud", x, y, k / 40.0 * (CLOUD_R / 1.25), q.t * 0.01, max of [0, alpha]]
     # every light in one pass
     draw_blend_mode of "add"
     for b in game.blooms:
@@ -194,6 +214,10 @@ define view_draw(game) as:
             sprite_glow of ["glow_green", x, y, h.r * 3.4 * k, 120]
         elif h.state == CHASE or h.state == NOTICE:
             sprite_glow of ["glow_amber", x, y, h.r * 2.4 * k, 90]
+        if h.spec.ring > 0.0 and h.state == LUNGE:
+            # the sting itself
+            sprite of ["sting", x, y, h.spec.ring * k / STING_BAKED, 0, 255]
+            sprite_glow of ["glow_amber", x, y, h.spec.ring * k * 1.2, 230]
     for g in game.grazers:
         # small ones of a kind that hunted you: green is food
         if g.active == 1 and g.kind > 0:
@@ -220,7 +244,7 @@ define view_draw(game) as:
             if m.age > MEAT_LIFE - 60:
                 alpha is floor of (255 * (MEAT_LIFE - m.age) / 60.0)
             local pic is f"meat{i % 2}"
-            if m.own == 1:
+            if m.kind == SCRAPS:
                 pic is "drop_me"
             sprite of [pic, x, y, k / 40.0, m.age * 0.03 + i, max of [0, alpha]]
     for i in range of (len of game.grazers):
@@ -239,6 +263,8 @@ define view_draw(game) as:
         _draw_sweep of game
     for h in game.hunters:
         _draw_one_hunter of h
+    for c in game.leavers:
+        _draw_cell of [c, "kin"]
     for c in game.cells:
         if c.id != game.me.id:
             _draw_cell of [c, "kin"]
@@ -257,13 +283,12 @@ define _draw_cell(c, who) as:
     if c.safe > 0 and (floor of (c.safe / 5)) % 2 == 0:
         alpha is 130
     local v is _tail_of of c
-    local p is c.parts
     local gape is 0.5 + 0.5 * (sin of (_view.frame * 0.1))
     local shut is 0
     if _view.frame % 190 > 183:
         shut is 1
     draw_mark of ["cell", x, y, r, who]
-    draw_swimmer of [who, x, y, r, c.ang, v.t, _cam.k, {"fins": p[FINS], "spikes": p[SPIKES], "jaw": p[JAW], "filter": p[FILTER], "jet": p[JET], "gape": gape, "shut": shut, "flash": _held of [_view.flash, c.id, 0.0], "alpha": alpha}]
+    draw_swimmer of [who, x, y, r, c.ang, v.t, _cam.k, {"parts": c.parts, "gape": gape, "shut": shut, "flash": _held of [_view.flash, c.id, 0.0], "alpha": alpha}]
 
 define _draw_one_hunter(h) as:
     local x is screen_x of h.px
@@ -352,15 +377,19 @@ define _draw_sweep(game) as:
         append of [links, [x - ca * back - sa * side, y - sa * back + ca * side, r * (0.74 - 0.05 * i)]]
     draw_leviathan of [x, y, r, s.ang, links, 2, 255]
 
-# ---- where danger is, off the screen -----------------------------------
+# ---- what is beyond the edge -------------------------------------------
+# Amber at the edge of the picture: something is coming for you from there.
+# Green: the leviathan, beaten, is swimming away with your last meal.
 define draw_edges(game) as:
     draw_blend_mode of "add"
     for h in game.hunters:
-        if h.state >= STALK and h.state <= LUNGE:
-            local x is screen_x of h.px
-            local y is screen_y of h.py
-            if (on_screen of [x, y, 0.0 - h.r * _cam.k]) == 0:
-                local ex is clamp of [x, 0, _cam.w]
-                local ey is clamp of [y, 0, _cam.h]
-                sprite_glow of ["glow_amber", ex, ey, 2.2 * _cam.k, 150 + floor of (60 * (sin of (_view.frame * 0.15)))]
+        local light is ""
+        if h.state >= STALK and h.state <= LUNGE and h.small == 0:
+            light is "glow_amber"
+        elif h.state == FLEE and h.kind == LEVIATHAN:
+            light is "glow_green"
+        local x is screen_x of h.px
+        local y is screen_y of h.py
+        if light != "" and (on_screen of [x, y, 0.0 - h.r * _cam.k]) == 0:
+            sprite_glow of [light, clamp of [x, 0, _cam.w], clamp of [y, 0, _cam.h], 2.2 * _cam.k, 150 + floor of (60 * (sin of (_view.frame * 0.15)))]
     draw_blend_mode of "alpha"

@@ -3,7 +3,7 @@
 # ============================================================
 #   WASD, the arrows or the left mouse button   swim
 #   Space or the right mouse button             dash
-#   E                                           divide, when you are full
+#   E                                           divide, from 60 on the bar
 #   Esc                                         pause     M  sound
 #
 # Without a window:
@@ -84,7 +84,7 @@ define play(seed) as:
         local heard is app.events
         if app.screen == "play":
             danger is danger_of of app.game
-        audio_frame of [heard, app.game.me.id, app.frame, danger]
+        audio_frame of [heard, app.game, app.frame, danger]
         app.events is []
         if app.save == 1:
             app.save is 0

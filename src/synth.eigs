@@ -166,7 +166,7 @@ SCALE is [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.7, 1318.5]
 # deliberate: what can kill you is louder than what feeds you, and what feeds
 # you is louder than the interface.
 define sound_names() as:
-    return ["move", "pick", "eat0", "eat1", "eat2", "eat3", "eat4", "eat5", "eat6", "eat7", "pool", "dash", "hurt", "gape", "lunge", "bite", "heart", "ready", "evolve", "hatch", "deep", "node", "death", "win", "zap", "poison", "no"]
+    return ["move", "pick", "eat0", "eat1", "eat2", "eat3", "eat4", "eat5", "eat6", "eat7", "pool", "dash", "hurt", "gape", "lunge", "bite", "heart", "ready", "evolve", "hatch", "deep", "node", "dodge", "grow", "taste", "tick", "death", "win", "zap", "poison", "no"]
 
 define build_sound(name) as:
     if (starts_with of [name, "eat"]):
@@ -212,6 +212,22 @@ define build_sound(name) as:
         local bell is snd_tone of [78.4, 77.6, 1.0, BELL, 0, 0, 0.002, 0.02, 0.24]
         local hit is snd_tone of [110, 50, 0.3, WARM, 0, 0, 0.002, 0.04, 0.08]
         return snd_level of [(snd_lay of [1.0, [[bell, 0, 0.6], [hit, 0, 0.9]]]), 0.17]
+    if name == "dodge":
+        # it went past you: air, and two light notes going up
+        local air is snd_hiss of [0.26, 3800, 1200, 500, 0.004, 0.03, 0.06]
+        local low is snd_tone of [SCALE[3], SCALE[3], 0.16, GLASS, 0, 0, 0.003, 0.03, 0.05]
+        local high is snd_tone of [SCALE[5], SCALE[5], 0.22, GLASS, 0, 0, 0.003, 0.03, 0.07]
+        return snd_level of [(snd_lay of [0.32, [[air, 0, 0.5], [low, 0.02, 0.5], [high, 0.09, 0.6]]]), 0.085]
+    if name == "grow":
+        # a new part: something stretches and sets
+        local grow is [[(snd_tone of [130, 260, 0.34, WARM, 9, 0.02, 0.03, 0.2, 0.06]), 0, 0.6]]
+        for i in range of 3:
+            append of [grow, [(snd_tone of [SCALE[i * 2] * 0.5, SCALE[i * 2] * 0.5, 0.5, GLASS, 0, 0, 0.004, 0.06, 0.13]), 0.12 + i * 0.07, 0.4]]
+        return snd_level of [(snd_lay of [0.75, grow]), 0.12]
+    if name == "taste":
+        return snd_level of [(snd_tone of [392, 523, 0.18, GLASS, 0, 0, 0.004, 0.05, 0.05]), 0.055]
+    if name == "tick":
+        return snd_level of [(snd_tone of [660, 990, 0.07, WARM, 0, 0, 0.003, 0.015, 0.018]), 0.04]
     if name == "death":
         local fall is snd_tone of [330, 55, 1.4, WARM, 6, 0.03, 0.01, 0.35, 0.40]
         local sigh is snd_hiss of [1.4, 1400, 150, 80, 0.02, 0.3, 0.4]

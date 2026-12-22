@@ -4,7 +4,8 @@
 # ============================================================
 # Units: a world unit (u), a tick (1/60 s), and points of the bar (0 to 100).
 # Speeds are in units a second. A list has one value for each of the five
-# waters. The reasons behind the numbers are in docs/DESIGN.md.
+# waters. The reasons behind the numbers are in docs/DESIGN.md; what each kind
+# of hunter can do is in the table in hunters.eigs.
 
 TICK is 1.0 / 60.0
 WATERS is 5
@@ -21,19 +22,22 @@ UNSEEN_X is 16.6
 UNSEEN_Y is 10.9
 
 # ---- a cell ------------------------------------------------------------
-# The bar is body, health, fuel and progress in one.
+# The bar is body, health, fuel and the price of growing in one.
 CELL_SPEED is 6.0
 CELL_GRIP is 4.0
 CELL_TURN is 9.0
-CELL_THIN is 0.55
-CELL_FAT is 0.25
+CELL_THIN is 0.58
+CELL_FAT is 0.24
 BAR_START is 50.0
 BAR_FULL is 100.0
-# once full, a cell can divide until its bar falls below this: a bite costs it
-BAR_READY is 80.0
-BAR_DRAIN is 0.6
+# what living costs a second: a bigger body is a hungrier one
+BAR_DRAIN is [0.5, 0.6, 0.7, 0.8, 0.9]
+# The bar has three thirds. A bite costs one (BITE_COST). From two on a cell may
+# divide, into two equal halves, and grow one part; whoever waits until all
+# three are full grows two.
+DIVIDE_FROM is 68.0
 DASH_SPEED is 10.0
-DASH_COST is 3.0
+DASH_COST is 2.0
 DASH_WAIT is 48
 SAFE_AFTER_BITE is 60
 SAFE_AFTER_DIVIDE is 60
@@ -45,15 +49,57 @@ THROWN_SPEED is 9.0
 # a mouth reaches a little past the skin
 MOUTH_SHARE is 1.1
 
+# ---- the kinds ---------------------------------------------------------
+GRAZER is 0
+SNAPPER is 1
+LANCER is 2
+ANGLER is 3
+EEL is 4
+JELLY is 5
+SHARK is 6
+LEVIATHAN is 7
+GREEN is 8
+# what a bitten cell loses of itself
+SCRAPS is 9
+KIND_NAMES is ["grazer", "snapper", "lancer", "angler", "eel", "jelly", "shark", "leviathan", "green", "scraps"]
+# who hunts in each water; the leviathan of the last one comes by itself
+HUNTERS_IN is [[SNAPPER], [LANCER, ANGLER, ANGLER, LANCER], [EEL, JELLY, JELLY, EEL], [SHARK, SHARK, SHARK], []]
+
+# ---- parts -------------------------------------------------------------
+FILTER is 0
+FINS is 1
+JAW is 2
+JET is 3
+SPIKES is 4
+COIL is 5
+POISON is 6
+HIDE is 7
+PARTS is 8
+PART_NAMES is ["Filter", "Fins", "Jaw", "Jet", "Spikes", "Coil", "Poison", "Hide"]
+# the part each kind carries, from GRAZER to SCRAPS; -1 for none
+PART_OF is [FINS, JAW, JET, SPIKES, COIL, POISON, HIDE, -1, FILTER, -1]
+OFFER_MOST is 3
+FILTER_WORTH is 2.0
+FILTER_PULL is 1.6
+FIN_GAIN is 0.10
+JET_GAIN is 5.0
+# spikes meet a lunge only if you face it: the bite costs this share
+SPIKE_SHARE is 0.5
+COIL_WAIT is 24
+HIDE_SHARE is 0.67
+# a cloud waits behind a dash for the first hunter that swims into it
+CLOUD_R is 1.3
+CLOUD_LIFE is 180
+
 # ---- food --------------------------------------------------------------
 PLANT_R is 0.28
 PLANT_WORTH is 1.0
 PLANT_PULL is 0.35
 PLANT_PULL_SPEED is 6.0
-BLOOMS is 5
+BLOOMS is 4
 BLOOM_PLANTS is 8
 BLOOM_R is 3.5
-STRAYS is 10
+STRAYS is 8
 # Each bloom sits in an eddy: the water turns around it, faster outwards up to
 # its edge and then slower to nothing at EDDY_ENDS. It carries plants, grazers
 # and cells, but nothing as big as a hunter.
@@ -64,30 +110,23 @@ GRAZERS is 6
 GRAZER_R is 0.40
 GRAZER_WORTH is 6.0
 # From the second water on, some of what lives round the blooms is small and
-# of a kind that hunted you one water ago. It swims faster and feeds more.
+# of a kind that hunted you one water ago. It swims faster than a grazer and
+# feeds no more, and neither does a hunter that you have just outgrown: you go
+# after them for their part.
 SMALL_IN is [0, 2, 2, 2, 2]
 SMALL_R is 0.50
-SMALL_WORTH is 12.0
+SMALL_WORTH is 6.0
 SMALL_SPEED is 5.2
 GRAZER_SEES is 4.0
 GRAZER_LOOKS is 7.0
-GRAZER_BACK is 300
-OWN_WORTH is 4.0
+GRAZER_BACK is 900
+OWN_WORTH is 2.0
 MEAT_WORTH is 8.0
 MEAT_R is 0.3
 MEAT_LIFE is 300
 MEAT_RAW is 15
-OUTGROWN_WORTH is 20.0
-# you can swallow what is this much smaller than you
-SWALLOW is 0.85
 
 # ---- hunters -----------------------------------------------------------
-SNAPPER is 1
-ANGLER is 2
-EEL is 3
-LEVIATHAN is 4
-KIND_NAMES is ["", "snapper", "angler", "eel", "leviathan"]
-
 # what a hunter is doing
 PATROL is 0
 STALK is 1
@@ -101,101 +140,104 @@ BOLT is 8
 FLEE is 9
 
 HUNTER_R is 1.05
-HUNTER_TURN is 2.6
 TAIL_BACK is 1.15
 TAIL_SPOT is 0.6
 # how far past its skin a cell can bite a tail
 TAIL_REACH is 1.15
-SIGHT is 9.0
-LOSE_SIGHT is 15.0
 NOTICE_TICKS is 24
 CHASE_TICKS is 600
-LUNGE_RANGE is 4.2
-LUNGE_FACING is 0.35
 LUNGE_SPEED is 16.0
 LUNGE_TICKS is 24
 # the aim stops moving this long before a lunge
-LOCK_TICKS is 12
+LOCK_TICKS is 22
 # a mouth covers 45 degrees to each side
 MOUTH_COS is 0.7
 FEED_TICKS is 60
 BOLT_TICKS is 24
-BITE_COST is 25.0
-
-CHASE_SPEED is [5.8, 6.2, 6.5, 6.8, 6.8]
-WINDUP_TICKS is [34, 30, 27, 25, 25]
-# how far ahead of a moving cell a lunge is aimed: 0 at the cell, 1 where it
-# will be. At 0 it is enough to keep swimming; at 1 you must change course.
-AIM_LEAD is [0.0, 0.5, 1.0, 1.0, 1.0]
-LUNGES is [2, 3, 3, 4, 4]
-TIRED_TICKS is [84, 78, 72, 66, 66]
-HUNTER_HP is [2, 3, 3, 3, 3]
-CALM_TICKS is [480, 360, 300, 240, 240]
-HUNTING_AT_ONCE is [1, 1, 1, 2, 1]
-# how many snappers, anglers and eels live in each water
-HUNTERS_IN is [[1, 0, 0], [1, 1, 0], [1, 1, 1], [0, 1, 2], [1, 0, 0]]
-
-ANGLER_RANGE is 3.6
-ANGLER_WINDUP is 40
-ANGLER_REST is 180
-EEL_SECOND_WINDUP is 22
-EEL_SECOND_LOCK is 8
-EEL_SECOND_TURN is 7.0
+# A bite costs a third of the bar, so a full cell survives two of them. After
+# dividing as early as you may, the next one kills; after dividing full you can
+# take one.
+BITE_COST is 34.0
+# a second lunge right after the first: its aim turns fast and stands still
+# this long
+SECOND_LOCK is 14
+SECOND_TURN is 7.0
+# whoever begins to leave a ring this long after it was drawn gets out of it
+RING_SEEN is 20
+# an angler or a jelly lets this long pass before it opens again
+LURK_REST is 180
 
 # ---- the director ------------------------------------------------------
-FIRST_CALM is 600
-FIRST_HUNTER is 200
+# The calm after a hunt, and how many may hunt you at once. The longer you stay
+# in one water the sooner they come back: the calm shrinks to CALM_LEAST of
+# itself over CALM_SHRINKS ticks.
+CALM_TICKS is [240, 180, 120, 90, 60]
+CALM_LEAST is 0.4
+CALM_SHRINKS is 7200
+HUNTING_AT_ONCE is [1, 1, 1, 2, 1]
 SPAWN_GAP is 180
-REPLACE_AFTER is 480
-DIVIDE_CALM is 480
-DIVIDE_SPAWN is 240
+REPLACE_AFTER is 300
+RETURN_CALM is 240
+# when the first hunter of a run, and of every later water, sets out
+FIRST_SPAWN is 30
+DIVIDE_SPAWN is 180
+# In the calm they go for grazers, and only for one you can see. In a new
+# water nobody hunts you until you have seen a hunter lunge at one, and this
+# long after; or SHOW_LATEST ticks have gone by without it.
+FIRST_CALM is 360
+SHOWN_CALM is 240
+SHOW_LATEST is 900
+SHOW_GAP is 6.0
+SHOW_X is 13.0
+SHOW_Y is 8.0
+SHOW_REST is 300
+
+# ---- deeper pools ------------------------------------------------------
+# Whoever wins goes on in a deeper pool, so that the game finds the place where
+# it is hard for this player. With each pool every aim is held DEEP_QUICKER
+# ticks less, a bite costs DEEP_BITE more, living costs DEEP_HUNGER of itself
+# more, and the calm is a little shorter;
+# with every DEEP_STEP pools one more may hunt you at once, and each of them
+# lunges once more. An aim is never held less than DEEP_QUICKEST ticks short of
+# its length: a dash as it stops still saves you, and two aims never stop
+# closer together than a dash takes to come back. And one bite never kills the
+# cell you begin with.
+DEEP_QUICKER is 2
+DEEP_QUICKEST is 8
+DEEP_BITE is 2.0
+DEEP_BITE_MOST is 10.0
+DEEP_HUNGER is 0.08
+DEEP_CALM is 0.85
+DEEP_STEP is 4
+# A pool for the first tries lies this deep: every aim is held longer, a bite
+# costs less, living is cheaper and the calm is long.
+GENTLE_DEPTH is -4
 
 # ---- the leviathan -----------------------------------------------------
 # One creature. Each division halves the world, so it is half as big each time
 # you meet it: half a pool long at first, three and a half times you at last.
 LEVI_R is [38.4, 19.2, 9.6, 4.8, 2.4]
+# what its bite costs, and being in its way when it crosses
+LEVI_COST is 45.0
 SWEEP_WATER is 3
-SWEEP_FIRST is 900
+SWEEP_FIRST is 480
 SWEEP_WARNING is 150
 SWEEP_SPEED is 12.0
 SWEEP_REACH is 26.0
-SWEEP_COST is 50.0
 SWEEP_GAP_MIN is 1500
 SWEEP_GAP_MAX is 2400
+# the first crossing passes this far beside you
+SWEEP_BESIDE is 3.0
 BOSS_WATER is 4
 BOSS_HP is 8
 BOSS_BEAD_R is 0.8
 BOSS_GAP is 0.9
-BOSS_COST is 35.0
-BOSS_SIGHT is 13.0
-BOSS_NOTICE is 36
-BOSS_RANGE is 7.0
-BOSS_WINDUP is 40
-BOSS_LUNGE_SPEED is 17.0
-BOSS_LUNGE_TICKS is 30
-BOSS_TIRED is 100
-BOSS_LUNGES is 3
-BOSS_BOLT is 36
-
-# ---- parts -------------------------------------------------------------
-FINS is 0
-SPIKES is 1
-JAW is 2
-FILTER is 3
-JET is 4
-PARTS is 5
-PART_TOP is 2
-FIN_GAIN is 0.15
-# spikes meet a lunge only if you face it: the bite costs this share
-SPIKE_SHARE is 0.5
-JET_GAIN is 3.0
-FILTER_GAIN is 0.5
-FILTER_PULL is 1.6
-PART_NAMES is ["Fins", "Spikes", "Jaw", "Filter", "Jet"]
 
 # ---- the family --------------------------------------------------------
-# how many daughters swim with you at most: also how many lives you have left
-FAMILY_MOST is 2
+# One daughter swims with you, and if you die you go on as her. When you divide
+# again she goes her own way, and the new one takes her place.
+FAMILY_MOST is 1
+LEAVE_SPEED is 7.0
 LEASH_FAR is 10.0
 LEASH_NEAR is 5.0
 # a daughter begins to feel the way home this far from you, and feels it

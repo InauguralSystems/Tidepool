@@ -78,14 +78,6 @@ define _own_weights(line) as:
     line.own[S_PREY * 2 + 1] is line.dash * line.habits[DASHES]
     line.own[S_TAIL * 2 + 1] is line.dash * line.habits[DASHES]
 
-# 1 in open water, 0 in the lane of an open mouth
-define calm_of(x) as:
-    local worst is 0.0
-    for k in range of WAYS:
-        if x[k * SENSES + S_LANE] > worst:
-            worst is x[k * SENSES + S_LANE]
-    return 1.0 - worst
-
 # is a direction within one step of the best one?
 define _agrees(s, way) as:
     local best is 0

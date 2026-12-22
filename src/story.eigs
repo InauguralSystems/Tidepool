@@ -1,0 +1,129 @@
+# lint: allow-file E003 -- fragment: the rules are loaded first by the entry point
+# ============================================================
+# Tidepool: who everybody is, and what they did
+# ============================================================
+# Every cell of your line has a name. This file follows a run and puts what
+# happens into words: a headline for what changes everything ("Snappers are
+# food now."), and now and then a line about your daughter ("Mira bit an
+# eel."). It reads the run and writes nothing back.
+
+NAMES is ["Una", "Mira", "Tove", "Ilse", "Nell", "Ondi", "Pia", "Runa", "Sela", "Thea", "Vesna", "Wren", "Yara", "Zofi", "Alma", "Bryn", "Cleo", "Dara", "Edda", "Fern", "Gilda", "Hedy", "Isla", "Juno", "Kaia", "Lumi", "Maren", "Nixi", "Orla", "Petra", "Quill", "Rhea", "Saga", "Tamsin", "Ursa", "Veda", "Willa", "Xenia", "Ysolde"]
+HEADLINE_LASTS is 200
+NEWS_LASTS is 200
+# the fewest ticks between two lines about what a daughter did
+DEED_EVERY is 300
+
+# the n-th of a line that begins in this pool; seven steps never meet the same
+# name twice in one run
+define name_of(seed, n) as:
+    return NAMES[(seed * 17 + n * 7) % (len of NAMES)]
+
+# champion is who won the last pool: she is the leviathan of this one
+define new_story(seed, champion) as:
+    local you is name_of of [seed, 0]
+    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "head": "", "head_t": 0, "news": "", "news_t": 0, "deed_t": 0 - DEED_EVERY}
+
+define name_in(story, id) as:
+    local key is f"{id}"
+    if has_key of [story.names, key]:
+        return story.names[key]
+    return "she"
+
+# ---- words -------------------------------------------------------------
+define a_kind(kind) as:
+    if kind == LEVIATHAN:
+        return "the leviathan"
+    if kind == ANGLER or kind == EEL:
+        return f"an {KIND_NAMES[kind]}"
+    return f"a {KIND_NAMES[kind]}"
+
+# How a run ended: "An eel ate Mira"
+define end_line(name, game) as:
+    if game.won == 1:
+        return f"{name} ate the leviathan"
+    if game.cause == "hunger":
+        return f"{name} starved"
+    local eater is game.cause
+    for k in range of (len of KIND_NAMES):
+        if KIND_NAMES[k] == game.cause:
+            eater is a_kind of k
+    return f"{str_upper of eater[0]}{eater[1:]} ate {name}"
+
+define _many(kind) as:
+    if kind == JELLY:
+        return "jellies"
+    return f"{KIND_NAMES[kind]}s"
+
+# "Lancers and anglers are food now."
+define outgrown_line(water) as:
+    local kinds is []
+    for k in HUNTERS_IN[water - 1]:
+        if not (list_contains of [kinds, _many of k]):
+            append of [kinds, _many of k]
+    local text is join of [kinds, " and "]
+    return f"{str_upper of (char_at of [text, 0])}{text[1:]} are food now."
+
+# grazer, hunter or both, by what was eaten: nobody has to choose a diet
+define diet_of(game) as:
+    local all is game.diet.green + game.diet.flesh
+    if all <= 0.0 or game.diet.green >= 0.7 * all:
+        return "grazer"
+    if game.diet.green <= 0.3 * all:
+        return "hunter"
+    return "both"
+
+# ---- following a run ---------------------------------------------------
+define _headline(story, text) as:
+    story.head is text
+    story.head_t is HEADLINE_LASTS
+
+define _news(story, text) as:
+    story.news is text
+    story.news_t is NEWS_LASTS
+
+# A deed of a daughter, unless there was news a moment ago.
+define _deed(story, tick, text) as:
+    if tick - story.deed_t >= DEED_EVERY:
+        story.deed_t is tick
+        _news of [story, text]
+
+define _is_kin(game, id) as:
+    for k in game.kin:
+        if k.id == id:
+            return true
+    return false
+
+# Call it after every tick of the rules.
+define story_tick(story, game) as:
+    story.head_t is max of [0, story.head_t - 1]
+    story.news_t is max of [0, story.news_t - 1]
+    for e in game.events:
+        local w is e.what
+        if w == "kin_born":
+            story.born is story.born + 1
+            dict_set of [story.names, f"{e.n}", name_of of [story.seed, story.born]]
+            _news of [story, f"{name_in of [story, e.n]} swims with you."]
+            # her first deed may wait until this has been read
+            story.deed_t is game.tick
+        elif w == "divided":
+            _headline of [story, outgrown_line of game.water]
+        elif w == "became_kin":
+            local name is name_in of [story, e.n]
+            append of [story.line, name]
+            _headline of [story, f"You are {name} now."]
+            story.news_t is 0
+        elif w == "beaten":
+            _headline of [story, "It is small enough to swallow. Eat it!"]
+        elif w == "kin_died":
+            _news of [story, f"{name_in of [story, e.n]} is gone."]
+        elif w == "kin_left":
+            _news of [story, f"{name_in of [story, e.n]} swims her own way now."]
+        elif w == "tail_bitten":
+            if _is_kin of [game, e.who]:
+                _deed of [story, game.tick, f"{name_in of [story, e.who]} bit {a_kind of e.kind}."]
+        elif w == "killed" or w == "swallowed":
+            if _is_kin of [game, e.who]:
+                _deed of [story, game.tick, f"{name_in of [story, e.who]} ate {a_kind of e.n}."]
+        elif w == "bitten":
+            if _is_kin of [game, e.n]:
+                _deed of [story, game.tick, f"{name_in of [story, e.n]} was bitten by {a_kind of e.kind}."]

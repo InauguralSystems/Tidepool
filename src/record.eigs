@@ -1,9 +1,13 @@
-# lint: allow-file E003 -- fragment: persistence.eigs is loaded first by the entry point
+# lint: allow-file E003 -- fragment: persistence.eigs and story.eigs are loaded first by the entry point
 # ============================================================
 # Tidepool: what is remembered between runs
 # ============================================================
+#   deepest    how many pools deep you may go: one more than you have won
+#   depth      the pool you chose to swim in, GENTLE_DEPTH for the gentle one
+#   champion   who won the last pool; she is the leviathan of the next one
+#   grazer, hunter, both    runs won on that diet
 define blank_record() as:
-    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "learned": [], "sound": 1, "line": {}}
+    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "grazer": 0, "hunter": 0, "both": 0, "learned": [], "sound": 1, "line": {}}
 
 # A missing or damaged file is a fresh start, never a crash.
 define load_record(path) as:
@@ -19,6 +23,10 @@ define load_record(path) as:
     catch err:
         if err.kind != "value" and err.kind != "type_mismatch":
             throw of err
+    r.deepest is max of [0, floor of r.deepest]
+    r.depth is clamp of [floor of r.depth, GENTLE_DEPTH, r.deepest]
+    if r.depth < 0:
+        r.depth is GENTLE_DEPTH
     return r
 
 define save_record(path, r) as:
@@ -26,15 +34,38 @@ define save_record(path, r) as:
         mkdir of "saves"
     return atomic_write_text of [path, json_encode of r]
 
-# Add a finished run. Returns what was a best: "", "water" or "fastest".
-define record_run(r, game) as:
+# The next pool on the button: the first, then each one deeper that is open to
+# you, then the gentle one.
+define next_pool(r) as:
+    if r.depth < 0:
+        r.depth is 0
+    elif r.depth < r.deepest:
+        r.depth is r.depth + 1
+    else:
+        r.depth is GENTLE_DEPTH
+
+define pool_name(depth) as:
+    if depth < 0:
+        return "the gentle pool"
+    return f"pool {depth + 1}"
+
+# Add a finished run; `name` is who you were at the end. Returns what was a
+# best: "", "water", "fastest" or "pool" (a deeper one is open to you now).
+define record_run(r, game, name) as:
     local best is ""
     r.runs is r.runs + 1
     if game.won == 1:
         r.wins is r.wins + 1
+        r.champion is name
+        local diet is diet_of of game
+        r[diet] is r[diet] + 1
         if r.fastest == 0 or game.tick < r.fastest:
             r.fastest is game.tick
             best is "fastest"
+        if game.depth >= r.deepest:
+            r.deepest is game.depth + 1
+            r.depth is r.deepest
+            best is "pool"
     if game.water + game.won > r.water:
         r.water is game.water + game.won
         if best == "":

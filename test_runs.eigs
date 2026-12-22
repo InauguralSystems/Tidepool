@@ -1,0 +1,211 @@
+# test: All run tests passed
+# Whole runs, played by scripts, by the brain and by somebody pressing
+# anything, with every promise of the game checked after every tick. Single
+# moments are set up in test_rules.eigs.
+load_file of "src/all.eigs"
+
+print of "=== Run tests ==="
+KNOWN is ["ate_plant", "ate_grazer", "ate_meat", "tasted", "full", "dash", "bitten", "spiked", "poisoned", "notice", "windup", "lock", "lunge", "missed", "hunter_ate", "tail_bitten", "killed", "swallowed", "beaten", "won", "sweep_warning", "sweep", "divided", "kin_born", "kin_left", "kin_died", "died", "became_kin"]
+shipped is (load_minds of null)[0].w
+
+dice is {"s": 1}
+define toss() as:
+    dice.s is (dice.s * 48271) % 2147483647
+    return dice.s / 2147483647.0
+
+seen is {}
+define inside(e, what) as:
+    assert of [e.px >= 0.0 and e.px < WORLD_W and e.py >= 0.0 and e.py < WORLD_H, f"{what} is in the pool ({e.px}, {e.py})"]
+
+define check_cells(g) as:
+    for c in g.cells:
+        inside of [c, "a cell"]
+        assert of [c.bar > 0.0 and c.bar <= BAR_FULL, f"a living cell's bar is between 0 and 100 ({c.bar})"]
+        assert of [(abs of (c.r - (cell_radius of c.bar))) < 0.02, f"a body shows how full it is ({c.r} at {c.bar})"]
+    if g.over == 0:
+        assert of [g.me.active == 1 and list_contains of [[c.id for c in g.cells], g.me.id], "you are one of the cells"]
+        assert of [(len of g.cells) == 1 + (len of g.kin) and (len of g.kin) <= FAMILY_MOST, "and your daughter is the other"]
+
+define check_hunters(g, was) as:
+    # in a deeper pool every aim is held a little shorter
+    local quicker is min of [DEEP_QUICKEST, g.depth * DEEP_QUICKER]
+    local open is 0
+    for h in g.hunters:
+        inside of [h, "a hunter"]
+        open is open + (is_open of h)
+        if was.ids[f"{h.id}"] == null:
+            was.ids[f"{h.id}"] is {"state": h.state, "since": g.tick, "ang": h.ang, "still": 0, "x": h.px, "y": h.py, "water": g.water}
+            assert of [(unseen of [g, h.px, h.py]) == 1, f"a new hunter comes from off the screen (seed {g.seed} tick {g.tick})"]
+            assert of [h.kind == LEVIATHAN or (list_contains of [HUNTERS_IN[g.water], h.kind]), f"and is of a kind that hunts in this water ({KIND_NAMES[h.kind]} in {g.water})"]
+        local w is was.ids[f"{h.id}"]
+        if (abs of (turn_of of (h.ang - w.ang))) < 0.000001:
+            w.still is w.still + 1
+        else:
+            w.still is 0
+        w.ang is h.ang
+        if h.state == FLEE:
+            # hunted you one water ago, or was beaten in the last
+            assert of [g.water == w.water + 1 or h.kind == LEVIATHAN, f"whatever is food was outgrown by the last division ({g.water}, {w.water})"]
+        else:
+            assert of [g.water == w.water, "nothing hunts in two waters"]
+        if h.spec.ring > 0.0 and h.state == WINDUP and w.state == WINDUP:
+            assert of [h.px == w.x and h.py == w.y, "a ring stands still from the moment it is drawn"]
+        w.x is h.px
+        w.y is h.py
+        if h.state != w.state:
+            if h.state == LUNGE:
+                assert of [w.state == WINDUP and g.tick - w.since >= 30 - quicker, f"an open mouth is seen for half a second before it lunges ({g.tick - w.since})"]
+                assert of [w.still >= SECOND_LOCK - quicker, f"and holds its aim before it goes ({w.still})"]
+            elif h.state == FEED:
+                assert of [w.state == LUNGE or w.state == WINDUP, f"only a lunge ends in a mouthful (state {w.state})"]
+            w.state is h.state
+            w.since is g.tick
+            w.still is 0
+        if (h.state == STALK or h.state == NOTICE) and h.small == 0:
+            assert of [g.calm <= 0 or w.since < g.tick, "nobody starts a hunt on a cell while it is calm"]
+    assert of [open <= 1, f"only one mouth is open at a time ({open})"]
+    if g.sweep != null:
+        # whatever was in the air when it was announced has landed by then
+        if g.sweep.t > 60:
+            assert of [open == 0, "no mouth is open while the leviathan crosses"]
+
+define check_events(g, was) as:
+    for e in g.events:
+        assert of [list_contains of [KNOWN, e.what], f"'{e.what}' is an event the picture and the sound know"]
+        dict_set of [seen, e.what, 1]
+        if e.what == "bitten":
+            local last is was.bites[f"{e.n}"]
+            if last != null:
+                assert of [g.tick - last >= SAFE_AFTER_BITE, f"a bite buys a second of safety ({g.tick - last} ticks)"]
+            was.bites[f"{e.n}"] is g.tick
+        elif e.what == "lock":
+            for h in g.hunters:
+                if h.id == e.n and h.spec.ring == 0.0:
+                    assert of [g.tick - was.aimed >= DASH_WAIT, f"a dash that met one aim is back before the next one stops ({g.tick - was.aimed} ticks, seed {g.seed} depth {g.depth} tick {g.tick})"]
+                    was.aimed is g.tick
+        elif e.what == "divided":
+            assert of [g.picks == 1 + was.full, f"two parts for whoever was full, else one ({g.picks}, {was.full})"]
+    was.full is g.me.full
+
+define check_food(g, was) as:
+    for q in g.grazers:
+        inside of [q, "a grazer"]
+        if q.active == 1 and q.kind != GRAZER:
+            assert of [list_contains of [HUNTERS_IN[g.water - 1], q.kind], f"small ones are of a kind that hunted you one water ago ({KIND_NAMES[q.kind]} in {g.water})"]
+    # what you may grow is what you ate
+    for part in g.offer:
+        assert of [part >= 0 and g.me.parts[part] == 0, f"a part that is offered is one you do not have ({part})"]
+        assert of [(len of [k for k in was.ate if PART_OF[k] == part]) == 1, f"and comes from what you ate since you last divided ({PART_NAMES[part]}, ate {was.ate})"]
+    assert of [(len of g.offer) <= OFFER_MOST, "three cards at most"]
+    was.ate is [k for k in g.ate]
+    for m in g.meat:
+        inside of [m, "meat"]
+    assert of [(len of g.meat) < 80 and (len of g.hunters) <= 14 and (len of g.leavers) <= 3 and (len of g.clouds) <= 8, "nothing piles up"]
+
+define play(seed, depth, ticks, fly) as:
+    dice.s is seed * 7919 + 1
+    local g is new_game of [seed, depth]
+    local was is {"ids": {}, "bites": {}, "ate": [], "aimed": -1000, "full": 0}
+    # nobody asks for the history of the values assigned in here
+    unobserved:
+        for t in range of ticks:
+            fly of [g, t]
+            game_tick of g
+            check_cells of g
+            check_hunters of [g, was]
+            check_events of [g, was]
+            check_food of [g, was]
+            loop while (len of g.offer) > 0:
+                take_part of [g, g.offer[floor of ((toss of null) * (len of g.offer))]]
+            if g.over == 1:
+                return g
+    return g
+
+# presses anything
+define masher(g, t) as:
+    for c in g.cells:
+        if t % 7 == 0:
+            local a is (toss of null) * TAU
+            c.wx is cos of a
+            c.wy is sin of a
+            c.thr is toss of null
+        if (toss of null) < 0.05:
+            c.dash is 1
+        if (toss of null) < 0.05:
+            c.divide is 1
+    # it would never get that far by itself
+    if t % 700 == 699:
+        g.me.bar is 99.9
+# plays well, or badly, and its daughter is flown by the brain
+define flown_by(who_) as:
+    define fly(g, t) as:
+        if t == 0:
+            g.fly is new_pilot of [who_, g.seed]
+            g.flies is {}
+            # who meets every lunge begins with the spikes to do it
+            g.me.parts[SPIKES] is who_.meets
+        script_pilot of [g, g.me, g.fly]
+        for k in g.kin:
+            if g.flies[f"{k.id}"] == null:
+                g.flies[f"{k.id}"] is new_mind_of of shipped
+            mind_pilot of [g, k, g.flies[f"{k.id}"]]
+    return fly
+
+for q in [[1, 0], [2, 3], [3, 9]]:
+    play of [q[0], q[1], 3000, masher]
+# then whole runs, until everything that can happen has happened
+runs is 0
+wins is 0
+quiet is KNOWN
+loop while (len of quiet) > 0 and runs < 14:
+    who_ is [EXPERT, SPIKY, RECKLESS][runs % 3]
+    g is play of [37 + runs, [0, 4, 4][runs % 3], 24000, flown_by of who_]
+    runs is runs + 1
+    wins is wins + g.won
+    quiet is [k for k in KNOWN if seen[k] == null]
+assert of [(len of quiet) == 0 and wins > 0 and wins < runs, f"in {runs} whole runs, {wins} of them won, everything happened but {quiet}"]
+print of f"  whole runs: ok ({runs} of them, {wins} won)"
+
+# ---- the same seed and the same keys make the same run -------------------
+define print_of_run(seed, depth) as:
+    local g is play of [seed, depth, 1500, masher]
+    local s is 0.0
+    for c in g.cells:
+        s is s + c.px * 3.0 + c.py * 5.0 + c.bar
+    for h in g.hunters:
+        s is s + h.px * 7.0 + h.ang
+    for p in g.plants:
+        s is s + p.px * p.active
+    return s
+assert of [(print_of_run of [21, 0]) == (print_of_run of [21, 0]), "a run is decided by its seed and its keys"]
+assert of [(print_of_run of [21, 0]) != (print_of_run of [22, 0]), "and another seed is another run"]
+assert of [(print_of_run of [21, 0]) != (print_of_run of [21, 2]), "and so is another depth"]
+print of "  the same seed is the same run: ok"
+
+# ---- you see a hunter at work before one is after you --------------------
+for seed in range of 12:
+    g is new_game of (400 + seed)
+    p is new_pilot of [NOVICE, seed]
+    for water in range of 3:
+        shown is 0
+        hunted is 0
+        from_ is g.tick
+        loop while hunted == 0 and g.tick < from_ + 1500:
+            script_pilot of [g, g.me, p]
+            g.me.divide is 0
+            g.me.bar is 90.0
+            game_tick of g
+            for h in g.hunters:
+                if h.small == 1:
+                    for e in g.events:
+                        if e.what == "lunge" and e.n == h.id and (unseen of [g, e.x, e.y]) == 0:
+                            shown is 1
+                elif h.state >= NOTICE and h.state <= LUNGE and h.spec.lurks == 0:
+                    hunted is 1
+        assert of [shown == 1 or g.tick - from_ >= SHOW_LATEST, f"in each water a hunter is seen at work before one comes for you (seed {400 + seed} water {water})"]
+        g.me.bar is 90.0
+        g.me.divide is 1
+        game_tick of g
+print of "  the show: ok"
+
+print of "All run tests passed"

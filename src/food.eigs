@@ -116,7 +116,7 @@ define eat_plants(game, c) as:
     local p is game.plants[near.index]
     if near.dist < reach:
         p.active is 0
-        feed_cell of [game, c, plant_worth of c]
+        feed_cell of [game, c, plant_worth of c, GREEN]
         tell of [game, "ate_plant", p.px, p.py, c.id]
     else:
         local step is PLANT_PULL_SPEED * TICK / near.dist
@@ -152,7 +152,7 @@ define new_grazer(kind, home) as:
         r is SMALL_R
         worth is SMALL_WORTH
         speed is SMALL_SPEED
-    return {"active": 1, "kind": kind, "worth": worth, "speed": speed, "px": 0.0, "py": 0.0, "vx": 0.0, "vy": 0.0, "ang": 0.0, "r": r, "t": 0, "near": 0, "sway": 0.0, "wander": 0.0, "home": home}
+    return {"active": 1, "kind": kind, "worth": worth, "speed": speed, "px": 0.0, "py": 0.0, "vx": 0.0, "vy": 0.0, "ang": 0.0, "r": r, "t": 0, "near": 0, "sway": 0.0, "wander": 0.0, "scared": 0, "from_x": 0.0, "from_y": 0.0, "home": home}
 
 define place_grazer(game, g, home) as:
     local b is game.blooms[home]
@@ -176,17 +176,26 @@ define grazer_tick(game, g) as:
         return null
     # Alone, it swims on and looks round a few times a second. No cell can
     # cover the difference between GRAZER_LOOKS and GRAZER_SEES in that time.
-    if g.near == 1 or g.t <= 0:
+    if g.near == 1 or g.t <= 0 or g.scared > 0:
         local near is nearest_in_range of [game.cells, g.px, g.py, GRAZER_LOOKS, WORLD_W, WORLD_H]
+        g.near is 0
         if near != null:
             g.near is 1
             eddy_carries of [game, g]
-            if (_grazer_flees of [game, g, game.cells[near.index], near]) == 1:
+            if (_grazer_eaten of [game, g, game.cells[near.index], near]) == 1:
                 return null
-        else:
-            g.near is 0
+        if g.scared > 0:
+            # a hunter is after it
+            g.scared is g.scared - 1
+            _grazer_flees of [g, torus_delta of [g.from_x, g.px, WORLD_W], torus_delta of [g.from_y, g.py, WORLD_H]]
+        elif near == null:
             g.t is random_int of [8, 14]
             _grazer_roams of [game, g]
+        elif near.dist < GRAZER_SEES:
+            _grazer_flees of [g, 0.0 - near.dx, 0.0 - near.dy]
+        else:
+            _grazer_sways of g
+            swim_towards of [g, g.wander, 2.0, 1.4, 4.0]
     local x is g.px + g.vx * TICK
     local y is g.py + g.vy * TICK
     if x < 0.0:
@@ -200,23 +209,27 @@ define grazer_tick(game, g) as:
     g.px is x
     g.py is y
 
-# a cell is near: eaten (returns 1), or away from it
-define _grazer_flees(game, g, c, near) as:
-    if near.dist < c.r * MOUTH_SHARE + g.r and (cell_faces of [c, 0.0 - near.dx, 0.0 - near.dy, near.dist, -0.17]) == 1:
-        g.active is 0
-        g.t is GRAZER_BACK
-        feed_cell of [game, c, g.worth]
-        tell of [game, "ate_grazer", g.px, g.py, c.id]
-        return 1
+# a cell is near: was that its last moment?
+define _grazer_eaten(game, g, c, near) as:
+    if near.dist >= c.r * MOUTH_SHARE + g.r or (cell_faces of [c, 0.0 - near.dx, 0.0 - near.dy, near.dist, -0.17]) == 0:
+        return 0
+    g.active is 0
+    g.t is GRAZER_BACK
+    feed_cell of [game, c, g.worth, g.kind]
+    local e is tell of [game, "ate_grazer", g.px, g.py, c.id]
+    e.kind is g.kind
+    return 1
+
+define _grazer_sways(g) as:
     if g.t <= 0:
         g.t is random_int of [12, 24]
         g.sway is rand_range_f of [-0.6, 0.6]
         g.wander is rand_range_f of [0.0 - PI, PI]
-    if near.dist < GRAZER_SEES:
-        swim_towards of [g, (atan2 of [0.0 - near.dy, 0.0 - near.dx]) + g.sway, 6.0, g.speed, 5.0]
-    else:
-        swim_towards of [g, g.wander, 2.0, 1.4, 4.0]
-    return 0
+
+# away from something, not quite straight; (dx, dy) points from it to here
+define _grazer_flees(g, dx, dy) as:
+    _grazer_sways of g
+    swim_towards of [g, (atan2 of [dy, dx]) + g.sway, 6.0, g.speed, 5.0]
 
 # nobody is near: stay around the home bloom, carried by its eddy
 define _grazer_roams(game, g) as:
@@ -233,10 +246,11 @@ define _grazer_roams(game, g) as:
     g.vy is (sin of g.ang) * 1.4 - bx * spin
 
 # ---- meat --------------------------------------------------------------
-define spill_meat(game, x, y, count, worth, own) as:
+# kind says whose it is: a kind of hunter, or SCRAPS of a cell
+define spill_meat(game, x, y, count, worth, kind) as:
     for i in range of count:
         local a is rand_range_f of [0.0, TAU]
-        append of [game.meat, {"active": 1, "px": x, "py": y, "vx": (cos of a) * 4.5, "vy": (sin of a) * 4.5, "age": 0, "worth": worth, "own": own}]
+        append of [game.meat, {"active": 1, "px": x, "py": y, "vx": (cos of a) * 4.5, "vy": (sin of a) * 4.5, "age": 0, "worth": worth, "kind": kind}]
 
 define meat_tick(game) as:
     if (len of game.meat) == 0:
@@ -257,7 +271,7 @@ define meat_tick(game) as:
                 local reach is c.r * MOUTH_SHARE + MEAT_R
                 if m.active == 1 and dx * dx + dy * dy < reach * reach:
                     m.active is 0
-                    feed_cell of [game, c, m.worth]
+                    feed_cell of [game, c, m.worth, m.kind]
                     tell of [game, "ate_meat", m.px, m.py, c.id]
         if m.active == 0:
             gone is 1

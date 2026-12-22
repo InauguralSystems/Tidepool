@@ -4,7 +4,7 @@
 load_file of "tools/run_stats.eigs"
 
 print of "=== Run-comparison tests ==="
-RESAMPLES is 400
+RESAMPLES is 400  # lint: allow W001 -- fewer than the tool draws, to be quick
 dice is {"s": 77}
 define roll() as:
     dice.s is (dice.s * 48271) % 2147483647

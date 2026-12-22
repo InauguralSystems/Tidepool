@@ -6,7 +6,7 @@
 # and the training log, so that all three mean the same thing by a number.
 
 define new_tally() as:
-    return {"plants": 0, "grazers": 0, "meat": 0, "dashes": 0, "bitten": 0, "dodged": 0, "bites": 0, "kills": 0, "swallowed": 0, "daughters_lost": 0, "lives": 1, "waters": [0], "parts": []}
+    return {"plants": 0, "grazers": 0, "meat": 0, "dashes": 0, "bitten": 0, "dodged": 0, "bites": 0, "kills": 0, "swallowed": 0, "daughters": 0, "daughters_lost": 0, "lives": 1, "waters": [0], "parts": []}
 
 # Call it after every tick of the rules.
 define tally_tick(t, game) as:
@@ -29,13 +29,19 @@ define tally_tick(t, game) as:
             if e.n == me:
                 t.bitten is t.bitten + 1
         elif w == "missed":
-            t.dodged is t.dodged + 1
+            if e.who == me:
+                t.dodged is t.dodged + 1
         elif w == "tail_bitten":
-            t.bites is t.bites + 1
+            if e.who == me:
+                t.bites is t.bites + 1
         elif w == "killed":
-            t.kills is t.kills + 1
+            if e.who == me:
+                t.kills is t.kills + 1
         elif w == "swallowed":
-            t.swallowed is t.swallowed + 1
+            if e.who == me:
+                t.swallowed is t.swallowed + 1
+        elif w == "kin_born":
+            t.daughters is t.daughters + 1
         elif w == "kin_died":
             t.daughters_lost is t.daughters_lost + 1
         elif w == "became_kin":

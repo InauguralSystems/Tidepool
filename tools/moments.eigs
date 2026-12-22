@@ -1,0 +1,238 @@
+# lint: allow-file E003 -- fragment: src/all.eigs is loaded first by the program that wants the moments
+# lint: allow-file W001 -- the list is read by the tools and the tests
+# Any moment of the game, without playing to it.
+#
+#   make moments                        a picture of them all: moments.png
+#   make moments MOMENTS="ring cards"   just these
+#
+# Each entry of MOMENTS stages one moment in an app. The pictures come from
+# tools/moments_draw.eigs; test_screens.eigs checks the same moments at six
+# window sizes. To add one, write a function that brings the app there and put
+# it in the list.
+
+define _run(app, ticks) as:
+    for i in range of ticks:
+        app_tick of app
+
+# You in the middle of a quiet stretch of this water, with nobody about.
+define _quiet(app, water) as:
+    app_start of [app, "you"]
+    _run of [app, 40]
+    local game is app.game
+    loop while game.water < water:
+        game.me.bar is 90.0
+        game.events is []
+        divide_cell of [game, game.me]
+        story_tick of [app.story, game]
+        game.offer is []
+        game.picks is 0
+        game.events is []
+    app.story.head_t is 0
+    app.story.news_t is 0
+    app.soon is 0
+    game.me.bar is 72.0
+    game.me.safe is 0
+    game.hunters is []
+    game.spawn_wait is 1000000
+    game.sweep_wait is 1000000
+    game.calm is 1000000
+    clear_particles of null
+    _cam.zoom is 1.0
+    view_reset of game
+    _run of [app, 20]
+
+# A hunter this far from you, facing you, and after you.
+define _hunter_at(app, kind, dx, dy) as:
+    local game is app.game
+    local me is game.me
+    local h is new_hunter of [game, kind, wrap_coord of [me.px + dx, WORLD_W], wrap_coord of [me.py + dy, WORLD_H]]
+    h.ang is atan2 of [0.0 - dy, 0.0 - dx]
+    for i in range of (len of h.links):
+        local back is h.r * TAIL_BACK + i * BOSS_GAP
+        h.links[i] is [wrap_coord of [h.px - (cos of h.ang) * back, WORLD_W], wrap_coord of [h.py - (sin of h.ang) * back, WORLD_H]]
+    append of [game.hunters, h]
+    start_hunt of [h, me, 0]
+    return h
+
+# Its mouth opens, and this many ticks go by.
+define _opens(app, kind, dx, dy, ticks) as:
+    local h is _hunter_at of [app, kind, dx, dy]
+    open_mouth of [app.game, h, h.spec.windup, h.spec.lock]
+    _run of [app, ticks]
+    return h
+
+define _tired(app, kind, dx, dy) as:
+    local h is _hunter_at of [app, kind, dx, dy]
+    h.lunges is 1
+    set_state of [h, TIRED]
+    _run of [app, 14]
+    return h
+
+define _at_title(app) as:
+    app_start of [app, "auto"]
+    app_goto of [app, "title"]
+    _run of [app, 200]
+define _at_start(app) as:
+    app_start of [app, "you"]
+    _run of [app, 60]
+define _at_show(app) as:
+    app_start of [app, "you"]
+    # the first hunter comes in after a grazer, and you see it lunge
+    loop while app.game.shown == 0 and app.game.tick < 1200:
+        app_tick of app
+define _at_snapper(app) as:
+    _quiet of [app, 0]
+    _opens of [app, SNAPPER, 3.4, -1.0, 26]
+define _at_lancer(app) as:
+    _quiet of [app, 1]
+    _opens of [app, LANCER, -6.5, 2.2, 40]
+define _at_angler(app) as:
+    _quiet of [app, 1]
+    _opens of [app, ANGLER, 2.8, 1.6, 30]
+define _at_eel(app) as:
+    _quiet of [app, 2]
+    _opens of [app, EEL, 3.6, 0.8, 20]
+define _at_ring(app) as:
+    _quiet of [app, 2]
+    _opens of [app, JELLY, 2.4, -1.2, 48]
+define _at_sting(app) as:
+    _quiet of [app, 2]
+    _opens of [app, JELLY, 2.4, -1.2, 64]
+define _at_sharks(app) as:
+    _quiet of [app, 3]
+    local other is _hunter_at of [app, SHARK, 5.5, 4.5]
+    set_state of [other, CHASE]
+    _opens of [app, SHARK, -4.0, -1.0, 20]
+define _at_tired(app) as:
+    _quiet of [app, 1]
+    local kinds is [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]
+    for i in range of (len of kinds):
+        local a is i * TAU / (len of kinds)
+        local h is _hunter_at of [app, kinds[i], (cos of a) * 5.6, (sin of a) * 4.6]
+        h.ang is a
+        set_state of [h, TIRED]
+    _run of [app, 14]
+define _at_bitten(app) as:
+    _quiet of [app, 0]
+    local h is _hunter_at of [app, SNAPPER, 2.6, -0.4]
+    hurt_cell of [app.game, app.game.me, h.px, h.py, BITE_COST, SNAPPER]
+    set_state of [h, FEED]
+    app.game.events is [e for e in app.game.events if e.what == "bitten"]
+    view_tick of app.game
+    _run of [app, 5]
+define _at_split(app) as:
+    _quiet of [app, 0]
+    app.game.me.bar is 74.0
+    app.game.ate is [GREEN, GRAZER]
+    _run of [app, 4]
+define _at_full(app) as:
+    _quiet of [app, 1]
+    app.game.me.bar is 100.0
+    app.game.me.full is 1
+    app.game.ate is [GREEN, GRAZER, SNAPPER]
+    _run of [app, 4]
+define _divided(app, full) as:
+    _quiet of [app, 1]
+    local game is app.game
+    _hunter_at of [app, LANCER, 4.5, -2.0]
+    _hunter_at of [app, ANGLER, -4.0, 2.6]
+    game.me.bar is 100.0
+    game.me.full is full
+    game.ate is [GREEN, SNAPPER, LANCER]
+    game.me.divide is 1
+define _at_divided(app) as:
+    _divided of [app, 1]
+    _run of [app, 24]
+define _at_cards(app) as:
+    _divided of [app, 1]
+    _run of [app, PART_AFTER + 6]
+define _at_more(app) as:
+    _at_cards of app
+    app_press of [app, "part0"]
+define _at_card(app) as:
+    _divided of [app, 0]
+    app.game.ate is [GREEN]
+    _run of [app, PART_AFTER + 6]
+define _at_cloud(app) as:
+    _quiet of [app, 2]
+    app.game.me.parts[POISON] is 1
+    append of [app.game.clouds, {"px": wrap_coord of [app.game.me.px + 2.6, WORLD_W], "py": app.game.me.py, "t": 20}]
+    local h is _hunter_at of [app, EEL, 3.4, 0.2]
+    set_state of [h, CHASE]
+    _run of [app, 6]
+    append of [app.game.clouds, {"px": wrap_coord of [app.game.me.px - 3.0, WORLD_W], "py": app.game.me.py, "t": 20}]
+define _at_parts(app) as:
+    _quiet of [app, 3]
+    app.game.me.parts is [1 for i in range of PARTS]
+    _run of [app, 20]
+define _at_heir(app) as:
+    _quiet of [app, 1]
+    _run of [app, 40]
+    app.game.me.bar is 0.0
+    app.game.me.cause is "lancer"
+    _run of [app, 30]
+define _at_leaving(app) as:
+    _quiet of [app, 1]
+    app.game.me.bar is 80.0
+    app.game.kin[0].px is wrap_coord of [app.game.me.px + 3.0, WORLD_W]
+    app.game.kin[0].py is wrap_coord of [app.game.me.py + 1.5, WORLD_H]
+    app.game.me.divide is 1
+    _run of [app, 26]
+define _at_warning(app) as:
+    _quiet of [app, SWEEP_WATER]
+    app.game.sweeps is 1
+    new_sweep of app.game
+    _run of [app, 90]
+define _at_crossing(app) as:
+    _at_warning of app
+    app.game.me.safe is 1000
+    app.game.me.px is wrap_coord of [app.game.me.px - 7.0 * (sin of app.game.sweep.ang), WORLD_W]
+    app.game.me.py is wrap_coord of [app.game.me.py + 7.0 * (cos of app.game.sweep.ang), WORLD_H]
+    view_reset of app.game
+    _run of [app, 185]
+define _at_boss(app) as:
+    _quiet of [app, BOSS_WATER]
+    _opens of [app, LEVIATHAN, 6.0, -2.0, 34]
+define _at_boss_tired(app) as:
+    _quiet of [app, BOSS_WATER]
+    local h is _tired of [app, LEVIATHAN, 4.0, 1.0]
+    h.hp is 5
+    wound_hunter of [app.game, h, app.game.me, 0]
+define _at_beaten(app) as:
+    _quiet of [app, BOSS_WATER]
+    local h is _hunter_at of [app, LEVIATHAN, 4.0, 1.5]
+    wound_hunter of [app.game, h, app.game.me, BOSS_HP]
+    story_tick of [app.story, app.game]
+    _run of [app, 10]
+define _at_pause(app) as:
+    _at_parts of app
+    app_goto of [app, "pause"]
+define _ending(app, won, cause) as:
+    app.game.won is won
+    app.game.cause is cause
+    app.game.over is 1
+    app.over is END_AFTER
+    _run of [app, 2]
+define _at_lost(app) as:
+    _quiet of [app, 2]
+    _ending of [app, 0, "eel"]
+define _at_won(app) as:
+    _quiet of [app, BOSS_WATER]
+    app.game.me.parts is [1, 1, 0, 1, 1, 0, 0, 1]
+    _ending of [app, 1, ""]
+define _at_watch(app) as:
+    app_press of [app, "watch"]
+    _run of [app, 700]
+
+MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["more", _at_more], ["card", _at_card], ["cloud", _at_cloud], ["parts", _at_parts], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["lost", _at_lost], ["won", _at_won], ["watch", _at_watch]]
+
+# a new app in one of these moments
+define moment(name, w, h, record) as:
+    local app is new_app of [20, record, load_minds of null]
+    app_resize of [w, h]
+    for m in MOMENTS:
+        if m[0] == name:
+            local stage is m[1]
+            stage of (app)
+            return app
+    throw of {"kind": "value", "message": f"no moment is called {name}; there are {join of [[m[0] for m in MOMENTS], ", "]}"}

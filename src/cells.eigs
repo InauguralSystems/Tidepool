@@ -10,28 +10,33 @@ define cell_radius(bar) as:
     return CELL_THIN + CELL_FAT * bar / BAR_FULL
 
 define new_cell(id, x, y, bar) as:
-    return {"id": id, "active": 1, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": 0.0, "bar": bar, "r": cell_radius of bar, "wx": 1.0, "wy": 0.0, "thr": 0.0, "dash": 0, "divide": 0, "dash_wait": 0, "ready": 0, "safe": 0, "bite_wait": 0, "cause": "", "parts": [0, 0, 0, 0, 0], "kin": 0, "swept": 0, "leashed": 0}
+    return {"id": id, "active": 1, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": 0.0, "bar": bar, "r": cell_radius of bar, "wx": 1.0, "wy": 0.0, "thr": 0.0, "dash": 0, "divide": 0, "dash_wait": 0, "full": 0, "safe": 0, "bite_wait": 0, "cause": "", "parts": [0 for i in range of PARTS], "kin": 0, "born": 0, "swept": 0, "leashed": 0}
 
 # ---- what the parts do -------------------------------------------------
 define cell_speed(c) as:
     return CELL_SPEED * (1.0 + FIN_GAIN * c.parts[FINS])
 define dash_speed(c) as:
     return DASH_SPEED + JET_GAIN * c.parts[JET]
+# a dash never takes the last point: the one that saves you must not kill you
 define dash_cost(c) as:
-    if c.parts[JET] > 0:
-        return 0.0
-    return DASH_COST
+    return min of [DASH_COST, max of [0.0, c.bar - 1.0]]
+define dash_rest(c) as:
+    if c.parts[COIL] > 0:
+        return COIL_WAIT
+    return DASH_WAIT
 define bite_damage(c) as:
     return 1 + c.parts[JAW]
 define plant_worth(c) as:
-    return PLANT_WORTH + FILTER_GAIN * c.parts[FILTER]
+    if c.parts[FILTER] > 0:
+        return FILTER_WORTH
+    return PLANT_WORTH
 define plant_pull(c) as:
     if c.parts[FILTER] > 0:
-        return FILTER_PULL * c.parts[FILTER]
+        return FILTER_PULL
     return PLANT_PULL
 
 define can_dash(c) as:
-    if c.dash_wait > 0 or c.bar <= (dash_cost of c):
+    if c.dash_wait > 0:
         return 0
     return 1
 
@@ -51,8 +56,10 @@ define cell_swim(game, c) as:
             local push is dash_speed of c
             c.vx is c.vx + (cos of c.ang) * push
             c.vy is c.vy + (sin of c.ang) * push
-            c.dash_wait is DASH_WAIT
+            c.dash_wait is dash_rest of c
             c.bar is c.bar - (dash_cost of c)
+            if c.parts[POISON] > 0:
+                append of [game.clouds, {"px": c.px, "py": c.py, "t": 0}]
             tell of [game, "dash", c.px, c.py, c.id]
     local speed is (cell_speed of c) * c.thr
     c.vx is c.vx + ((cos of c.ang) * speed - c.vx) * CELL_GRIP * TICK
@@ -65,17 +72,32 @@ define cell_swim(game, c) as:
         c.safe is c.safe - 1
     if c.bite_wait > 0:
         c.bite_wait is c.bite_wait - 1
-    c.bar is c.bar - BAR_DRAIN * TICK
-    if c.bar < BAR_READY:
-        c.ready is 0
+    c.bar is c.bar - game.drain * TICK
     c.r is cell_radius of (max of [c.bar, 0.0])
 
-define feed_cell(game, c, amount) as:
+# ---- eating and being eaten --------------------------------------------
+# Everything a cell eats goes through here. What you eat yourself is also what
+# you may grow: game.ate has the kinds whose part you do not have yet, and
+# game.diet how much of your food was green.
+define feed_cell(game, c, amount, kind) as:
     c.bar is min of [BAR_FULL, c.bar + amount]
     c.r is cell_radius of c.bar
-    if c.ready == 0 and c.bar >= BAR_FULL:
-        c.ready is 1
+    if c.bar < BAR_FULL - 10.0:
+        c.full is 0
+    elif c.full == 0 and c.bar >= BAR_FULL:
+        c.full is 1
         tell of [game, "full", c.px, c.py, c.id]
+    if c.id != game.me.id:
+        return null
+    if kind == GREEN:
+        game.diet.green is game.diet.green + amount
+    elif kind != SCRAPS:
+        game.diet.flesh is game.diet.flesh + amount
+    local part is PART_OF[kind]
+    if part >= 0:
+        if c.parts[part] == 0 and not (list_contains of [game.ate, kind]):
+            append of [game.ate, kind]
+            tell of [game, "tasted", c.px, c.py, kind]
 
 # is this point in front of the cell, within the cosine given?
 define cell_faces(c, dx, dy, dist, least) as:
@@ -85,20 +107,22 @@ define cell_faces(c, dx, dy, dist, least) as:
         return 1
     return 0
 
-# A bite thrown at a cell from (x, y): it costs a quarter of the bar, some of
-# which can be won back by going where the danger is.
-define hurt_cell(game, c, x, y, cost, cause) as:
+# A bite thrown at a cell from (x, y). Some of what it costs can be won back
+# by going where the danger is.
+define hurt_cell(game, c, x, y, cost, kind) as:
     local dx is torus_delta of [x, c.px, WORLD_W]
     local dy is torus_delta of [y, c.py, WORLD_H]
     local dist is max of [sqrt of (dx * dx + dy * dy), 0.001]
     c.vx is dx / dist * THROWN_SPEED
     c.vy is dy / dist * THROWN_SPEED
+    cost is cost + (min of [DEEP_BITE_MOST, game.depth * DEEP_BITE])
+    if c.parts[HIDE] > 0:
+        cost is cost * HIDE_SHARE
     c.bar is c.bar - cost
-    if c.bar < BAR_READY:
-        c.ready is 0
     c.safe is SAFE_AFTER_BITE
     c.r is cell_radius of (max of [c.bar, 0.0])
-    spill_meat of [game, c.px, c.py, 3, OWN_WORTH, 1]
-    tell of [game, "bitten", c.px, c.py, c.id]
+    spill_meat of [game, c.px, c.py, 3, OWN_WORTH, SCRAPS]
+    local e is tell of [game, "bitten", c.px, c.py, c.id]
+    e.kind is kind
     if c.bar <= 0.0:
-        c.cause is cause
+        c.cause is KIND_NAMES[kind]

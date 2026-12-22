@@ -8,7 +8,7 @@
 #
 #   title   your line swims by itself behind the menu
 #   play    you swim (or, when watching, the brain does)
-#   part    you divided: choose what to grow
+#   part    you divided: choose what to grow, twice if you were full
 #   pause
 #   end     how it went
 
@@ -20,7 +20,7 @@ END_AFTER is 100
 # line is born with the last of them.
 define new_app(seed, record, minds) as:
     local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
-    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed, "game": null, "who": "auto", "line": line, "young": minds, "pick": 0, "mind": null, "minds": {}, "dashed": 0, "keys": {}, "mouse": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "soon": 0, "stop": 0, "over": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed, "game": null, "who": "auto", "line": line, "young": minds, "pick": 0, "mind": null, "minds": {}, "dashed": 0, "keys": {}, "mouse": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "over": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
     app_start of [app, "auto"]
     app_goto of [app, "title"]
     return app
@@ -64,7 +64,11 @@ define app_goto(app, screen) as:
 # A new pool. who is "you", "brain" (you watch) or "auto" (behind the title).
 define app_start(app, who) as:
     app.seed is app.seed + 1
-    app.game is new_game of app.seed
+    local depth is app.record.depth
+    if who == "auto":
+        depth is 0
+    app.game is new_game of [app.seed, depth]
+    app.story is new_story of [app.seed, app.record.champion]
     app.who is who
     app.mind is mind_of_line of app.line
     if who == "brain":
@@ -72,6 +76,7 @@ define app_start(app, who) as:
     app.minds is {}
     app.dashed is 0
     app.tally is new_tally of null
+    app.grown is 0
     app.soon is 0
     app.stop is 0
     app.over is 0
@@ -104,6 +109,8 @@ define app_steer(app) as:
 define app_press(app, id) as:
     if id == "swim" or id == "again":
         app_start of [app, "you"]
+    elif id == "pool":
+        next_pool of app.record
     elif id == "watch":
         app.pick is len of app.young
         app_start of [app, "brain"]
@@ -130,7 +137,13 @@ define app_press(app, id) as:
             local part is app.game.offer[i]
             take_part of [app.game, part]
             append of [app.tally.parts, part]
-            app_goto of [app, "play"]
+            app.grown is app.grown + 1
+            append of [app.events, {"what": "grown", "x": 0, "y": 0, "n": part}]
+            if (len of app.game.offer) > 0:
+                app_goto of [app, "part"]
+            else:
+                app.grown is 0
+                app_goto of [app, "play"]
     else:
         return 0
     append of [app.events, {"what": "press", "x": 0, "y": 0, "n": 0}]
@@ -249,20 +262,20 @@ define _app_teach(app, game) as:
 
 define _app_play(app, game) as:
     local me is game.me
+    local rested is me.dash_wait
     unobserved:
         if app.who == "you":
             app_steer of app
             _app_teach of [app, game]
         else:
             mind_pilot of [game, me, app.mind]
-        for k in game.kin:
-            local id is f"{k.id}"
-            if not (has_key of [app.minds, id]):
-                dict_set of [app.minds, id, mind_of_line of app.line]
-            mind_pilot of [game, k, app.minds[id]]
+        fly_daughters of [game, app.line, app.minds]
     game_tick of game
     tally_tick of [app.tally, game]
+    story_tick of [app.story, game]
     view_tick of game
+    if rested == 1 and me.dash_wait == 0:
+        append of [app.events, {"what": "dash_ready", "x": me.px, "y": me.py, "n": me.id}]
     _app_follow of [app, game]
     if app.who == "you":
         guide_tick of [app.guide, game]
@@ -273,14 +286,17 @@ define _app_play(app, game) as:
         elif e.what == "bitten" and e.n == me.id:
             app.stop is 4
         elif e.what == "tail_bitten" or e.what == "spiked":
-            app.stop is 3
+            if e.who == me.id:
+                app.stop is 3
     if app.soon > 0:
         app.soon is app.soon - 1
         if app.soon == 0 and (len of game.offer) > 0:
             if app.who == "you":
                 app_goto of [app, "part"]
             else:
-                choose_part of game
+                loop while (choose_part of game) >= 0:
+                    app.grown is 0
+                game.offer is []
     if game.over == 1:
         app.over is app.over + 1
         if app.who == "auto":
@@ -289,7 +305,7 @@ define _app_play(app, game) as:
                 app_goto of [app, "title"]
         elif app.over > END_AFTER:
             if app.who == "you":
-                app.best is record_run of [app.record, game]
+                app.best is record_run of [app.record, game, app.story.line[(len of app.story.line) - 1]]
                 app.record.learned is app.guide.learned
                 app.record.line is line_to_dict of app.line
                 app.save is 1

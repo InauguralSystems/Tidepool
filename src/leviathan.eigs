@@ -8,8 +8,25 @@
 
 define new_sweep(game) as:
     game.sweeps is game.sweeps + 1
-    game.sweep is {"n": game.sweeps, "px": game.me.px, "py": game.me.py, "ang": rand_range_f of [0.0 - PI, PI], "t": 0, "along": 0.0 - SWEEP_REACH}
-    tell of [game, "sweep_warning", game.me.px, game.me.py, game.sweeps]
+    local ang is rand_range_f of [0.0 - PI, PI]
+    local x is game.me.px
+    local y is game.me.py
+    if game.sweeps == 1:
+        # The first one passes beside you, so that you have seen one before
+        # you must get out of the way of one.
+        local aside is LEVI_R[SWEEP_WATER] + SWEEP_BESIDE
+        x is wrap_coord of [x - (sin of ang) * aside, WORLD_W]
+        y is wrap_coord of [y + (cos of ang) * aside, WORLD_H]
+    game.sweep is {"n": game.sweeps, "px": x, "py": y, "ang": ang, "t": 0, "along": 0.0 - SWEEP_REACH}
+    # One threat at a time: whoever is after a cell breaks off, and nobody
+    # begins again until it is through.
+    game.calm is max of [game.calm, SWEEP_WARNING + 2.0 * SWEEP_REACH / SWEEP_SPEED / TICK]
+    for h in game.hunters:
+        if h.stalking == 1 and h.state <= WINDUP:
+            end_hunt of [game, h]
+        else:
+            h.lunges is LUNGED_OUT
+    tell of [game, "sweep_warning", x, y, game.sweeps]
 
 # where a point is, measured from the head of the sweep: [ahead, aside]
 define sweep_place(s, x, y) as:
@@ -39,7 +56,7 @@ define sweep_tick(game) as:
         if c.swept != s.n and q[0] > 0.0 and q[0] * q[0] + q[1] * q[1] < reach * reach:
             c.swept is s.n
             if c.safe <= 0:
-                hurt_cell of [game, c, c.px - (cos of s.ang), c.py - (sin of s.ang), SWEEP_COST, "leviathan"]
+                hurt_cell of [game, c, c.px - (cos of s.ang), c.py - (sin of s.ang), LEVI_COST, LEVIATHAN]
     # hunters get out of its way too
     for h in game.hunters:
         if h.state != FLEE and h.state != BOLT:
@@ -49,7 +66,7 @@ define sweep_tick(game) as:
                 if w[1] < 0.0:
                     h.ang is s.ang - PI * 0.5
                 h.ang is turn_of of h.ang
-                h.lunges is h.spec.lunges
+                h.lunges is LUNGED_OUT
                 set_state of [h, BOLT]
     if s.along > SWEEP_REACH:
         game.sweep is null

@@ -15,7 +15,7 @@ assert of [again.runs == 41 and again.fastest == 5000, "a record comes back as i
 
 # the program stops after the new file is written and before it takes the
 # place of the old one
-atomic_write_interrupt_after_tmp is 1
+atomic_write_interrupt_after_tmp is 1  # lint: allow W001 -- read by persistence.eigs
 r.runs is 99
 assert of [(save_record of [PATH, r]) == 0, "an interrupted save says so"]
 assert of [(load_record of PATH).runs == 41, "and leaves the old record whole"]
@@ -31,19 +31,36 @@ assert of [(json_encode of (load_record of "saves/none.json")) == blank, "so is 
 write_text of [PATH, "{\"runs\": 7, \"wins\": \"x\"}"]
 half is load_record of PATH
 assert of [half.runs == 7 and half.wins == 0, "what can be read is kept"]
+for q in [[-3, 9, 0, 0], [2, 9, 2, 2], [2, -2, 2, GENTLE_DEPTH], [2, 1.5, 2, 1]]:
+    write_text of [PATH, json_encode of {"deepest": q[0], "depth": q[1]}]
+    r is load_record of PATH
+    assert of [r.deepest == q[2] and r.depth == q[3], f"a pool that is not open cannot be chosen ({q})"]
 print of "  a damaged record: ok"
 
 g is new_game of 1
 r is blank_record of null
 g.tick is 9000
 g.water is 2
-assert of [(record_run of [r, g]) == "water" and r.runs == 1, "deeper than ever is a best"]
-assert of [(record_run of [r, g]) == "", "as deep as before is not"]
+g.cause is "eel"
+assert of [(record_run of [r, g, "Mira"]) == "water" and r.runs == 1, "further than ever is a best"]
+assert of [(record_run of [r, g, "Mira"]) == "", "as far as before is not"]
+assert of [r.champion == "" and r.deepest == 0 and r.depth == 0, "a loss opens nothing"]
 g.won is 1
 g.water is 4
-assert of [(record_run of [r, g]) == "fastest" and r.wins == 1 and r.fastest == 9000, "so is the first win"]
+g.diet is {"green": 90.0, "flesh": 10.0}
+assert of [(record_run of [r, g, "Mira"]) == "pool" and r.wins == 1 and r.fastest == 9000, "a win opens the next pool"]
+assert of [r.deepest == 1 and r.depth == 1 and r.champion == "Mira", "chooses it, and remembers who won"]
+g.diet is {"green": 10.0, "flesh": 90.0}
+g.tick is 8000
+assert of [(record_run of [r, g, "Una"]) == "fastest" and r.fastest == 8000 and r.deepest == 1, "a win in a pool won before opens nothing, but can be the fastest"]
+g.diet is {"green": 50.0, "flesh": 50.0}
 g.tick is 9500
-assert of [(record_run of [r, g]) == "" and r.fastest == 9000, "a slower one is not"]
+assert of [(record_run of [r, g, "Una"]) == "" and r.fastest == 8000, "a slower one is not"]
+assert of [r.grazer == 1 and r.hunter == 1 and r.both == 1, "wins are counted by what you ate"]
+r.depth is GENTLE_DEPTH
+g.depth is GENTLE_DEPTH
+record_run of [r, g, "Una"]
+assert of [r.deepest == 1 and r.depth == GENTLE_DEPTH, "the gentle pool opens nothing"]
 print of "  bests: ok"
 
 print of "All record tests passed"

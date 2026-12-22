@@ -1,0 +1,218 @@
+# How far do players of different skill get? Scripts play whole runs, side by
+# side, without a window.
+#
+#   eigenscript tools/playtest.eigs
+#   eigenscript tools/playtest.eigs --pilot steady --split 84 --out patient.csv
+#
+#   --pilot A,B    who plays: names from SKILLS in src/pilots.eigs, or mind for
+#                  the shipped brain               (novice,casual,steady,expert)
+#   --runs N       pools for each of them                                  (40)
+#   --first N      number of the first pool                              (1001)
+#   --secs N       a run is stopped after so many seconds                 (900)
+#   --depth N      in a pool this many wins deep                            (0)
+#   --split N      divide when this full, whatever the pilot likes
+#   --parts WHAT   on, off, or the one part to take, such as fins          (on)
+#   --kin WHAT     on: daughters swim along, flown by the brain; off       (on)
+#   --waters 1     also print what happened in each water
+#   --procs N      programs side by side                                    (4)
+#   --out F        also write a row for each run, for compare_runs.eigs
+#
+# A script is a guess at a kind of player. Use this to rank and to compare, and
+# not to say how hard the game is for a person.
+load_file of "src/all.eigs"
+load_file of "tools/run_stats.eigs"
+
+COLUMNS is ["seed", "pilot", "water", "won", "seconds", "bitten", "dodged", "bites", "kills", "swallowed", "plants", "grazers", "meat", "dashes", "daughters", "daughters_lost", "lives", "end", "parts", "crossings"]
+# and for each water: seconds in it, lunges dodged and bites taken there
+PER_WATER is ["secs", "dodged", "bitten"]
+for _q in PER_WATER:
+    for _w in range of WATERS:
+        append of [COLUMNS, f"{_q}_{_w + 1}"]
+
+define options(argv) as:
+    local o is {"pilot": "novice,casual,steady,expert", "runs": 40, "first": 1001, "secs": 900, "depth": 0, "split": 0, "parts": "on", "kin": "on", "waters": 0, "procs": 4, "out": "", "work": -1}
+    local i is 0
+    loop while i < (len of argv):
+        local name is (argv[i])[2:]
+        if not (has_key of [o, name]) or i + 1 >= (len of argv):
+            print of f"playtest: cannot read {argv[i]}; the options are at the top of tools/playtest.eigs"
+            exit of 2
+        if (type of o[name]) == "str":
+            o[name] is argv[i + 1]
+        else:
+            o[name] is floor of (num of argv[i + 1])
+        i is i + 2
+    for name in (split of [o.pilot, ","]):
+        if name != "mind" and not (has_key of [SKILLS, name]):
+            print of f"playtest: no pilot is called {name}; there are {join of [keys of SKILLS, ", "]} and mind"
+            exit of 2
+    if o.parts != "on" and o.parts != "off" and not (list_contains of [[str_lower of p for p in PART_NAMES], o.parts]):
+        print of f"playtest: no part is called {o.parts}"
+        exit of 2
+    return o
+
+define chooser(o) as:
+    if o.parts == "on":
+        return choose_part
+    if o.parts == "off":
+        return (game, unused) => -1
+    local only is 0
+    for i in range of PARTS:
+        if (str_lower of PART_NAMES[i]) == o.parts:
+            only is i
+    return (game, unused) => _take_only of [game, only]
+
+define _take_only(game, part) as:
+    if (take_part of [game, part]) == 1:
+        return part
+    return -1
+
+define one_run(o, name, seed, brain) as:
+    local line is null
+    if o.kin == "on":
+        line is new_line of brain
+    local fly is null
+    if name == "mind":
+        local m is new_mind_of of brain
+        fly is (game, c) => mind_pilot of [game, c, m]
+    else:
+        local skill is dict_merge_of of [SKILLS[name], o.split]
+        local p is new_pilot of [skill, seed]
+        fly is (game, c) => script_pilot of [game, c, p]
+    # count by water, from the events of the tick before
+    local by is {"secs": [0 for w in range of WATERS], "dodged": [0 for w in range of WATERS], "bitten": [0 for w in range of WATERS], "crossings": 0}
+    local watched is (game, c) => _count_and_fly of [game, c, fly, by]
+    local r is whole_run of [watched, seed, line, o.secs, chooser of o, o.depth]
+    local g is r.game
+    _count_water of [g, by]
+    local t is r.tally
+    local ending is g.cause
+    if g.won == 1:
+        ending is "won"
+    elif g.over == 0:
+        ending is "time"
+    local worn is join of [[PART_NAMES[p] for p in t.parts], " "]
+    local row is [f"{name}-{seed}", name, g.water + 1, g.won, floor of (g.tick / 60), t.bitten, t.dodged, t.bites, t.kills, t.swallowed, t.plants, t.grazers, t.meat, t.dashes, t.daughters, t.daughters_lost, t.lives, ending, worn, by.crossings]
+    for q in PER_WATER:
+        for w in range of WATERS:
+            local v is by[q][w]
+            if q == "secs":
+                v is round of (v / 60)
+            append of [row, v]
+    return row
+
+define _count_and_fly(game, c, fly, by) as:
+    _count_water of [game, by]
+    fly of [game, c]
+
+define _count_water(game, by) as:
+    by.secs[game.water] is by.secs[game.water] + 1
+    for e in game.events:
+        if e.what == "missed" and e.who == game.me.id:
+            by.dodged[game.water] is by.dodged[game.water] + 1
+        elif e.what == "bitten" and e.n == game.me.id:
+            by.bitten[game.water] is by.bitten[game.water] + 1
+        elif e.what == "sweep":
+            by.crossings is by.crossings + 1
+
+# a skill with its own idea of when to divide, or the one that was asked for
+define dict_merge_of(skill, split_at) as:
+    local out is {}
+    for k in keys of skill:
+        out[k] is skill[k]
+    if split_at > 0:
+        out.split is split_at
+    return out
+
+# one program's share of the runs, printed as rows
+define work(o) as:
+    local minds is load_minds of null
+    local brain is minds[(len of minds) - 1].w
+    local names is split of [o.pilot, ","]
+    local n is 0
+    for name in names:
+        for i in range of o.runs:
+            if n % o.procs == o.work:
+                print of (join of [[f"{v}" for v in (one_run of [o, name, o.first + i, brain])], ","])
+            n is n + 1
+
+define hire(command) as:
+    return exec_capture of (command)
+
+define share_out(o) as:
+    local me is exe_path of null
+    local hands is []
+    for p in range of o.procs:
+        append of [hands, spawn of [hire, [me, "tools/playtest.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--pilot", o.pilot, "--runs", f"{o.runs}", "--first", f"{o.first}", "--secs", f"{o.secs}", "--depth", f"{o.depth}", "--split", f"{o.split}", "--parts", o.parts, "--kin", o.kin]]]
+    local rows is []
+    for h in hands:
+        local r is thread_join of h
+        if r[0] != 0:
+            print of f"playtest: a worker failed: {r[1]}"
+            exit of 1
+        for l in (split of [trim of r[1], "\n"]):
+            if (len of l) > 0:
+                append of [rows, split of [l, ","]]
+    return rows
+
+define middle(vals) as:
+    local s is sort of vals
+    local n is len of s
+    if n == 0:
+        return 0
+    return (s[floor of ((n - 1) / 2)] + s[floor of (n / 2)]) / 2
+
+define print_table(o, rows) as:
+    print of ((_pad of ["", 13, false]) + (_pad of ["runs", 6, true]) + (_pad of ["won", 6, true]) + "   water 2    3    4    5" + (_pad of ["seconds", 9, true]) + (_pad of ["bitten", 8, true]) + (_pad of ["dodged", 8, true]) + (_pad of ["tails", 7, true]) + (_pad of ["lives", 7, true]) + "   ended by")
+    for name in (split of [o.pilot, ","]):
+        local mine is [q for q in rows if q[1] == name]
+        local n is len of mine
+        local line is (_pad of [name, 13, false]) + (_pad of [f"{n}", 6, true]) + (_pad of [f"{sum of [num of q[3] for q in mine]}", 6, true]) + "     "
+        for w in [2, 3, 4, 5]:
+            line is line + (_pad of [f"{len of [q for q in mine if (num of q[2]) >= w]}", 5, true])
+        line is line + (_pad of [f"{round of (middle of ([num of q[4] for q in mine]))}", 9, true])
+        for q in [[5, 8], [6, 8], [7, 7], [16, 7]]:
+            line is line + (_pad of [_short of ((sum of [num of m[q[0]] for m in mine]) / n), q[1], true])
+        local ends is {}
+        for m in mine:
+            ends[m[17]] is (dict_get_or of [ends, m[17], 0]) + 1
+        local words is [f"{k} {ends[k]}" for k in (sort of (keys of ends))]
+        print of (line + "   " + (join of [words, ", "]))
+
+# What each water is like: the seconds and the lunges are middle values over
+# the runs that got there.
+define print_waters(o, rows) as:
+    local from_ is (len of COLUMNS) - 3 * WATERS
+    for name in (split of [o.pilot, ","]):
+        print of f"{name}, water by water"
+        print of ((_pad of ["", 9, false]) + (_pad of ["runs", 6, true]) + (_pad of ["seconds", 9, true]) + (_pad of ["dodged", 8, true]) + (_pad of ["bitten", 8, true]) + (_pad of ["lunges a minute", 17, true]) + (_pad of ["ended there", 13, true]))
+        for w in range of WATERS:
+            local mine is [q for q in rows if q[1] == name and (num of q[2]) >= w + 1]
+            local n is len of mine
+            if n > 0:
+                local secs is sum of [num of q[from_ + w] for q in mine]
+                local dodged is sum of [num of q[from_ + WATERS + w] for q in mine]
+                local bitten is sum of [num of q[from_ + 2 * WATERS + w] for q in mine]
+                local ended is len of [q for q in mine if (num of q[2]) == w + 1 and (num of q[3]) == 0]
+                print of ((_pad of [f"  {w + 1}", 9, false]) + (_pad of [f"{n}", 6, true]) + (_pad of [f"{round of (middle of ([num of q[from_ + w] for q in mine]))}", 9, true]) + (_pad of [_short of (dodged / n), 8, true]) + (_pad of [_short of (bitten / n), 8, true]) + (_pad of [_short of ((dodged + bitten) * 60 / (max of [1, secs])), 17, true]) + (_pad of [f"{ended}", 13, true]))
+        local there is [q for q in rows if q[1] == name and (num of q[2]) >= SWEEP_WATER + 1]
+        if (len of there) > 0:
+            print of f"  the leviathan crossed in {len of [q for q in there if (num of q[19]) > 0]} of {len of there} runs that came to water {SWEEP_WATER + 1}"
+
+define dict_get_or(d, k, other) as:
+    if has_key of [d, k]:
+        return d[k]
+    return other
+
+o is options of (args of null)
+if o.work >= 0:
+    work of o
+else:
+    began is monotonic_ns of null
+    rows is share_out of o
+    print_table of [o, rows]
+    if o.waters == 1:
+        print_waters of [o, rows]
+    if o.out != "":
+        write_text of [o.out, (join of [COLUMNS, ","]) + "\n" + (join of [[join of [q, ","] for q in rows], "\n"]) + "\n"]
+    print of f"({len of rows} runs in {round of (((monotonic_ns of null) - began) / 1e9)} s; pools {o.first} to {o.first + o.runs - 1}, depth {o.depth}, daughters {o.kin}, parts {o.parts})"

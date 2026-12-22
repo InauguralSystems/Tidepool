@@ -59,7 +59,7 @@ define live_share(o) as:
         local worth is []
         for sign in [1.0, -1.0]:
             local m is new_mind_of of (changed of [w, free, change, sign])
-            local r is live of [(game, c) => mind_pilot of [game, c, m], seed, seed % WATERS, o.secs]
+            local r is live of [(game, c) => mind_pilot of [game, c, m], seed, seed % WATERS, o.secs, (floor of (seed / WATERS)) % DEPTHS_LIVED]
             append of [worth, r.worth]
         append of [lines, f"{seed} {worth[0]} {worth[1]}"]
     print of (join of [lines, "\n"])

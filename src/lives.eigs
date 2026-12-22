@@ -1,4 +1,5 @@
 # lint: allow-file E003 -- fragment: the rules, pilots and mind are loaded first by the entry point
+# lint: allow-file W001 -- DEPTHS_LIVED is read by the trainer and the evaluation
 # ============================================================
 # Tidepool: one life, and what it was worth
 # ============================================================
@@ -6,19 +7,61 @@
 # it for a while, and ask what that life was worth. Both use this file, so a
 # number in one means the same in the other.
 
-# jump to a water by dividing, without having played there
+# Jump to a water by dividing, without having played there. For each water
+# risen the cell gets one or two of the parts it could have grown on the way.
 define begin_in(game, water) as:
+    local could is [GREEN, GRAZER]
     loop while game.water < water:
+        for k in HUNTERS_IN[game.water]:
+            append of [could, k]
         divide_cell of [game, game.me]
-        game.me.parts[random_int of [0, PARTS - 1]] is 1
+        for i in range of (random_int of [1, 2]):
+            local open is [PART_OF[k] for k in could if game.me.parts[PART_OF[k]] == 0]
+            if (len of open) > 0:
+                game.me.parts[open[random_int of [0, (len of open) - 1]]] is 1
         game.offer is []
     _alone of game
     game.me.bar is rand_range_f of [35.0, 65.0]
-    game.me.ready is 0
 
 define _alone(game) as:
     game.kin is []
     game.cells is [game.me]
+
+# Your daughters swim: each has a mind of your line, made when she first needs
+# one. `minds` keeps them by the number of the cell.
+define fly_daughters(game, line, minds) as:
+    for k in game.kin:
+        local id is f"{k.id}"
+        if not (has_key of [minds, id]):
+            dict_set of [minds, id, mind_of_line of line]
+        mind_pilot of [game, k, minds[id]]
+
+# A whole run, as the game plays it. `fly` steers you; your daughters have the
+# minds of `line`, or stay out of the pool if it is null; `choose` picks a part
+# when one is offered. Returns {"game", "tally"}.
+define whole_run(fly, seed, line, seconds, choose, depth is 0) as:
+    local game is new_game of [seed, depth]
+    local minds is {}
+    local t is new_tally of null
+    loop while game.over == 0 and game.tick < seconds * 60:
+        fly of [game, game.me]
+        if line == null:
+            _alone of game
+        else:
+            fly_daughters of [game, line, minds]
+        game_tick of game
+        tally_tick of [t, game]
+        loop while (len of game.offer) > 0:
+            local part is choose of (game)
+            if part >= 0:
+                append of [t.parts, part]
+            else:
+                game.offer is []
+    return {"game": game, "tally": t}
+
+# Minds are bred and judged in the first so many pools: a player's daughters
+# swim in all of them.
+DEPTHS_LIVED is 6
 
 # Fly one cell for so many seconds. `fly` is called each tick with the game and
 # the cell, and writes what it wants into the cell.
@@ -26,18 +69,20 @@ define _alone(game) as:
 # What a life is worth is mostly time spent alive, and more with a full bar. A
 # cell alive at the end is paid for what it still holds and for every water it
 # has risen; the dead hold nothing. So it never pays to die rich.
-define live(fly, seed, water, seconds) as:
-    local game is new_game of seed
+define live(fly, seed, water, seconds, depth is 0) as:
+    local game is new_game of [seed, depth]
     begin_in of [game, water]
     local limit is seconds * 60
     local held is 0.0
     local full_boss is BOSS_HP
-    local s is {"alive": 0, "held": 0.0, "rose": 0, "won": 0, "bitten": 0, "bites": 0, "ticks": 0, "worth": 0.0, "cause": ""}
+    local s is {"alive": 0, "held": 0.0, "rose": 0, "won": 0, "bitten": 0, "bites": 0, "parts": 0, "ticks": 0, "worth": 0.0, "cause": ""}
     loop while game.tick < limit and game.over == 0:
         fly of [game, game.me]
         game_tick of game
         if (len of game.offer) > 0:
-            choose_part of game
+            loop while (choose_part of game) >= 0:
+                s.parts is s.parts + 1
+            game.offer is []
             _alone of game
         for e in game.events:
             if e.what == "bitten":

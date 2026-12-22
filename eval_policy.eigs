@@ -1,0 +1,174 @@
+# Is the mind as good as a player who knows how to play?
+#
+#   eigenscript eval_policy.eigs
+#   eigenscript eval_policy.eigs --minds a.txt,b.txt,c.txt --pools 100
+#
+#   --minds F,F    minds to judge                    (assets/minds/mind.txt)
+#   --against P    the script to judge them by, from SKILLS       (steady)
+#   --pools N      pools for each of the five waters                 (400)
+#   --first N      number of the first pool. Training uses numbers above
+#                  1,000,000, so stay below that                  (500001)
+#   --secs N       a life is stopped after so many seconds           (120)
+#   --procs N      programs side by side                               (4)
+#   --out F        also write a row for each life
+#
+# One cell alone is put into a pool, in one of the five waters and as deep as
+# one of the first six pools, once with each mind and once with the script. What
+# its life was worth is counted as in training (src/lives.eigs): mostly time
+# alive with a full bar, and every water risen.
+#
+# A mind passes if over the five waters its lives are worth at most 5% less than
+# the script's at the lower end of a 95% interval, at most 15% less in any one
+# water, and if it bites at least one tail a minute: one that hides may live
+# long, but it does not play. The program ends with 1 if a mind does not pass.
+load_file of "src/all.eigs"
+load_file of "tools/run_stats.eigs"
+
+ALL_LEAST is -5.0
+ONE_LEAST is -15.0
+TAILS_LEAST is 1.0
+
+define options(argv) as:
+    local o is {"minds": "assets/minds/mind.txt", "against": "steady", "pools": 400, "first": 500001, "secs": 120, "procs": 4, "out": "", "work": -1}
+    local i is 0
+    loop while i < (len of argv):
+        local name is (argv[i])[2:]
+        if not (has_key of [o, name]) or i + 1 >= (len of argv):
+            print of f"eval_policy: cannot read {argv[i]}; the options are at the top of eval_policy.eigs"
+            exit of 2
+        if (type of o[name]) == "str":
+            o[name] is argv[i + 1]
+        else:
+            o[name] is floor of (num of argv[i + 1])
+        i is i + 2
+    if not (has_key of [SKILLS, o.against]):
+        print of f"eval_policy: no pilot is called {o.against}; there are {join of [keys of SKILLS, ", "]}"
+        exit of 2
+    for path in (split of [o.minds, ","]):
+        if not (file_exists of path):
+            print of f"eval_policy: no mind at {path}"
+            exit of 2
+    return o
+
+# One program's share of the lives: "arm water pool worth alive bites seconds",
+# where arm 0 is the script.
+define work(o) as:
+    local minds is [(mind_from_text of (read_text of path)).w for path in (split of [o.minds, ","])]
+    local lines is []
+    for i in range of (o.pools * WATERS):
+        if i % o.procs == o.work:
+            local seed is o.first + i
+            local water is i % WATERS
+            local depth is (floor of (i / WATERS)) % DEPTHS_LIVED
+            for arm in range of ((len of minds) + 1):
+                local fly is null
+                if arm == 0:
+                    local p is new_pilot of [SKILLS[o.against], seed]
+                    fly is (game, c) => script_pilot of [game, c, p]
+                else:
+                    local m is new_mind_of of minds[arm - 1]
+                    fly is (game, c) => mind_pilot of [game, c, m]
+                local r is live of [fly, seed, water, o.secs, depth]
+                append of [lines, f"{arm} {water} {seed} {r.worth} {r.alive} {r.bites} {r.ticks / 60.0}"]
+    print of (join of [lines, "\n"])
+
+define hire(command) as:
+    return exec_capture of (command)
+
+define share_out(o) as:
+    local me is exe_path of null
+    local hands is []
+    for p in range of o.procs:
+        append of [hands, spawn of [hire, [me, "eval_policy.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--minds", o.minds, "--against", o.against, "--pools", f"{o.pools}", "--first", f"{o.first}", "--secs", f"{o.secs}"]]]
+    local rows is []
+    for h in hands:
+        local r is thread_join of h
+        if r[0] != 0:
+            print of f"eval_policy: a worker failed: {r[1]}"
+            exit of 1
+        for l in (split of [trim of r[1], "\n"]):
+            append of [rows, [num of q for q in (split of [l, " "])]]
+    return rows
+
+# How much more, in percent, is b worth than a over the same pools? Returns the
+# estimate and its variance (a ratio of two means, by the delta method).
+define gain_of(a, b) as:
+    local n is len of a
+    local ma is (sum of a) / n
+    local mb is (sum of b) / n
+    local ratio is mb / ma
+    local v is 0.0
+    for i in range of n:
+        local q is b[i] - ratio * a[i]
+        v is v + q * q
+    return [100.0 * (ratio - 1.0), 10000.0 * v / ((n - 1) * n * ma * ma)]
+
+# rows of one arm as lists for each water, in the order of the pools
+define by_water(rows, arm, column) as:
+    local out is []
+    for w in range of WATERS:
+        local worth is {}
+        for q in rows:
+            if q[0] == arm and q[1] == w:
+                worth[f"{q[2]}"] is q[column]
+        append of [out, [worth[k] for k in (sort of (keys of worth))]]
+    return out
+
+define percent(v) as:
+    local text is f"{(round of (v * 10)) / 10}%"
+    if v > 0:
+        return "+" + text
+    return text
+
+define judge(o, rows) as:
+    local script is by_water of [rows, 0, 3]
+    print of ((_pad of ["", 26, false]) + (join of [[_pad of [f"water {w + 1}", 9, true] for w in range of WATERS], ""]) + (_pad of ["all five", 10, true]) + "   95% interval" + (_pad of ["alive", 9, true]) + (_pad of ["tails/min", 11, true]))
+    local names is split of [o.minds, ","]
+    local passed is 0
+    for arm in range of ((len of names) + 1):
+        local mine is [q for q in rows if q[0] == arm]
+        local alive is _pad of [f"{round of (100 * (sum of [q[4] for q in mine]) / (len of mine))}%", 9, true]
+        local rate is 60.0 * (sum of [q[5] for q in mine]) / (sum of [q[6] for q in mine])
+        local tails is _pad of [_short of rate, 11, true]
+        if arm == 0:
+            local line is _pad of [f"{o.against} is worth", 26, false]
+            local total is 0.0
+            for w in range of WATERS:
+                local v is (sum of script[w]) / (len of script[w])
+                total is total + v / WATERS
+                line is line + (_pad of [_short of v, 9, true])
+            print of (line + (_pad of [_short of total, 10, true]) + (_pad of ["", 15, false]) + alive + tails)
+        else:
+            local its is by_water of [rows, arm, 3]
+            local line is _pad of [names[arm - 1], 26, false]
+            local total is 0.0
+            local v is 0.0
+            local worst is 1e9
+            for w in range of WATERS:
+                local g is gain_of of [script[w], its[w]]
+                total is total + g[0] / WATERS
+                v is v + g[1] / (WATERS * WATERS)
+                worst is min of [worst, g[0]]
+                line is line + (_pad of [percent of (g[0]), 9, true])
+            local off is 1.96 * (sqrt of v)
+            print of (line + (_pad of [percent of (total), 10, true]) + (_pad of [f"{percent of (total - off)} .. {percent of (total + off)}", 18, true]) + alive + tails)
+            local verdict is "passes"
+            if total - off < ALL_LEAST or worst < ONE_LEAST or rate < TAILS_LEAST:
+                verdict is "does NOT pass"
+            else:
+                passed is passed + 1
+            print of f"  {verdict}: at least {percent of ALL_LEAST} over all waters, {percent of ONE_LEAST} in each, {TAILS_LEAST} tails a minute"
+    return passed == (len of names)
+
+o is options of (args of null)
+if o.work >= 0:
+    work of o
+else:
+    began is monotonic_ns of null
+    rows is share_out of o
+    good is judge of [o, rows]
+    if o.out != "":
+        write_text of [o.out, "arm,water,seed,worth,alive,bites,seconds\n" + (join of [[join of [[f"{v}" for v in q], ","] for q in rows], "\n"]) + "\n"]
+    print of f"({len of rows} lives in {round of (((monotonic_ns of null) - began) / 1e9)} s; {o.pools} pools in each water from {o.first}, the first {DEPTHS_LIVED} depths, at most {o.secs} s each)"
+    if not good:
+        exit of 1
