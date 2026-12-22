@@ -13,6 +13,9 @@ RECORD = "src/record.eigs"
 STORY = "src/story.eigs"
 SCREENS = "src/screens.eigs"
 
+GUIDE_TEST = '"$EIGENSCRIPT" test_guide.eigs'
+GUIDE = "src/guide.eigs"
+
 FAULTS = [
     ("hover listens for a name that is never sent", APP_SRC, 'elif kind == "mousemove":', 'elif kind == "mousemotion":', APP),
     ("mouse button up is not handled", APP_SRC, 'elif kind == "mouseup":', 'elif kind == "mouserelease":', APP),
@@ -51,4 +54,10 @@ FAULTS = [
     ("you are not told who you are", STORY, '            _headline of [story, f"You are {name} now."]\n', "", APP),
     ("the card comes at once", APP_SRC, '            app.soon is PART_AFTER\n', '            app.soon is 1\n', APP),
     ("a card without a part", APP_SRC, "if app.soon == 0 and (len of game.offer) > 0:", "if app.soon == 0:", APP),
+    ("a sentence flickers with what it is about", GUIDE, "GUIDE_HOLD is 150", "GUIDE_HOLD is 0", GUIDE_TEST),
+    ("a sentence cannot be interrupted", GUIDE, "    for g in GUIDE:\n        if not (list_contains of [guide.learned, g.id]):\n            if (g.id == guide.now",
+     "    if guide.now != \"\" and guide.held < GUIDE_HOLD:\n        guide.held is guide.held + 1\n        return null\n    for g in GUIDE:\n        if not (list_contains of [guide.learned, g.id]):\n            if (g.id == guide.now", GUIDE_TEST),
+    ("doing it teaches nothing", GUIDE, "        elif e.what == \"tail_bitten\":\n            guide_learned of [guide, \"tail\"]\n", "", GUIDE_TEST),
+    ("the pool never waits for a reader", "src/app.eigs", "            app.slow is SLOW_FIRST\n", "            app.slow is 0\n", GUIDE_TEST),
+    ("the pool waits every time", GUIDE, "    if n == null:\n        n is 0\n        guide.fresh is g.id\n", "    if n == null:\n        n is 0\n    if guide.now != g.id:\n        guide.fresh is g.id\n", GUIDE_TEST),
 ]

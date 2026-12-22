@@ -1,0 +1,147 @@
+# test: All guide tests passed
+# What a new player is told: at the right moment, one sentence at a time, long
+# enough to be read, and no longer than it is needed.
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+
+print of "=== Guide tests ==="
+
+# ---- the right moment --------------------------------------------------
+# Each sentence, and a pool in which it is the one to say.
+define pool_for(id) as:
+    if id == "swim":
+        local g is empty_pool of 0
+        g.me.bar is 40.0
+        return g
+    local g is empty_pool of 2
+    g.me.bar is 50.0
+    if id == "sweep":
+        g.water is SWEEP_WATER
+        g.sweep is {"px": 0.0, "py": 0.0, "ang": 0.0, "along": 0.0, "t": 1}
+    elif id == "ring":
+        local h is hunter_at of [g, JELLY, 3.0, 0.0, PI, WINDUP]
+    elif id == "lunge":
+        local h is hunter_at of [g, SNAPPER, 3.0, 0.0, PI, WINDUP]
+    elif id == "tail":
+        local h is hunter_at of [g, SNAPPER, 3.0, 0.0, PI, TIRED]
+    elif id == "show":
+        local h is hunter_at of [g, SNAPPER, 3.0, 0.0, PI, CHASE]
+        h.small is 1
+    elif id == "outgrown":
+        local h is hunter_at of [g, SNAPPER, 3.0, 0.0, PI, FLEE]
+    elif id == "full":
+        g.me.bar is BAR_FULL
+        g.me.full is 1
+    elif id == "divide":
+        g.me.bar is DIVIDE_FROM
+    elif id == "boss":
+        g.water is BOSS_WATER
+        local h is hunter_at of [g, LEVIATHAN, 12.0, 0.0, PI, CHASE]
+    elif id == "hunger":
+        g.me.bar is 10.0
+    elif id == "kin":
+        bear_kin of [g, g.me]
+    return g
+for q in GUIDE:
+    guide is new_guide of ([])
+    g is pool_for of (q.id)
+    g.events is []
+    guide_tick of [guide, g]
+    assert of [guide.now == q.id and guide.fresh == q.id, f"{q.id}: this is its moment, not '{guide.now}'"]
+    assert of [(guide_text of guide) == q.text, f"{q.id}: and its words"]
+    guide_tick of [guide, g]
+    assert of [guide.fresh == "", f"{q.id}: it is new only once"]
+    # whoever has learned it is not told again
+    guide is new_guide of ([q.id])
+    guide_tick of [guide, g]
+    assert of [guide.now != q.id, f"{q.id}: once learned it is not said again"]
+print of f"  {len of GUIDE} sentences, each at its moment: ok"
+
+# ---- long enough -------------------------------------------------------
+# A mouth that is open for a moment only: the sentence stays, and then goes.
+guide is new_guide of ([])
+g is pool_for of "lunge"
+g.me.bar is 60.0
+h is g.hunters[0]
+guide_tick of [guide, g]
+h.state is PATROL
+shown is 1
+loop while guide.now == "lunge" and shown < 1000:
+    guide_tick of [guide, g]
+    shown is shown + 1
+assert of [shown > 120 and shown < 200, f"a sentence stays long enough to be read ({shown} ticks)"]
+# a more urgent one takes its place at once
+guide is new_guide of ([])
+h.state is TIRED
+guide_tick of [guide, g]
+assert of [guide.now == "tail", "a soft tail is worth a sentence"]
+hunter_at of [g, SNAPPER, 0.0, 3.0, PI, WINDUP]
+guide_tick of [guide, g]
+assert of [guide.now == "lunge", "but an open mouth comes first"]
+print of "  long enough, and the urgent one first: ok"
+
+# ---- no longer than needed ---------------------------------------------
+# Doing what it says is learning it, and the sentence goes at once.
+define said_and_done(id, event, times) as:
+    local guide is new_guide of ([])
+    local g is pool_for of id
+    g.events is []
+    guide_tick of [guide, g]
+    assert of [guide.now == id, f"{id} is being said"]
+    for i in range of times:
+        g.events is [event]
+        guide_tick of [guide, g]
+    assert of [(list_contains of [guide.learned, id]) and guide.now != id, f"{id} is learned by doing it"]
+said_and_done of ["lunge", {"what": "dash", "n": 1}, 1]
+said_and_done of ["ring", {"what": "dash", "n": 1}, 1]
+said_and_done of ["tail", {"what": "tail_bitten", "n": 9}, 1]
+said_and_done of ["outgrown", {"what": "swallowed", "n": 1}, 1]
+said_and_done of ["divide", {"what": "divided", "n": 1}, 1]
+said_and_done of ["boss", {"what": "beaten", "n": 9}, 1]
+said_and_done of ["swim", {"what": "ate_plant", "n": 0}, 5]
+# and what is never done stops being said in the end
+for q in GUIDE:
+    guide is new_guide of ([])
+    g is pool_for of (q.id)
+    g.events is []
+    for i in range of (q.ticks + GUIDE_HOLD):
+        guide_tick of [guide, g]
+    assert of [list_contains of [guide.learned, q.id], f"{q.id}: nobody is told for ever"]
+print of "  no longer than needed: ok"
+
+# ---- time to read it ---------------------------------------------------
+# The first time a lunge is explained the pool goes slower for a while, and
+# only then.
+app is new_app of [72, blank_record of null, [{"w": first_guess of null, "lives": 0}]]
+app_start of [app, "you"]
+define ticks_in(app, frames) as:
+    local t0 is app.game.tick
+    for i in range of frames:
+        app_tick of app
+        app.events is []
+    return app.game.tick - t0
+define meet_a_mouth(app) as:
+    local g is app.game
+    g.hunters is []
+    g.grazers is []
+    g.calm is 100000
+    g.spawn_wait is 100000
+    g.me.safe is 1000
+    g.me.bar is 60.0
+    local h is hunter_at of [g, SNAPPER, 0.0, 5.0, 0.0, PATROL]
+    start_hunt of [h, g.me, 0]
+    open_mouth of [g, h, 42, 22]
+assert of [(ticks_in of [app, 60]) == 60, "a tick for every frame"]
+meet_a_mouth of app
+slow is ticks_in of [app, 90]
+assert of [app.guide.now == "lunge" and slow > 25 and slow < 35, f"the first mouth is met at a third of the speed ({slow} ticks in 90 frames)"]
+ticks_in of [app, 100]
+assert of [(ticks_in of [app, 60]) == 60, "and then the pool is as fast as ever"]
+app.guide.now is ""
+meet_a_mouth of app
+assert of [(ticks_in of [app, 60]) == 60, "the second mouth is met at full speed"]
+app_start of [app, "you"]
+assert of [app.guide.now == "", "a new pool does not begin with the sentence of the last one"]
+print of "  time to read it: ok"
+
+print of "All guide tests passed"

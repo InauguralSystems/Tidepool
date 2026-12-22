@@ -46,6 +46,8 @@ SENSE_NAMES is ["plants", "prey", "meat", "soft tails", "hunters", "a hunter beh
 
 THINK_EVERY is 6
 SEES is 11.0
+# kin are only felt this near, skin to skin
+KIN_SEES is 3.0
 
 # A thing in one direction is also a little in the directions beside it.
 _BLUR is buffer of [WAYS, WAYS]
@@ -153,7 +155,7 @@ define sense(game, c) as:
             local dy is torus_delta of [c.py, k.py, WORLD_H]
             local d is sqrt of (dx * dx + dy * dy)
             if d < SEES:
-                _splat of [x0, S_KIN, dx, dy, 1.0 - d / SEES]
+                _splat of [x0, S_KIN, dx, dy, max of [0.0, 1.0 - (d - c.r - k.r) / KIN_SEES]]
             if k.id == game.me.id and d > HOME_NEAR:
                 _splat of [x0, S_HOME, dx, dy, min of [1.0, (d - HOME_NEAR) / HOME_FULL]]
     # hunters
@@ -261,7 +263,7 @@ define new_mind_of(w) as:
 # Numbers to begin from: a guess, good enough to stay alive and learn from.
 define first_guess() as:
     local w is buffer of [SENSES, 2]
-    for q in [[S_PLANT, 1.0, 0.0], [S_PREY, 0.5, 0.0], [S_MEAT, 0.75, 0.0], [S_TAIL, 1.5, 0.5], [S_HUNTER, -0.75, 0.0], [S_BEHIND, 0.25, 0.3], [S_LANE, -2.0, 1.5], [S_DASHED, 0.0, -1.5], [S_KIN, -0.1, 0.0], [S_BLOOM, 0.15, 0.0], [S_AHEAD, 0.08, 0.0], [S_DRIFT, 0.05, 0.0], [S_HOME, 0.5, 0.0], [S_HUNGER, 0.0, 0.0], [S_READY, 0.0, 0.0], [S_ONE, 0.0, -0.75], [S_DIVIDE, 0.85, 0.7]]:
+    for q in [[S_PLANT, 1.0, 0.0], [S_PREY, 0.5, 0.0], [S_MEAT, 0.75, 0.0], [S_TAIL, 1.5, 0.5], [S_HUNTER, -0.75, 0.0], [S_BEHIND, 0.25, 0.3], [S_LANE, -2.0, 1.5], [S_DASHED, 0.0, -1.5], [S_KIN, -0.8, 0.0], [S_BLOOM, 0.15, 0.0], [S_AHEAD, 0.08, 0.0], [S_DRIFT, 0.05, 0.0], [S_HOME, 0.5, 0.0], [S_HUNGER, 0.0, 0.0], [S_READY, 0.0, 0.0], [S_ONE, 0.0, -0.75], [S_DIVIDE, 0.85, 0.7]]:
         w[q[0] * 2] is q[1]
         w[q[0] * 2 + 1] is q[2]
     return w

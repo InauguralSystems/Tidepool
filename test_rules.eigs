@@ -195,6 +195,19 @@ r is bite_tail of [EEL, 1]
 assert of [r[1].hp == HUNTER_SPECS[EEL].hp - 2, "a jaw bites twice as hard"]
 r is bite_tail of [SNAPPER, 1]
 assert of [r[1].active == 0 and (len of r[0].meat) >= 3, "and what has no life left is gone, all but its meat"]
+# its soft spot stays behind it, however it turns and drifts
+for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
+    g is empty_pool of 2
+    h is hunter_at of [g, kind, 20.0, 0.0, 0.0, CHASE]
+    for t in range of 400:
+        want is t * 0.11 * [1.0, -1.0][(floor of (t / 97)) % 2]
+        swim_towards of [h, turn_of of want, 3.6, 3.0 * ((floor of (t / 50)) % 2), 4.0]
+        drag_links of h
+        tail is h.links[0]
+        dx is torus_delta of [tail[0], h.px, WORLD_W]
+        dy is torus_delta of [tail[1], h.py, WORLD_H]
+        assert of [(abs of ((sqrt of (dx * dx + dy * dy)) - h.r * h.spec.back)) < 0.001, f"the tail of a {KIND_NAMES[kind]} is as long as it was"]
+        assert of [(abs of (turn_of of ((atan2 of [dy, dx]) - h.ang))) < TAIL_SWINGS + 0.001, f"and behind it ({kind}, {t})"]
 # touching a hunter that is not lunging never hurts
 for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK, LEVIATHAN]:
     for st in [PATROL, STALK, NOTICE, CHASE, TIRED, FEED, BOLT]:
@@ -407,6 +420,19 @@ for t in range of 300:
     heir.bar is 80.0
     game_tick of g
 assert of [(len of g.leavers) == 0, "and swims out of your sight"]
+# she wants to be exactly where you are, and gives way
+nearest is 99.0
+for t in range of 240:
+    g.me.bar is 90.0
+    heir.bar is 80.0
+    steer of [g.me, 1.0, 0.0, 0.5]
+    steer of [heir, torus_delta of [heir.px, g.me.px, WORLD_W], torus_delta of [heir.py, g.me.py, WORLD_H], 1.0]
+    x0 is g.me.px
+    game_tick of g
+    assert of [(abs of ((torus_delta of [x0, g.me.px, WORLD_W]) - g.me.vx * TICK)) < 0.000001, "and you never give way to her"]
+    if t > 60:
+        nearest is min of [nearest, torus_dist of [heir.px, heir.py, g.me.px, g.me.py]]
+assert of [nearest > (g.me.r + heir.r) * 0.85 and nearest < 3.0, f"your daughter never lies on top of you ({nearest})"]
 g.me.bar is 0.005
 game_tick of g
 assert of [g.over == 0 and g.me.id == heir.id and g.cause == "hunger", "when you die you go on as your daughter"]
@@ -532,6 +558,32 @@ start_hunt of [h, q, 1]
 b0 is g.me.bar
 assert of [(tick_until of [g, 600, "hunter_ate"]) > 0 and q.active == 0 and h.state == FEED, "a hunter that lunges at a grazer eats it"]
 assert of [g.me.bar > b0 - 10.0, "and that is none of your business"]
+# but not through you: while one of your line is in the way it waits
+for kind in [SNAPPER, ANGLER, JELLY]:
+    for along in [0.0, 1.0]:
+        # the cell behind the grazer, or on the other side of the hunter
+        g is empty_pool of 2
+        near is HUNTER_SPECS[kind].sight * 0.6
+        q is new_grazer of [GRAZER, 0]
+        q.px is wrap_coord of [g.me.px - HUNTER_SPECS[kind].sight * 0.45, WORLD_W]
+        q.py is g.me.py
+        append of [g.grazers, q]
+        away is 0.0 - HUNTER_SPECS[kind].sight * 0.45 - near
+        if along == 1.0:
+            # out of its lane, and of its ring
+            g.me.py is wrap_coord of [g.me.py + 7.0, WORLD_H]
+        h is hunter_at of [g, kind, away, 0.0 - 7.0 * along, 0.0, PATROL]
+        if h.spec.lurks == 0:
+            start_hunt of [h, q, 1]
+            h.state is CHASE
+        opened is 0
+        for t in range of 70:
+            q.vx is 0.0
+            q.vy is 0.0
+            game_tick of g
+            if h.state == WINDUP and h.small == 1:
+                opened is 1
+        assert of [opened == along, f"a {KIND_NAMES[kind]} after a grazer opens its mouth only if you are not in the way ({along})"]
 print of "  food: ok"
 
 # ---- deeper pools --------------------------------------------------------

@@ -23,8 +23,9 @@
 #   lurks     1: it does not hunt, it waits for what comes within its sight
 #   ring      above 0 it stings everything this near instead of lunging
 #   cost      what its bite costs; drops: meat for a bite in its tail
+#   tail      how big its soft spot is; back: how far behind its middle, in radii
 define _kind(chase, more) as:
-    local s is {"r": HUNTER_R, "hp": 2, "speeds": [2.4, 5.6, 0.5, chase, chase * 0.75, LUNGE_SPEED, 0.8, 0.3, 11.0, 4.4], "turns": [1.2, 2.0, 2.6, 2.6, 3.64, 0.0, 0.8, 0.0, 0.0, 3.0], "grips": [3.0, 3.0, 4.0, 4.0, 4.0, 4.0, 3.0, 4.0, 8.0, 4.0], "notice": NOTICE_TICKS, "windup": 42, "lock": LOCK_TICKS, "lunge": LUNGE_TICKS, "tired": 96, "feed": FEED_TICKS, "bolt": BOLT_TICKS, "range": 4.2, "facing": 0.35, "lead": 0.0, "lunges": 2, "second": 0, "sight": 9.0, "lose": 15.0, "lurks": 0, "ring": 0.0, "cost": BITE_COST, "tail": HUNTER_R * TAIL_SPOT, "drops": 1, "chase": CHASE_TICKS}
+    local s is {"r": HUNTER_R, "hp": 2, "speeds": [2.4, 5.6, 0.5, chase, chase * 0.75, LUNGE_SPEED, 0.8, 0.3, 11.0, 4.4], "turns": [1.2, 2.0, 2.6, 2.6, 3.64, 0.0, 0.8, 0.0, 0.0, 3.0], "grips": [3.0, 3.0, 4.0, 4.0, 4.0, 4.0, 3.0, 4.0, 8.0, 4.0], "notice": NOTICE_TICKS, "windup": 42, "lock": LOCK_TICKS, "lunge": LUNGE_TICKS, "tired": 96, "feed": FEED_TICKS, "bolt": BOLT_TICKS, "range": 4.2, "facing": 0.35, "lead": 0.0, "lunges": 2, "second": 0, "sight": 9.0, "lose": 15.0, "lurks": 0, "ring": 0.0, "cost": BITE_COST, "tail": HUNTER_R * TAIL_SPOT, "back": 1.35, "drops": 1, "chase": CHASE_TICKS}
     for k in keys of more:
         s[k] is more[k]
     return s
@@ -35,21 +36,21 @@ LUNGED_OUT is 99
 HUNTER_SPECS is [null for i in range of 8]
 HUNTER_SPECS[SNAPPER] is _kind of [6.2, {"tired": 104}]
 # charges from far away down a long lane, and stands still to aim
-HUNTER_SPECS[LANCER] is _kind of [5.4, {"windup": 50, "lock": 24, "lunge": 34, "tired": 124, "range": 8.5, "facing": 0.2, "lead": 1.0, "lunges": 3, "sight": 12.0, "lose": 18.0}]
+HUNTER_SPECS[LANCER] is _kind of [5.4, {"windup": 50, "lock": 24, "lunge": 34, "tired": 124, "range": 8.5, "facing": 0.2, "lead": 1.0, "lunges": 3, "sight": 12.0, "lose": 18.0, "back": 1.5}]
 HUNTER_SPECS[LANCER].speeds[WINDUP] is 1.0
 HUNTER_SPECS[LANCER].speeds[LUNGE] is 22.0
-HUNTER_SPECS[ANGLER] is _kind of [0.0, {"lead": 0.5, "sight": 3.6, "lurks": 1}]
+HUNTER_SPECS[ANGLER] is _kind of [0.0, {"lead": 0.5, "sight": 3.6, "lurks": 1, "back": 1.6}]
 HUNTER_SPECS[ANGLER].speeds[PATROL] is 0.0
-HUNTER_SPECS[EEL] is _kind of [6.7, {"windup": 32, "lock": 18, "second": 30, "tired": 106, "lead": 1.0, "lunges": 3, "hp": 3}]
+HUNTER_SPECS[EEL] is _kind of [6.7, {"windup": 32, "lock": 18, "second": 30, "tired": 106, "lead": 1.0, "lunges": 3, "hp": 3, "back": 2.5}]
 # its ring stands still from the moment it is drawn
-HUNTER_SPECS[JELLY] is _kind of [0.0, {"windup": 62, "lock": 62, "lunge": 8, "tired": 110, "sight": 2.9, "lurks": 1, "ring": 4.0}]
+HUNTER_SPECS[JELLY] is _kind of [0.0, {"windup": 62, "lock": 62, "lunge": 8, "tired": 110, "sight": 2.9, "lurks": 1, "ring": 4.0, "back": 1.5}]
 HUNTER_SPECS[JELLY].speeds[PATROL] is 1.6
 HUNTER_SPECS[JELLY].speeds[WINDUP] is 0.0
 HUNTER_SPECS[JELLY].speeds[LUNGE] is 0.0
-HUNTER_SPECS[SHARK] is _kind of [7.0, {"windup": 32, "lock": 18, "tired": 98, "lead": 1.0, "lunges": 4, "hp": 3}]
+HUNTER_SPECS[SHARK] is _kind of [7.0, {"windup": 32, "lock": 18, "tired": 98, "lead": 1.0, "lunges": 4, "hp": 3, "back": 1.8}]
 # The leviathan has eaten them all, and it became what it ate: in turn it
 # lunges like a snapper, charges like a lancer and turns back like an eel.
-LEVI_WAYS is [_kind of [6.4, {"hp": BOSS_HP, "speeds": [5.0, 7.0, 1.0, 8.0, 2.5, 17.0, 1.0, 1.0, 12.0, 3.6], "turns": [1.0, 1.6, 2.4, 2.8, 2.6, 0.0, 0.0, 0.0, 0.0, 2.4], "grips": [3.0, 3.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 8.0, 4.0], "notice": 36, "windup": 48, "lock": 28, "lunge": 30, "tired": 100, "feed": 100, "bolt": 36, "range": 7.0, "facing": 0.3, "lead": 0.5, "lunges": 6, "sight": 13.0, "lose": 999.0, "cost": LEVI_COST, "tail": BOSS_BEAD_R, "drops": 2, "chase": 1000000}] for i in range of 3]
+LEVI_WAYS is [_kind of [6.4, {"hp": BOSS_HP, "speeds": [5.0, 7.0, 1.0, 8.0, 2.5, 17.0, 1.0, 1.0, 12.0, 3.6], "turns": [1.0, 1.6, 2.4, 2.8, 2.6, 0.0, 0.0, 0.0, 0.0, 2.4], "grips": [3.0, 3.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 8.0, 4.0], "notice": 36, "windup": 48, "lock": 28, "lunge": 30, "tired": 100, "feed": 100, "bolt": 36, "range": 7.0, "facing": 0.3, "lead": 0.5, "lunges": 6, "sight": 13.0, "lose": 999.0, "cost": LEVI_COST, "tail": BOSS_BEAD_R, "back": 1.15, "drops": 2, "chase": 1000000}] for i in range of 3]
 LEVI_WAYS[1].range is 10.0
 LEVI_WAYS[1].windup is 54
 LEVI_WAYS[1].lock is 30
@@ -69,23 +70,29 @@ define boss_radius(hp) as:
 define deep_steps(game) as:
     return max of [0, floor of (game.depth / DEEP_STEP)]
 
+# Its tail straight behind it: how it comes into the pool, and how it is after
+# a division has moved it.
+define lay_links(h) as:
+    local back is h.r * h.spec.back
+    for q in h.links:
+        q[0] is wrap_coord of [h.px - (cos of h.ang) * back, WORLD_W]
+        q[1] is wrap_coord of [h.py - (sin of h.ang) * back, WORLD_H]
+        back is back + BOSS_GAP
+
 define new_hunter(game, kind, x, y) as:
     local s is HUNTER_SPECS[kind]
     local r is s.r
     local count is 1
-    local gap is r * TAIL_BACK
     if kind == LEVIATHAN:
         r is boss_radius of BOSS_HP
         count is BOSS_HP
-        gap is BOSS_GAP
     local ang is rand_range_f of [0.0 - PI, PI]
-    local links is []
-    for i in range of count:
-        append of [links, [wrap_coord of [x - (cos of ang) * gap * (i + 1), WORLD_W], wrap_coord of [y - (sin of ang) * gap * (i + 1), WORLD_H]]]
     game.next_id is game.next_id + 1
     # small: 1 while what it hunts is a grazer; rest: until a lurker opens
     # again; fed: until it goes for another grazer; sick: a cloud has tired it
-    return {"id": game.next_id, "active": 1, "kind": kind, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": ang, "r": r, "hp": s.hp, "state": PATROL, "t": 0, "windup": 0, "lock": s.lock, "openings": 0, "again": 0, "lunges": 0, "more": deep_steps of game, "chased": 0, "rest": 0, "fed": 0, "sick": 0, "hit": 0, "sway": 0.0, "wander": ang, "stalking": 0, "small": 0, "prey": null, "lane_x": 0.0, "lane_y": 0.0, "links": links, "spec": s}
+    local h is {"id": game.next_id, "active": 1, "kind": kind, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": ang, "r": r, "hp": s.hp, "state": PATROL, "t": 0, "windup": 0, "lock": s.lock, "openings": 0, "again": 0, "lunges": 0, "more": deep_steps of game, "chased": 0, "rest": 0, "fed": 0, "sick": 0, "hit": 0, "sway": 0.0, "wander": ang, "stalking": 0, "small": 0, "prey": null, "lane_x": 0.0, "lane_y": 0.0, "links": [[x, y] for i in range of count], "spec": s}
+    lay_links of h
+    return h
 
 # ---- moving ------------------------------------------------------------
 # turn towards an angle at so many radians a second, and swim that way
@@ -109,6 +116,12 @@ define swim_towards(e, want, turn, speed, grip) as:
     e.vx is vx + ((cos of ang) * speed - vx) * k
     e.vy is vy + ((sin of ang) * speed - vy) * k
 
+# The first link swings at most this far from straight behind, so that whoever
+# gets behind a tired hunter finds its soft spot there.
+TAIL_SWINGS is 0.6
+_SWING_COS is cos of TAIL_SWINGS
+_SWING_SIN is sin of TAIL_SWINGS
+
 # move, and let every link of the tail follow the one before it
 define drag_links(h) as:
     local w is WORLD_W
@@ -117,8 +130,9 @@ define drag_links(h) as:
     local y is wrap_coord of [h.py + h.vy * TICK, t]
     h.px is x
     h.py is y
-    local gap is h.r * TAIL_BACK
+    local gap is h.r * h.spec.back
     local loose is h.kind == LEVIATHAN
+    local first is true
     for q in h.links:
         local dx is x - q[0]
         if dx > w * 0.5:
@@ -130,15 +144,26 @@ define drag_links(h) as:
             dy is dy - t
         elif dy < t * -0.5:
             dy is dy + t
-        local d is sqrt of (dx * dx + dy * dy)
-        if d > 0.0001 and (d > gap or not loose):
-            x is wrap_coord of [x - dx / d * gap, w]
-            y is wrap_coord of [y - dy / d * gap, t]
-            q[0] is x
-            q[1] is y
-        else:
-            x is q[0]
-            y is q[1]
+        local d is max of [0.0001, sqrt of (dx * dx + dy * dy)]
+        dx is dx / d
+        dy is dy / d
+        local far is gap
+        if loose and d < gap:
+            far is d
+        if first:
+            first is false
+            local fx is cos of h.ang
+            local fy is sin of h.ang
+            if dx * fx + dy * fy < _SWING_COS:
+                local side is _SWING_SIN
+                if fx * dy - fy * dx < 0.0:
+                    side is 0.0 - _SWING_SIN
+                dx is fx * _SWING_COS - fy * side
+                dy is fy * _SWING_COS + fx * side
+        x is wrap_coord of [x - dx * far, w]
+        y is wrap_coord of [y - dy * far, t]
+        q[0] is x
+        q[1] is y
         gap is BOSS_GAP
 
 # ---- what everyone can see ---------------------------------------------
@@ -196,6 +221,24 @@ define lane_of(h) as:
     local fy is sin of h.ang
     local along is go[0] * fx + go[1] * fy
     return [go[0] - along * fx, go[1] - along * fy, along + (lunge_reach of h) + h.r]
+
+# Whoever is after a grazer keeps its mouth shut while one of your line would
+# be in the way: is a cell in front of h, looking along ang, or in its ring?
+define _cell_in_way(game, h, ang) as:
+    local reach is (lunge_reach of h) + h.r + 1.0
+    local fx is cos of ang
+    local fy is sin of ang
+    for c in game.cells:
+        local dx is torus_delta of [h.px, c.px, WORLD_W]
+        local dy is torus_delta of [h.py, c.py, WORLD_H]
+        if h.spec.ring > 0.0:
+            if (sqrt of (dx * dx + dy * dy)) < h.spec.ring + c.r:
+                return 1
+        else:
+            local along is dx * fx + dy * fy
+            if along > 0.0 and along < reach and (abs of (dy * fx - dx * fy)) < h.r + c.r + 0.4:
+                return 1
+    return 0
 
 # ---- the states --------------------------------------------------------
 define set_state(h, s) as:
@@ -292,6 +335,8 @@ define _lurker_opens(game, h) as:
             return 0
         prey is game.grazers[near.index]
         small is 1
+        if (_cell_in_way of [game, h, atan2 of [near.dy, near.dx]]) == 1:
+            return 0
     start_hunt of [h, prey, small]
     h.ang is atan2 of [near.dy, near.dx]
     open_mouth of [game, h, s.windup, s.lock]
@@ -356,7 +401,10 @@ define hunter_think(game, h) as:
         if h.small == 1:
             # a grazer runs, so it goes nearer before it lunges at one
             near is near * 0.75
-        if dist < near and off < s.facing and off > 0.0 - s.facing and (may_open of [game, h]) == 1:
+        local clear is 1
+        if h.small == 1:
+            clear is 1 - (_cell_in_way of [game, h, want])
+        if dist < near and off < s.facing and off > 0.0 - s.facing and clear == 1 and (may_open of [game, h]) == 1:
             open_mouth of [game, h, s.windup, s.lock]
         elif dist > s.lose or h.chased > s.chase:
             end_hunt of [game, h]

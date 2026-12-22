@@ -114,6 +114,10 @@ define story_tick(story, game) as:
             story.news_t is 0
         elif w == "beaten":
             _headline of [story, "It is small enough to swallow. Eat it!"]
+            story.news_t is 0
+        elif w == "won":
+            # the sentence has done its work
+            story.head_t is min of [story.head_t, 24]
         elif w == "kin_died":
             _news of [story, f"{name_in of [story, e.n]} is gone."]
         elif w == "kin_left":

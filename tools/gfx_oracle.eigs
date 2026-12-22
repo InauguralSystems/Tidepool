@@ -1,7 +1,8 @@
 # What a player really sees: one staged moment, painted by the graphics
-# library, and the colours read back from the window. Run by gfx_oracle.sh
-# with a hidden window. (That screens fit and nothing overlaps is checked
-# without a window, in test_screens.eigs.)
+# library, and the colours read back from the window; then every creature alone
+# on black, and how big it is in pixels against how big the rules say it is.
+# Run by gfx_oracle.sh with a hidden window. (That screens fit and nothing
+# overlaps is checked without a window, in test_screens.eigs.)
 load_file of "src/all.eigs"
 
 W is 1024
@@ -73,7 +74,64 @@ c is colour_at of [snapper.px + 2.6, snapper.py]
 expect of ["its lane is warm water", c, c[0] > water[0] + 30 and c[0] - water[0] > c[2] - water[2] + 20]
 beside is colour_at of [snapper.px + 2.6, snapper.py + snapper.r + 0.5]
 expect of ["and only as wide as the mouth", beside, (abs of (beside[0] - water[0])) < 25]
+
+# ---- as big as it bites ------------------------------------------------
+# Alone on black, looking to the right. In radii of the rules: how far it
+# reaches in front of its middle, and the radius of a disc of the same area.
+define painted(e, paint) as:
+    draw_rect of [0, 0, W, H, 0, 0, 0, 255]
+    paint of e
+    local x0 is round of (screen_x of e.px)
+    local y0 is round of (screen_y of e.py)
+    local r is e.r * _cam.k
+    local step is max of [1, floor of (r / 20)]
+    local most is ceil of (r * 2.2 / step)
+    local front is 0
+    local area is 0
+    for i in range of (2 * most + 1):
+        for j in range of (2 * most + 1):
+            local x is (i - most) * step
+            local y is (j - most) * step
+            local p is gfx_read of [x0 + x, y0 + y]
+            if p[0] + p[1] + p[2] > 150:
+                area is area + step * step
+                if (abs of y) < r * 0.15:
+                    front is max of [front, x]
+    return [front / r, (sqrt of (area / PI)) / r]
+
+sizes is {"seen": 0}
+define expect_size(what, s, front, area) as:
+    sizes.seen is sizes.seen + 1
+    local said is f"{what}: reaches {round of (s[0] * 100)} percent of its radius to the front, area of {round of (s[1] * 100)}"
+    if s[0] >= front[0] and s[0] <= front[1] and s[1] >= area[0] and s[1] <= area[1]:
+        print of f"  {said}"
+    else:
+        print of f"GFX ORACLE MISMATCH: {said}"
+        append of [failed, what]
+
+# whatever can bite must not look smaller than it is, and not much bigger
+for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
+    for open in [0.0, 1.0]:
+        h is new_hunter of [game, kind, me.px, me.py]
+        h.ang is 0.0
+        lay_links of h
+        dict_set of [_view.gape, f"{h.id}", open]
+        expect_size of [f"{KIND_NAMES[kind]}, mouth at {open}", painted of [h, _draw_one_hunter], [0.95, 2.0], [0.85, 1.35]]
+h is new_hunter of [game, LEVIATHAN, me.px, me.py]
+h.ang is 0.0
+lay_links of h
+h.state is WINDUP
+expect_size of ["leviathan", painted of [h, _draw_one_hunter], [0.8, 1.3], [0.85, 1.6]]
+# and your own line must not look smaller: what seems to touch you has missed
+for bar in [5.0, 100.0]:
+    me.bar is bar
+    me.r is cell_radius of bar
+    me.ang is 0.0
+    me.safe is 0
+    _view.tails is {}
+    expect_size of [f"you, with a bar of {bar}", painted of [me, (c) => _draw_cell of [c, "me"]], [1.0, 1.4], [1.0, 1.7]]
+assert of [sizes.seen == 15, "every creature that bites, and you, was measured"]
 gfx_close of null
 if (len of failed) > 0:
     exit of 1
-print of "GFX ORACLE PASS: every colour means what it should"
+print of "GFX ORACLE PASS: every colour means what it should, and every body is as big as it bites"

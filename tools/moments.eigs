@@ -29,6 +29,7 @@ define _quiet(app, water) as:
         game.events is []
     app.story.head_t is 0
     app.story.news_t is 0
+    app.guide.now is ""
     app.soon is 0
     game.me.bar is 72.0
     game.me.safe is 0
@@ -47,9 +48,7 @@ define _hunter_at(app, kind, dx, dy) as:
     local me is game.me
     local h is new_hunter of [game, kind, wrap_coord of [me.px + dx, WORLD_W], wrap_coord of [me.py + dy, WORLD_H]]
     h.ang is atan2 of [0.0 - dy, 0.0 - dx]
-    for i in range of (len of h.links):
-        local back is h.r * TAIL_BACK + i * BOSS_GAP
-        h.links[i] is [wrap_coord of [h.px - (cos of h.ang) * back, WORLD_W], wrap_coord of [h.py - (sin of h.ang) * back, WORLD_H]]
+    lay_links of h
     append of [game.hunters, h]
     start_hunt of [h, me, 0]
     return h
@@ -110,6 +109,7 @@ define _at_tired(app) as:
         local a is i * TAU / (len of kinds)
         local h is _hunter_at of [app, kinds[i], (cos of a) * 5.6, (sin of a) * 4.6]
         h.ang is a
+        lay_links of h
         set_state of [h, TIRED]
     _run of [app, 14]
 define _at_bitten(app) as:

@@ -34,8 +34,8 @@ define check_lane(g, h) as:
     loop while h.state == WINDUP and h.t <= h.windup - h.lock:
         tick_unhurt of g
     draw_now of g
-    local lanes is drawn of "lane"
-    assert of [(len of lanes) == 1, f"{name}: an open mouth shows one lane"]
+    local lanes is drawn of "lane_set"
+    assert of [(len of lanes) == 1 and (len of (drawn of "lane")) == 0, f"{name}: once its aim has stopped, an open mouth shows one lane, and it is pale"]
     local lane is lanes[0]
     local ex is (cos of lane[4]) * lane[2] * 0.5
     local ey is (sin of lane[4]) * lane[2] * 0.5
@@ -97,6 +97,46 @@ loop while h.state != LUNGE:
     tick_unhurt of g
 assert of [(far_off of [rings[0][0], rings[0][1], screen_x of h.px, screen_y of h.py]) < 0.1, "jelly: and lies where it will sting"]
 print of "  rings: ok"
+
+# ---- the crossing ------------------------------------------------------
+# From the first warning until the giant has swum past, its lane is there: from
+# its head on, as wide as it is, as far as it will go. In every direction: the
+# lane reaches further back than half the pool is high, and the pool wraps.
+frames is 0
+seen_it is 0
+for way in [0.2, 1.5, 3.0, -1.7]:
+    g is empty_pool of SWEEP_WATER
+    # the first one passes beside you, the others come straight at you
+    g.sweeps is 1
+    g.sweep_wait is 1
+    game_tick of g
+    g.sweep.ang is way
+    view_reset of g
+    loop while g.sweep != null:
+        s is g.sweep
+        left is SWEEP_REACH - s.along
+        # it takes a second to come up, and there is nothing left of it at the end
+        if s.t > 30 and s.t % 3 == 0 and left > 2.0:
+            draw_now of g
+            lanes is drawn of "lane"
+            if s.t > SWEEP_WARNING:
+                lanes is drawn of "lane_set"
+            assert of [(len of lanes) == 1, f"the lane of the crossing is there {s.t} ticks after the warning"]
+            lane is lanes[0]
+            assert of [(abs of (lane[3] * 60 / 64 / _cam.k - 2.0 * LEVI_R[SWEEP_WATER])) < 0.1, "as wide as the giant"]
+            assert of [(abs of (lane[2] / _cam.k - left)) < 0.1, "and as long as the way it still has to go"]
+            mid is (s.along + SWEEP_REACH) * 0.5 * _cam.k
+            assert of [(far_off of [lane[0], lane[1], (screen_x of s.px) + (cos of way) * mid, (screen_y of s.py) + (sin of way) * mid]) < 0.1, f"and it lies where the giant will swim ({s.t} ticks after the warning, direction {way})"]
+            frames is frames + 1
+            head is drawn of "levi2"
+            if (len of head) == 1:
+                seen_it is seen_it + 1
+                hx is head[0][0] + (cos of way) * left * _cam.k * 0.5
+                hy is head[0][1] + (sin of way) * left * _cam.k * 0.5
+                assert of [(far_off of [hx, hy, lane[0], lane[1]]) < 0.1, "and it begins at its head"]
+        tick_unhurt of g
+assert of [frames > 4 * SWEEP_WARNING / 3 and seen_it > 100, f"the warning and the crossing were both drawn ({frames}, {seen_it})"]
+print of f"  the crossing, {frames} frames in four directions: ok"
 
 # ---- nobody looking changes nothing ------------------------------------
 # The same pool twice: once as the program runs it, with the camera, the

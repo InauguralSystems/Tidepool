@@ -14,6 +14,7 @@
 #
 # To judge a change (what each prints is explained at the top of its tool):
 #   make moments  a picture of each moment of the game (MOMENTS="ring cards" for a few)
+#   make art-sheet  the painted pictures side by side (ART="snap title" for a few)
 #   make playtest scripted players play whole runs (PLAY="--pilot casual --depth 3")
 #   make cost     how long a frame takes on this machine (COST="--window 1366x768")
 #   make sounds   every sound as a WAV file, to listen to
@@ -31,7 +32,7 @@ PLAY    ?= --pilot steady --runs 40
 COST    ?=
 FAULTS  ?= $(basename $(notdir $(wildcard tools/faults/*.py)))
 
-.PHONY: all build test lint run shot art gfx-oracle acceptance clean help moments playtest cost sounds faults
+.PHONY: all build test lint run shot art art-sheet gfx-oracle acceptance clean help moments playtest cost sounds faults
 .DEFAULT_GOAL := help
 
 # Always (re)build the hosted EigenScript binary.
@@ -66,6 +67,10 @@ art: | $(EIG)
 	@mkdir -p assets/sprites
 	"$(EIG)" tools/bake_art.eigs $(ART)
 
+# The same pictures side by side, each over its name. Needs python3-PIL.
+art-sheet:
+	python3 tools/art_sheet.py art.png $(ART)
+
 moments: | $(EIG)
 	tools/moments.sh "$(EIG)" moments.png $(MOMENTS)
 
@@ -91,7 +96,7 @@ gfx-oracle: | $(EIG)
 acceptance: lint test gfx-oracle
 
 clean:
-	rm -f *.log moments.png
+	rm -f *.log moments.png art.png
 	rm -rf saves sounds
 
 help:
@@ -104,6 +109,6 @@ help:
 	@echo "  make art     repaint the pictures in assets/sprites (ART=\"snap title\" for a few)"
 	@echo "  make -f Makefile gfx-oracle  verify renderer structure and a real Xvfb frame"
 	@echo "  make acceptance lint + headless tests + gfx oracle (CI contract)"
-	@echo "  make moments make playtest make cost make sounds make faults"
+	@echo "  make moments make art-sheet make playtest make cost make sounds make faults"
 	@echo "               to judge a change; see the top of the Makefile"
 	@echo "  make clean   remove saves/ and *.log"

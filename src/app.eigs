@@ -15,13 +15,17 @@
 # ticks of play between dividing and the choice, and between dying and the end
 PART_AFTER is 50
 END_AFTER is 100
+# The first time you are told about a lunge, a ring or a tail, the pool moves at
+# a third of its speed for this many ticks, so that you can read it and do it.
+SLOW_FIRST is 120
+SLOW_FOR is ["lunge", "ring", "tail"]
 
 # minds are the snapshots of the trained mind (load_minds); every cell of your
 # line is born with the last of them. The first pool you swim in is number
 # `seed`; the one behind the title is the one before it.
 define new_app(seed, record, minds) as:
     local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
-    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 2, "game": null, "who": "auto", "line": line, "young": minds, "pick": 0, "mind": null, "minds": {}, "dashed": 0, "keys": {}, "mouse": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "over": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 2, "game": null, "who": "auto", "line": line, "young": minds, "pick": 0, "mind": null, "minds": {}, "dashed": 0, "keys": {}, "mouse": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "slow": 0, "over": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
     app_start of [app, "auto"]
     app_goto of [app, "title"]
     return app
@@ -80,8 +84,10 @@ define app_start(app, who) as:
     app.grown is 0
     app.soon is 0
     app.stop is 0
+    app.slow is 0
     app.over is 0
     app.best is ""
+    app.guide.now is ""
     view_reset of app.game
     app_goto of [app, "play"]
 
@@ -246,7 +252,9 @@ define app_tick(app) as:
         if app.stop > 0:
             app.stop is app.stop - 1
         else:
-            _app_play of [app, game]
+            app.slow is max of [0, app.slow - 1]
+            if app.slow % 3 == 0:
+                _app_play of [app, game]
     elif app.screen == "part" or app.screen == "end":
         update_particles of null
 
@@ -280,6 +288,8 @@ define _app_play(app, game) as:
     _app_follow of [app, game]
     if app.who == "you":
         guide_tick of [app.guide, game]
+        if list_contains of [SLOW_FOR, app.guide.fresh]:
+            app.slow is SLOW_FIRST
     for e in game.events:
         append of [app.events, e]
         if e.what == "divided":

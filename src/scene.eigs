@@ -74,13 +74,17 @@ define toss() as:
     return _dice.s / 1000003.0
 
 # ---- water -------------------------------------------------------------
-# A colour laid over the pool for each water: it gets deeper as you grow.
-WATER_TINTS is [[0, 0, 0, 0], [6, 20, 52, 46], [18, 14, 60, 74], [30, 8, 46, 98], [6, 4, 16, 128]]
+# From the bottom up: the colour of this water (each has its own picture), then
+# whatever swims far below, then the light and the dust in the water between.
+define draw_pool(water) as:
+    draw_blend_mode of "alpha"
+    draw_image of [_sprites[f"pool{water}"].img, 0, 0, _cam.w, _cam.h, 255, 0]
 
-define _tile_web(size, ox, oy, alpha) as:
+# Fill the window with a picture that goes on over its edges.
+define _tile(name, size, ox, oy, alpha) as:
+    local img is _sprites[name].img
     local x0 is 0 - (floor of ((ox % size + size) % size))
     local y is 0 - (floor of ((oy % size + size) % size))
-    local img is _sprites.web.img
     loop while y < _cam.h:
         local x is x0
         loop while x < _cam.w:
@@ -88,35 +92,18 @@ define _tile_web(size, ox, oy, alpha) as:
             x is x + size
         y is y + size
 
-define draw_water(frame, water) as:
-    local w is _cam.w
-    local h is _cam.h
-    draw_blend_mode of "alpha"
-    draw_image of [_sprites.pool.img, 0, 0, w, h, 255, 0]
-    local tint is WATER_TINTS[water]
-    if tint[3] > 0:
-        draw_rect of [0, 0, w, h, tint[0], tint[1], tint[2], tint[3]]
-    # light through the surface: two webs sliding over each other
+# Two webs of light that slide over each other, and dust at two depths: how you
+# see that you are moving.
+define draw_light(frame, water) as:
     local cx is _cam.x * _cam.k
     local cy is _cam.y * _cam.k
     local size is _cam.base / 40.0 * _cam.zoom
     draw_blend_mode of "add"
-    _tile_web of [floor of (980 * size), cx * 0.35 + frame * 0.22, cy * 0.35 - frame * 0.12, 74 - 9 * water]
-    _tile_web of [floor of (1380 * size), cx * 0.62 - frame * 0.30, cy * 0.62 + frame * 0.18, 50 - 6 * water]
+    _tile of ["web", floor of (1180 * size), cx * 0.35 + frame * 0.22 + 300, cy * 0.35 - frame * 0.12, 92 - 8 * water]
+    _tile of ["web", floor of (660 * size), cx * 0.62 - frame * 0.30, cy * 0.62 + frame * 0.18, 176 - 20 * water]
+    _tile of ["dust0", floor of (420 * size), cx * 0.50 + frame * 0.10, cy * 0.50 + frame * 0.05, 210]
+    _tile of ["dust1", floor of (560 * size), cx * 0.92 - frame * 0.15, cy * 0.92 + frame * 0.07, 235]
     draw_blend_mode of "alpha"
-
-# Motes at three depths: how you see that you are moving.
-define draw_motes(frame) as:
-    local w is _cam.w + 40
-    local h is _cam.h + 40
-    local cx is _cam.x * _cam.k
-    local cy is _cam.y * _cam.k
-    for i in range of 45:
-        local depth is 0.35 + 0.30 * (i % 3)
-        local x is ((i * 211.0 + 23.0 - cx * depth + (sin of (i * 1.1 + frame * 0.015)) * 5.0) % w + w) % w
-        local y is ((i * 137.0 + 41.0 - cy * depth + (cos of (i * 0.9 + frame * 0.02)) * 5.0) % h + h) % h
-        local tw is 0.5 + 0.5 * (sin of (frame * 0.05 + i * 1.3))
-        draw_circle of [x - 20, y - 20, 0.8 + depth, 176, 232, 226, floor of (20 + 64 * tw * depth)]
 
 # ---- particles ---------------------------------------------------------
 # A fixed pool in buffers. Each is a picture that drifts, slows and fades.
@@ -141,6 +128,10 @@ define spawn_burst(pic, x, y, count, speed, life, size) as:
         local a is (toss of null) * TAU
         local v is speed * (0.35 + 0.65 * (toss of null))
         spawn_particle of [pic, x, y, (cos of a) * v, (sin of a) * v, floor of (life * (0.6 + 0.4 * (toss of null))), size * (0.6 + 0.6 * (toss of null))]
+
+# a ring that spreads to `size` units and fades on the way
+define spawn_ring(pic, x, y, life, size) as:
+    spawn_particle of [pic, x, y, 0.0, 0.0, life, size]
 
 define clear_particles() as:
     for i in range of PARTICLES:
@@ -169,6 +160,9 @@ define draw_particles() as:
             if (on_screen of [x, y, r]) == 1:
                 if starts_with of [_ps.pic[i], "glow"]:
                     append of [lit, [_ps.pic[i], x, y, r * (0.5 + 0.5 * t), 230 * t]]
+                elif starts_with of [_ps.pic[i], "ring"]:
+                    local wide is r * (1.0 - t * t) * 48.0 / 20.0
+                    sprite_box of [_ps.pic[i], x, y, wide, wide, 0, floor of (240 * t)]
                 else:
                     sprite_box of [_ps.pic[i], x, y, r * 2, r * 2, i, floor of (230 * t)]
     if (len of lit) == 0:

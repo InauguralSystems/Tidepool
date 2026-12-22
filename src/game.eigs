@@ -85,6 +85,7 @@ define divide_cell(game, c) as:
         h.py is wrap_coord of [c.py + (torus_delta of [c.py, h.py, WORLD_H]) * 0.5, WORLD_H]
         h.r is h.r * 0.5
         h.links is h.links[:1]
+        lay_links of h
         # one that had been outgrown already is now a speck
         if h.state == FLEE:
             h.active is 0
@@ -133,6 +134,22 @@ define bear_kin(game, c) as:
     append of [game.kin, k]
     append of [game.cells, k]
     tell of [game, "kin_born", k.px, k.py, k.id]
+
+# A daughter never lies on top of you.
+define kin_gives_way(game) as:
+    local me is game.me
+    for k in game.kin:
+        local dx is torus_delta of [me.px, k.px, WORLD_W]
+        local dy is torus_delta of [me.py, k.py, WORLD_H]
+        local d is sqrt of (dx * dx + dy * dy)
+        local short is me.r + k.r + KIN_ROOM - d
+        if short > 0.0:
+            if d < 0.001:
+                dx is 0.0 - (cos of me.ang)
+                dy is 0.0 - (sin of me.ang)
+                d is 1.0
+            k.px is wrap_coord of [k.px + dx / d * short * KIN_YIELDS, WORLD_W]
+            k.py is wrap_coord of [k.py + dy / d * short * KIN_YIELDS, WORLD_H]
 
 # She swims off, out of your sight, and nothing in this pool touches her.
 define _leavers_tick(game) as:
@@ -214,6 +231,7 @@ define _tick(game) as:
         cell_swim of [game, c]
         eddy_carries of [game, c]
         eat_plants of [game, c]
+    kin_gives_way of game
     turn_blooms of game
     regrow_plants of game
     meat_tick of game

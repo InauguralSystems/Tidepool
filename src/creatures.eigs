@@ -5,90 +5,83 @@
 # Every function takes screen pixels and plain values, so any screen can use
 # them: play, the title, the part cards. Nothing here reads the simulation.
 
-# baked radius of each family of pictures, in pixels
-SWIM_BAKED is 34.0
-HUNT_BAKED is 40.0
-GRAZ_BAKED is 18.0
+# How big each family of pictures was painted: the radius of a body, in pixels.
+# tools/bake_art.eigs paints by the numbers in this file.
+SWIM_BAKED is 44.0
+HUNT_BAKED is 56.0
+GRAZ_BAKED is 24.0
 LEVI_BAKED is 84.0
 LINK_BAKED is 62.0
-TUBE_HALF is 15.0
-TUBE_HIGH is 44.0
 
 # ---- tails -------------------------------------------------------------
-# A tail is a chain that trails behind the body: it remembers where the body
-# was, so a turn runs down it. Points are offsets from the body's centre, in
-# whatever unit the caller moves in.
-TAIL_POINTS is 11
-define tail_new(r, ang, long) as:
-    local t is {"x": buffer of TAIL_POINTS, "y": buffer of TAIL_POINTS, "beat": 0.0, "effort": 0.0}
-    for i in range of TAIL_POINTS:
-        local s is 0.0 - r * (0.95 + long * i / (TAIL_POINTS - 1))
-        t.x[i] is (cos of ang) * s
-        t.y[i] is (sin of ang) * s
-    return t
+# A swimmer's tail is three sections, each painted for every bend it can have,
+# so the tail is one smooth curve whatever it does. The first section turns
+# after the body and each after the one before it: a turn runs down the tail.
+#   TAIL_LONG   how long each is, in radii of the body
+#   TAIL_ROOT   how far behind the middle of the body it begins
+#   TAIL_BENDS  how many pictures there are to each side of the straight one,
+#               each bent TAIL_STEP more than the last
+TAIL_LONG is [1.35, 1.50, 1.70]
+TAIL_ROOT is 0.95
+TAIL_BENDS is 9
+TAIL_STEP is 0.14
+# how far a stroke swings each section, and how much later than the one before
+TAIL_SWING is [0.10, 0.26, 0.42]
+TAIL_LATER is 1.25
 
-# One step: the body moved by dx, dy and now faces ang.
-define tail_step(t, dx, dy, ang, r, long, effort) as:
+for who in ["me", "kin"]:
+    for i in range of (3 * (2 * TAIL_BENDS + 1)):
+        append of [SPRITE_NAMES, f"{who}_tail{i % 3}_{floor of (i / 3)}"]
+
+define tail_new(ang) as:
+    return {"a": [ang, ang, ang], "beat": 0.0, "effort": 0.0}
+
+# One step of a body that looks along ang and moves at vx, vy.
+define tail_step(t, ang, vx, vy, r, effort) as:
     t.effort is t.effort + (effort - t.effort) * 0.12
     t.beat is t.beat + 0.10 + 0.24 * t.effort
-    local xs is t.x
-    local ys is t.y
-    local step is r * long / (TAIL_POINTS - 1)
-    local ux is 0.0 - (cos of ang)
-    local uy is 0.0 - (sin of ang)
-    xs[0] is ux * r * 0.95
-    ys[0] is uy * r * 0.95
-    for k in range of (TAIL_POINTS - 1):
-        local i is k + 1
-        local ex is xs[i] - dx - xs[k]
-        local ey is ys[i] - dy - ys[k]
-        local l is max of [1.0e-6, sqrt of (ex * ex + ey * ey)]
-        # partly along the last piece: stiff near the body, loose at the tip
-        local stiff is 0.42 * (1.0 - k / TAIL_POINTS)
-        ex is ex / l * (1.0 - stiff) + ux * stiff
-        ey is ey / l * (1.0 - stiff) + uy * stiff
-        l is max of [1.0e-6, sqrt of (ex * ex + ey * ey)]
-        ux is ex / l
-        uy is ey / l
-        xs[i] is xs[k] + ux * step
-        ys[i] is ys[k] + uy * step
+    # it trails behind where the body goes as well as where it looks
+    local ahead is atan2 of [(sin of ang) + vy * 0.07, (cos of ang) + vx * 0.07]
+    local run is (max of [3.0, sqrt of (vx * vx + vy * vy)]) * TICK / r
+    local a is t.a
+    for i in range of 3:
+        ahead is a[i] + (turn_of of (ahead - a[i])) * (min of [1.0, run / TAIL_LONG[i]])
+        a[i] is ahead
 
-# Draw it: `scale` turns the chain's unit into pixels, r is the body in pixels.
-define draw_tail(name, x, y, r, t, scale, thick, alpha) as:
-    local xs is t.x
-    local ys is t.y
-    local n is TAIL_POINTS
-    local px is buffer of n
-    local py is buffer of n
-    local swing is r * (0.10 + 0.24 * t.effort)
-    for i in range of n:
-        local a is max of [0, i - 1]
-        local b is min of [n - 1, i + 1]
-        local tx is xs[b] - xs[a]
-        local ty is ys[b] - ys[a]
-        local l is max of [1.0e-6, sqrt of (tx * tx + ty * ty)]
-        local q is i / (n - 1)
-        local w is swing * q * (sin of (t.beat - q * 4.4))
-        px[i] is x + xs[i] * scale - ty / l * w
-        py[i] is y + ys[i] * scale + tx / l * w
-    local i is n - 2
-    loop while i >= 0:
-        local dx is px[i] - px[i + 1]
-        local dy is py[i] - py[i + 1]
-        local q is (i + 0.5) / (n - 1)
-        local half is r * thick * (0.90 * (pow of [1.0 - q, 0.8]) + 0.13)
-        sprite_box of [name, (px[i] + px[i + 1]) * 0.5, (py[i] + py[i + 1]) * 0.5, (sqrt of (dx * dx + dy * dy)) * 1.55 + 2, max of [2.0, half * TUBE_HIGH / TUBE_HALF], atan2 of [dy, dx], alpha]
-        i is i - 1
+define draw_tail(who, x, y, r, ang, t, alpha) as:
+    local k is r / SWIM_BAKED
+    local ex is x - (cos of ang) * r * TAIL_ROOT
+    local ey is y - (sin of ang) * r * TAIL_ROOT
+    local along is ang
+    local parts is []
+    for i in range of 3:
+        local swing is TAIL_SWING[i] * (0.30 + t.effort) * (sin of (t.beat - TAIL_LATER * i))
+        # only the curve of the picture goes in steps; where it points does not
+        local most is TAIL_BENDS * TAIL_STEP
+        local bend is max of [0.0 - most, min of [most, (turn_of of (t.a[i] - along)) + swing]]
+        local n is round of (bend / TAIL_STEP)
+        local turn is along + bend * 0.5
+        local half is (bent_chord of [TAIL_LONG[i], bend]) * r * 0.5
+        local cx is (cos of turn) * half
+        local cy is (sin of turn) * half
+        append of [parts, [f"{who}_tail{i}_{n + TAIL_BENDS}", ex - cx, ey - cy, turn]]
+        ex is ex - cx * 2.0
+        ey is ey - cy * 2.0
+        along is along + bend
+    # the root lies on top
+    for i in range of 3:
+        local p is parts[2 - i]
+        sprite of [p[0], p[1], p[2], k, p[3], alpha]
 
 # ---- the swimmer and its kin -------------------------------------------
 # who is "me" or "kin"; look holds what it wears and what it is doing:
 #   parts   1 for each part it has, in the order of PART_NAMES
 #   gape 0..1, shut 1 with eyes closed, flash 0..1 lit white, alpha 0..255
-define draw_swimmer(who, x, y, r, ang, t, scale, look) as:
+define draw_swimmer(who, x, y, r, ang, t, look) as:
     local k is r / SWIM_BAKED
     local alpha is look.alpha
     local has is look.parts
-    draw_tail of [f"{who}_tail", x, y, r, t, scale, 0.25, alpha]
+    draw_tail of [who, x, y, r, ang, t, alpha]
     if has[FINS] > 0:
         local beat is 1.0 + (sin of (t.beat * 0.5)) * (0.5 + 0.5 * t.effort)
         sprite of [f"{who}_fins{(min of [2, floor of (beat * 1.5)])}", x, y, k, ang, alpha]
@@ -118,24 +111,44 @@ define draw_swimmer(who, x, y, r, ang, t, scale, look) as:
         draw_blend_mode of "alpha"
 
 # ---- hunters -----------------------------------------------------------
-# family is a name from FAMILY (view.eigs); gape 0..1, past a half the throat
-# is lit; tired 1 while it rests, with the soft spot on its tail alight
-# the stalk from a hunter to its soft spot: four pieces, thinner to the end
-define _draw_stalk(tube, x, y, r, ang, tail_x, tail_y, alpha) as:
-    local ax is x - (cos of ang) * r * 0.75
-    local ay is y - (sin of ang) * r * 0.75
+# The tail of a hunter runs from its body to its soft spot, which the rules put
+# where they want: one picture for every bend, stretched to reach it.
+#   where it begins behind the middle, half its width there and at the end, and
+#   how long it was painted, all in radii of the body
+STALKS is {"snap": [0.80, 0.34, 0.13, 0.70], "lanc": [0.90, 0.17, 0.10, 0.70], "angl": [0.86, 0.30, 0.11, 0.85], "eel": [0.80, 0.50, 0.13, 1.80], "jell": [0.60, 0.17, 0.10, 1.00], "shrk": [0.90, 0.30, 0.12, 0.90], "fry": [0.78, 0.30, 0.13, 0.85], "fryeel": [0.80, 0.50, 0.13, 1.80]}
+STALK_BENDS is 8
+STALK_STEP is 0.30
+for family in keys of STALKS:
+    for i in range of (2 * STALK_BENDS + 1):
+        append of [SPRITE_NAMES, f"{family}_tail{i}"]
+
+# the straight way between the ends of a piece this long, bent by so much
+define bent_chord(long, bend) as:
+    if bend == 0.0:
+        return long
+    return long * (sin of (bend * 0.5)) / (bend * 0.5)
+
+define _draw_stalk(family, x, y, r, ang, tail_x, tail_y, alpha) as:
+    local how is STALKS[family]
+    local ax is x - (cos of ang) * r * how[0]
+    local ay is y - (sin of ang) * r * how[0]
     local dx is ax - tail_x
     local dy is ay - tail_y
+    # it leaves the body straight behind it and ends at the soft spot
     local turn is atan2 of [dy, dx]
-    local long is (sqrt of (dx * dx + dy * dy)) * 0.25 * 1.6 + 2
-    for i in range of 4:
-        local q is (3.5 - i) / 4.0
-        local half is r * (0.16 + 0.30 * (1.0 - q))
-        sprite_box of [tube, ax - dx * q, ay - dy * q, long, half * TUBE_HIGH / TUBE_HALF, turn, alpha]
+    local n is round of (2.0 * (turn_of of (turn - ang)) / STALK_STEP)
+    n is max of [0 - STALK_BENDS, min of [STALK_BENDS, n]]
+    local name is f"{family}_tail{n + STALK_BENDS}"
+    local s is _sprites[name]
+    local k is r / HUNT_BAKED
+    local wide is (sqrt of (dx * dx + dy * dy)) / ((bent_chord of [how[3], n * STALK_STEP]) * HUNT_BAKED)
+    sprite_box of [name, (ax + tail_x) * 0.5, (ay + tail_y) * 0.5, s.w * wide, s.h * k, turn, alpha]
 
+# family is a name from FAMILY (view.eigs); gape 0..1, past a half the throat
+# is lit; tired 1 while it rests, with the soft spot on its tail alight
 define draw_hunter(family, x, y, r, ang, tail_x, tail_y, gape, tired, flash, alpha) as:
     local k is r / HUNT_BAKED
-    _draw_stalk of [f"{family}_tail", x, y, r, ang, tail_x, tail_y, alpha]
+    _draw_stalk of [family, x, y, r, ang, tail_x, tail_y, alpha]
     if tired == 1:
         sprite of ["bead1", tail_x, tail_y, r * 0.42 / 14.0, 0, alpha]
     else:
@@ -151,7 +164,10 @@ define draw_hunter(family, x, y, r, ang, tail_x, tail_y, gape, tired, flash, alp
 
 # The same creature once you have outgrown it: green, because it is food.
 define draw_outgrown(family, x, y, r, ang, tail_x, tail_y, alpha) as:
-    _draw_stalk of ["fry_tail", x, y, r, ang, tail_x, tail_y, alpha]
+    local tail is "fry"
+    if family == "eel":
+        tail is "fryeel"
+    _draw_stalk of [tail, x, y, r, ang, tail_x, tail_y, alpha]
     sprite of ["fry_bead", tail_x, tail_y, r * 0.30 / 14.0, 0, alpha]
     sprite of [f"fry_{family}", x, y, r / HUNT_BAKED, ang, alpha]
 
@@ -159,8 +175,42 @@ define draw_grazer(x, y, r, ang, tick, alpha) as:
     sprite of [f"graz{(floor of (tick / 9)) % 2}", x, y, r / GRAZ_BAKED, ang, alpha]
 
 # ---- the leviathan -----------------------------------------------------
-# links runs from the head backwards: [[x, y, r], ...] in pixels. awake 0..2.
-define draw_leviathan(x, y, r, ang, links, awake, alpha) as:
+# An arm rooted at x, y that reaches along `turn` and curls to one side. The
+# numbers are the way from its root to the middle of its picture, in radii.
+ARM_X is 1.06
+ARM_Y is 0.34
+define _draw_arm(dress, way, x, y, r, turn, alpha) as:
+    local ct is cos of turn
+    local st is sin of turn
+    local name is f"{dress}_arm0"
+    local dy is ARM_Y * r
+    if way < 0:
+        name is f"{dress}_arm1"
+        dy is 0.0 - dy
+    local dx is ARM_X * r
+    sprite of [name, x + ct * dx - st * dy, y + st * dx + ct * dy, r / LEVI_BAKED, turn, alpha]
+
+# Where its arms grow, how far each leans away from where it looks, how long it
+# is, and which way it curls: 1 forwards, -1 backwards.
+LEVI_ARMS is [[0.46, 0.62, 1.05, 0.92, 1], [-0.05, 0.80, 1.62, 1.05, -1], [-0.55, 0.84, 2.15, 0.95, -1]]
+define _draw_arms(dress, x, y, r, ang, sway, alpha) as:
+    local ca is cos of ang
+    local sa is sin of ang
+    for i in range of (len of LEVI_ARMS):
+        local m is LEVI_ARMS[i]
+        for side in [-1, 1]:
+            local rx is m[0] * r
+            local ry is m[1] * r * side
+            local lean is (m[2] + 0.13 * (sin of (sway + i * 1.7 + side))) * side
+            _draw_arm of [dress, 0 - side * m[4], x + ca * rx - sa * ry, y + sa * rx + ca * ry, r * m[3], ang + lean, alpha]
+
+# links runs from the head backwards: [[x, y, r], ...] in pixels. face is the
+# picture of the head; dress "levi" near you and "deep" far below; sway goes on
+# with time.
+# Its horns and pincers stick out of the circle it bites with, so the head is
+# painted a little smaller.
+HEAD_SHOWN is 0.9
+define draw_leviathan(dress, face, x, y, r, ang, links, sway, alpha) as:
     local i is (len of links) - 1
     loop while i >= 0:
         local p is links[i]
@@ -169,14 +219,20 @@ define draw_leviathan(x, y, r, ang, links, awake, alpha) as:
         if i > 0:
             ahead_x is links[i - 1][0]
             ahead_y is links[i - 1][1]
-        sprite of ["levi_link", p[0], p[1], p[2] / LINK_BAKED, atan2 of [ahead_y - p[1], ahead_x - p[0]], alpha]
+        if (on_screen of [p[0], p[1], p[2] * 2]) == 1:
+            sprite of [f"{dress}_link", p[0], p[1], p[2] / LINK_BAKED, atan2 of [ahead_y - p[1], ahead_x - p[0]], alpha]
         i is i - 1
-    sprite of [f"levi{awake}", x, y, r / LEVI_BAKED, ang, alpha]
+    local head is r * HEAD_SHOWN
+    _draw_arms of [dress, x, y, head, ang, sway, alpha]
+    sprite of [face, x, y, head / LEVI_BAKED, ang, alpha]
 
 # ---- marks in the water ------------------------------------------------
 # the lane a lunge will take, from x, y towards ang
-define draw_lane(x, y, ang, long, half, alpha) as:
-    sprite_box of ["lane", x + (cos of ang) * long * 0.5, y + (sin of ang) * long * 0.5, long, half * 2.0 * 64 / 60, ang, alpha]
+define draw_lane(x, y, ang, long, half, set, alpha) as:
+    local pic is "lane"
+    if set == 1:
+        pic is "lane_set"
+    sprite_box of [pic, x + (cos of ang) * long * 0.5, y + (sin of ang) * long * 0.5, long, half * 2.0 * 64 / 60, ang, alpha]
 
 # the ring a sting will fill; the bright edge is STING_BAKED pixels out
 STING_BAKED is 120.0

@@ -33,9 +33,7 @@ define plant_at(g, i, dx, dy) as:
 define hunter_at(g, kind, dx, dy, ang, state) as:
     local h is new_hunter of [g, kind, wrap_coord of [g.me.px + dx, WORLD_W], wrap_coord of [g.me.py + dy, WORLD_H]]
     h.ang is ang
-    # its tail behind it
-    for i in range of (len of h.links):
-        h.links[i] is [wrap_coord of [h.px - (cos of ang) * 1.2 * (i + 1), WORLD_W], wrap_coord of [h.py - (sin of ang) * 1.2 * (i + 1), WORLD_H]]
+    lay_links of h
     h.state is state
     h.lunges is 9
     append of [g.hunters, h]

@@ -153,11 +153,12 @@ define flown_by(who_) as:
 
 for q in [[1, 0], [2, 3], [3, 9]]:
     play of [q[0], q[1], 3000, masher]
-# then whole runs, until everything that can happen has happened
+# then whole runs, until everything that can happen has happened, and one was
+# won and one was lost
 runs is 0
 wins is 0
 quiet is KNOWN
-loop while (len of quiet) > 0 and runs < 14:
+loop while ((len of quiet) > 0 or wins == 0 or wins == runs) and runs < 14:
     who_ is [EXPERT, SPIKY, RECKLESS][runs % 3]
     g is play of [37 + runs, [0, 4, 4][runs % 3], 24000, flown_by of who_]
     runs is runs + 1

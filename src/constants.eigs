@@ -140,7 +140,6 @@ BOLT is 8
 FLEE is 9
 
 HUNTER_R is 1.05
-TAIL_BACK is 1.15
 TAIL_SPOT is 0.6
 # how far past its skin a cell can bite a tail
 TAIL_REACH is 1.15
@@ -244,6 +243,10 @@ LEASH_NEAR is 5.0
 # fully after as much again
 HOME_NEAR is 5.0
 HOME_FULL is 5.0
+# How far apart you and your daughter are kept, skin to skin, and how much of
+# what is missing she gives way in a tick. You never give way.
+KIN_ROOM is 0.3
+KIN_YIELDS is 0.3
 
 PI is pi of null
 TAU is 2.0 * PI

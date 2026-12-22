@@ -3,7 +3,9 @@
 # Tidepool: what to tell a new player, and when
 # ============================================================
 # One sentence at a time, at the moment it is useful, until it has been used
-# or shown long enough. What has been learned is kept between runs.
+# or shown long enough. What has been learned is kept between runs. A sentence
+# stays long enough to be read, so each says what is always true, not only what
+# was true at the moment it came up.
 
 # The order is the priority: the first one that applies is shown.
 #   ticks   how long a hint may be shown in all before it counts as learned
@@ -11,20 +13,26 @@ GUIDE is []
 define _hint(id, ticks, text) as:
     append of [GUIDE, {"id": id, "ticks": ticks, "text": text}]
 _hint of ["sweep", 1200, "The leviathan is coming. Get out of its lane."]
-_hint of ["ring", 420, "It stings everything inside that ring. Get out of it."]
-_hint of ["lunge", 420, "That mouth lunges down its lane. SPACE dashes aside."]
-_hint of ["tail", 600, "It is tired. Bite the glowing tail."]
+_hint of ["ring", 420, "A jelly stings everything inside its ring. Get out of it."]
+_hint of ["lunge", 420, "An open mouth lunges down its lane. SPACE dashes aside."]
+_hint of ["tail", 600, "When it is tired its tail glows. Bite the tail."]
 _hint of ["show", 420, "Watch it hunt: it opens, its lane turns pale, it lunges."]
-_hint of ["outgrown", 300, "You have outgrown it. Now it is food."]
+_hint of ["outgrown", 300, "What you have outgrown is green, and green is food."]
 _hint of ["full", 600, "You are full. E divides you now, and you grow two parts."]
-_hint of ["divide", 480, "E divides you in two halves and grows one part. Wait until you are full, and it is two."]
+_hint of ["divide", 480, "E divides you, and you grow one part. Fill all three pieces first, and you grow two."]
 _hint of ["boss", 600, "You are its size now. When it tires, bite its tail."]
 _hint of ["hunger", 600, "You are starving. Find green."]
 _hint of ["swim", 720, "WASD swims, or hold the left mouse button. Eat the green."]
 _hint of ["kin", 300, "Your daughter swims as you do. If you die, you go on as her."]
 
+# How many ticks a sentence stays, unless a more urgent one takes its place or
+# you have just done what it says.
+GUIDE_HOLD is 150
+
+# now is the id of the sentence to show, "" for none, and fresh the one that has
+# just come up for the first time: the program slows down so that it can be read
 define new_guide(learned) as:
-    return {"used": {}, "learned": learned, "now": ""}
+    return {"used": {}, "learned": learned, "now": "", "fresh": "", "held": 0}
 
 define guide_learned(guide, id) as:
     if not (list_contains of [guide.learned, id]):
@@ -71,6 +79,9 @@ define _guide_listens(guide, game) as:
             guide_learned of [guide, "tail"]
         elif e.what == "swallowed":
             guide_learned of [guide, "outgrown"]
+        elif e.what == "beaten":
+            guide_learned of [guide, "boss"]
+            guide_learned of [guide, "tail"]
         elif e.what == "divided":
             guide_learned of [guide, "divide"]
             if game.picks == 2:
@@ -83,21 +94,29 @@ define _guide_listens(guide, game) as:
             if n + 1 >= 5:
                 guide_learned of [guide, "swim"]
 
-# Once a tick. guide.now is the id of the hint to show, "" for none.
+define _guide_shows(guide, g) as:
+    local n is guide.used[g.id]
+    if n == null:
+        n is 0
+        guide.fresh is g.id
+    if guide.now != g.id:
+        guide.held is 0
+    guide.now is g.id
+    guide.held is guide.held + 1
+    dict_set of [guide.used, g.id, n + 1]
+    if n + 1 >= g.ticks:
+        guide_learned of [guide, g.id]
+
+# Once a tick.
 define guide_tick(guide, game) as:
     _guide_listens of [guide, game]
-    guide.now is ""
+    guide.fresh is ""
     for g in GUIDE:
         if not (list_contains of [guide.learned, g.id]):
-            if _guide_applies of [game, g.id]:
-                local n is guide.used[g.id]
-                if n == null:
-                    n is 0
-                dict_set of [guide.used, g.id, n + 1]
-                if n + 1 >= g.ticks:
-                    guide_learned of [guide, g.id]
-                guide.now is g.id
+            if (g.id == guide.now and guide.held < GUIDE_HOLD) or (_guide_applies of [game, g.id]):
+                _guide_shows of [guide, g]
                 return null
+    guide.now is ""
 
 define guide_text(guide) as:
     for g in GUIDE:

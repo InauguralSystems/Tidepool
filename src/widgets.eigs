@@ -19,15 +19,16 @@ INK_GREEN is [150, 246, 130]
 
 # One face at four sizes, for a window `scale` times the one the numbers were
 # chosen for. Without SDL2_ttf the numbers stay plain text scales.
+FONT is "assets/fonts/Quicksand-Bold.ttf"
 define ui_open_fonts(scale) as:
     ui_close_fonts of null
     _ui.scale is scale
     local path is env_get of "EIGS_GFX_FONT"
     if not path:
-        path is "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        path is FONT
     try:
-        for f in [["small", 12], ["body", 15], ["head", 22], ["title", 40]]:
-            local h is gfx_font_open of [path, max of [9, round of (f[1] * scale)]]
+        for f in [["small", 14], ["body", 17], ["head", 25], ["title", 44]]:
+            local h is gfx_font_open of [path, max of [11, round of (f[1] * scale)]]
             dict_set of [_ui, f[0], h]
             append of [_ui.owned, h]
     catch err:
@@ -109,6 +110,14 @@ define ui_wrap(text, face, w) as:
     if (len of line) > 0:
         append of [lines, line]
     return lines
+
+# Text in the middle, on as many lines of at most w pixels as it needs.
+# Returns where it ends, so that whatever comes next never runs into it.
+define ui_lines(cx, y, text, face, c, w) as:
+    for line in (ui_wrap of [text, face, w]):
+        ui_text_mid of [cx, y, line, face, c]
+        y is y + (gfx_text_height of face) + 1
+    return y
 
 # A dark glass panel with a thin lit edge.
 define ui_panel(x, y, w, h, c, lit) as:
