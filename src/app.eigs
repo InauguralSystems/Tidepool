@@ -31,7 +31,7 @@ SLOW_FOR is ["lunge", "ring", "tail"]
 # `seed`; the one behind the title is the one before it.
 define new_app(seed, record, minds) as:
     local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
-    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 2, "game": null, "who": "auto", "line": line, "young": minds, "pick": 0, "mind": null, "minds": {}, "keys": {}, "mouse": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 2, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "minds": {}, "keys": {}, "mouse": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
     app_start of [app, "auto"]
     app_goto of [app, "title"]
     return app
@@ -383,11 +383,10 @@ define _app_play(app, game) as:
     else:
         app.over is 0
 
-# The camera looks a little ahead of where you are going. Behind the title it
-# keeps the swimmer to the right of the menu.
+# Behind the title the camera keeps the swimmer to the right of the menu.
 define _app_follow(app, game) as:
     local me is game.me
     local aside is 0.0
     if app.screen == "title":
         aside is 0.16 * _cam.w / _cam.k
-    cam_glide of [me.px + me.vx * 0.22 - aside, me.py + me.vy * 0.22, 0.12]
+    cam_follow of [me, aside]

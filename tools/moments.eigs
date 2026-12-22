@@ -6,13 +6,18 @@
 #   make moments MOMENTS="ring cards"   just these
 #
 # Each entry of MOMENTS stages one moment in an app. The pictures come from
-# tools/moments_draw.eigs; test_screens.eigs checks the same moments at six
+# tools/moments_draw.eigs; test_screens.eigs checks the same moments at seven
 # window sizes. To add one, write a function that brings the app there and put
 # it in the list.
 
+# It is you who plays, so the pool does not wait for you.
+define _next(app) as:
+    app.idle is 0
+    app_tick of app
+
 define _run(app, ticks) as:
     for i in range of ticks:
-        app_tick of app
+        _next of app
 
 # You in the middle of a quiet stretch of this water, with nobody about.
 define _quiet(app, water) as:
@@ -78,7 +83,7 @@ define _at_show(app) as:
     app_start of [app, "you"]
     # the first hunter comes in after a grazer, and you see it lunge
     loop while app.game.shown == 0 and app.game.tick < 1200:
-        app_tick of app
+        _next of app
 define _at_snapper(app) as:
     _quiet of [app, 0]
     _opens of [app, SNAPPER, 3.4, -1.0, 26]
@@ -96,7 +101,7 @@ define _at_ring(app) as:
     _opens of [app, JELLY, 2.4, -1.2, 48]
 define _at_sting(app) as:
     _quiet of [app, 2]
-    _opens of [app, JELLY, 2.4, -1.2, 64]
+    _opens of [app, JELLY, 2.4, -1.2, HUNTER_SPECS[JELLY].windup + 2]
 define _at_sharks(app) as:
     _quiet of [app, 3]
     local other is _hunter_at of [app, SHARK, 5.5, 4.5]
@@ -149,10 +154,12 @@ define _at_cards(app) as:
 define _at_more(app) as:
     _at_cards of app
     app_press of [app, "part0"]
+# the second of two cards, when there were no more
 define _at_card(app) as:
-    _divided of [app, 0]
-    app.game.ate is [GREEN]
+    _divided of [app, 1]
+    app.game.ate is []
     _run of [app, PART_AFTER + 6]
+    app_press of [app, "part0"]
 define _at_cloud(app) as:
     _quiet of [app, 2]
     app.game.me.parts[POISON] is 1

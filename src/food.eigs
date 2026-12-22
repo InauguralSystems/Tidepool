@@ -7,19 +7,20 @@
 
 # ---- out of sight ------------------------------------------------------
 # Nothing that can hurt you may appear on the screen, whatever the shape of
-# the window, so new things are placed where this is 1.
-define unseen(game, x, y) as:
+# the window, so new things are placed where this is 1. `more` is by how much
+# something is bigger than a hunter.
+define unseen(game, x, y, more is 0.0) as:
     local dx is torus_delta of [game.me.px, x, WORLD_W]
     local dy is torus_delta of [game.me.py, y, WORLD_H]
-    if dx > UNSEEN_X or dx < 0.0 - UNSEEN_X or dy > UNSEEN_Y or dy < 0.0 - UNSEEN_Y:
+    if (abs of dx) > UNSEEN_X + more or (abs of dy) > UNSEEN_Y + more:
         return 1
     return 0
 
-define far_point(game) as:
+define far_point(game, more is 0.0) as:
     for k in range of 40:
         local x is rand_range_f of [0.0, WORLD_W]
         local y is rand_range_f of [0.0, WORLD_H]
-        if (unseen of [game, x, y]) == 1:
+        if (unseen of [game, x, y, more]) == 1:
             return [x, y]
     return [wrap_coord of [game.me.px + WORLD_W * 0.5, WORLD_W], wrap_coord of [game.me.py + WORLD_H * 0.5, WORLD_H]]
 
@@ -116,7 +117,7 @@ define eat_plants(game, c) as:
     local p is game.plants[near.index]
     if near.dist < reach:
         p.active is 0
-        feed_cell of [game, c, plant_worth of c, GREEN]
+        feed_cell of [game, c, PLANT_WORTH, GREEN]
         tell of [game, "ate_plant", p.px, p.py, c.id]
     else:
         local step is PLANT_PULL_SPEED * TICK / near.dist
@@ -250,7 +251,7 @@ define _grazer_roams(game, g) as:
 define spill_meat(game, x, y, count, worth, kind) as:
     for i in range of count:
         local a is rand_range_f of [0.0, TAU]
-        append of [game.meat, {"active": 1, "px": x, "py": y, "vx": (cos of a) * 4.5, "vy": (sin of a) * 4.5, "age": 0, "worth": worth, "kind": kind}]
+        append of [game.meat, {"active": 1, "px": wrap_coord of [x, WORLD_W], "py": wrap_coord of [y, WORLD_H], "vx": (cos of a) * 4.5, "vy": (sin of a) * 4.5, "age": 0, "worth": worth, "kind": kind}]
 
 define meat_tick(game) as:
     if (len of game.meat) == 0:

@@ -5,9 +5,9 @@
 # but a tool that would answer without looking is found out below.
 
 # what to start, and words from its last lines
-TRIES is [[["playtest", "--pilot", "steady", "--runs", "2", "--secs", "4", "--procs", "2", "--out", "a.csv"], "(2 runs in"], [["what_if", "BAR_DRAIN is [50.0, 0.6, 0.7, 0.8, 0.9]", "--", "tools/playtest.eigs", "--pilot", "steady", "--runs", "2", "--secs", "4"], "hunger 2"], [["compare_runs", "a.csv", "a.csv"], "2 games on the same seeds"], [["same_runs", "--secs", "4"], "pool 8 depth 9: 240 ticks"], [["dodge_window", "--kind", "snapper"], "\n       snapper"], [["lessons", "--secs", "2", "--times", "1"], "\nsteady "], [["cost", "--ticks", "20"], "\nwater 5 "], [["sounds", "wavs", "bite"], "1 sounds in wavs"], [["bake_art", "icon_dash"], "1 pictures in"]]
+TRIES is [[["playtest", "--pilot", "steady", "--runs", "2", "--secs", "4", "--procs", "2", "--out", "a.csv"], "(2 runs in"], [["what_if", "BAR_DRAIN is 50.0", "--", "tools/playtest.eigs", "--pilot", "steady", "--runs", "2", "--secs", "4"], "hunger 2"], [["compare_runs", "a.csv", "a.csv"], "2 games on the same seeds"], [["same_runs", "--secs", "4"], "pool 8 depth 9: 240 ticks"], [["dodge_window", "--kind", "snapper"], "\n       snapper"], [["lessons", "--secs", "2", "--times", "1"], "\nsteady "], [["cost", "--ticks", "20"], "\nwater 5 "], [["sounds", "wavs", "bite"], "1 sounds in wavs"], [["bake_art", "icon_dash"], "1 pictures in"]]
 # not started here, and why
-ELSEWHERE is {"gfx_oracle": "make gfx-oracle", "gameplay_shot": "make gfx-oracle", "moments": "needs a window; test_screens draws the same moments", "moments_draw": "test_screens", "gfx_layout": "test_screens", "gfx_cost": "test_screens", "stage": "test_rules", "run_stats": "test_run_stats", "options": "part of the tools above", "gfx_png": "part of bake_art", "gfx_paint": "part of bake_art"}
+ELSEWHERE is {"gfx_oracle": "make gfx-oracle", "gameplay_shot": "make gfx-oracle", "moments": "needs a window; test_screens draws the same moments", "moments_draw": "test_screens", "gfx_layout": "test_screens", "gfx_cost": "test_screens", "stage": "test_rules", "promises": "test_runs", "run_stats": "test_run_stats", "options": "part of the tools above", "gfx_png": "part of bake_art", "gfx_paint": "part of bake_art"}
 
 define start(words) as:
     local command is [exe_path of null, f"tools/{words[0]}.eigs"]
@@ -33,6 +33,23 @@ for file in found:
         assert of [list_contains of [known, file[0:(len of file) - 5]], f"tools/{file} is started here, or listed with a reason"]
 for name in known:
     assert of [list_contains of [found, f"{name}.eigs"], f"tools/{name}.eigs is there"]
+
+# the parts that are grown are those that were asked for
+define grown(how) as:
+    said_by of (["playtest", "--pilot", "expert", "--runs", "4", "--secs", "150", "--parts", how, "--out", "parts.csv"])
+    local rows is [split of [l, ","] for l in (split of [trim of (read_text of "parts.csv"), "\n"])]
+    local at_ is 0
+    loop while rows[0][at_] != "parts":
+        at_ is at_ + 1
+    return [r[at_] for r in rows[1:] if r[at_] != ""]
+q is grown of "off"
+assert of [(len of q) == 0, f"--parts off grows none ({q})"]
+q is grown of "jaw"
+assert of [(len of q) > 0 and (len of [w for w in q if w != "Jaw"]) == 0, f"--parts jaw grows that and no other ({q})"]
+q is grown of "jet,on"
+assert of [(len of [w for w in q if (index_of of [w, "Jet"]) >= 0]) > 0 and (len of [w for w in q if (index_of of [w, " "]) > 0]) > 0, f"--parts jet,on grows it and others ({q})"]
+r is start of (["playtest", "--parts", "wings"])
+assert of [r[0] == 2 and (index_of of [r[1], "no part is called wings"]) >= 0, f"and a part that is none is refused ({r[0]}, {r[1]})"]
 
 # the same game gives the same print, and the smallest change gives another
 before is said_by of (["same_runs", "--secs", "4"])

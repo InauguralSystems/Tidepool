@@ -38,35 +38,52 @@ h.windup is 1000
 for t in range of 60:
     game_tick of g
 assert of [g.me.bar > 79.0 and other.state == CHASE, "a hunter that only chases does not hurt"]
+# you see how you are doing by looking at yourself
+assert of [(abs of ((cell_radius of 0.0) - 0.5)) < 0.0001 and (abs of ((cell_radius of BAR_FULL) - 0.9)) < 0.0001, "a full cell is nearly twice as wide as an empty one"]
 print of "  a bite: ok"
 
 # ---- a lunge -------------------------------------------------------------
 # One habit beats every lunge in the game: when a mouth opens, swim out of its
-# lane by the nearer side, and dash about when the aim stops turning.
-# dash at the aim's last moment, a sixth of a second before it or after it; in
-# the deepest pools, when it stops or just before
+# lane, and dash about when the aim stops turning. Your next dash then takes you
+# to its tail in time. The hunter comes on at full speed, whatever you were
+# doing when it opened its mouth: dash at the aim's last moment, or a sixth of a
+# second before it or after it; in the deepest pools, when it stops or just
+# before.
 for q in LUNGES_OF:
     name is f"a {KIND_NAMES[q[0]]} (way {q[1]})"
     stood is 0
+    ignored is 0
     caught is 0
+    spare is 1000
     for dist in (distances of [q[0], q[1]]):
-        for moving in range of 3:
-            stood is stood + (lunged of [q[0], q[1], dist, moving, NEVER, 0])[0]
+        for m in range of (len of MOVING):
+            bit is (lunged of [q[0], q[1], dist, m, NEVER, 0])[0]
+            ignored is ignored + bit
+            if m == 0:
+                stood is stood + bit
             for when in [[-10, 0], [0, 0], [9, 0], [-5, 4], [0, 4]]:
-                r is lunged of [q[0], q[1], dist, moving, when[0], when[1]]
-                assert of [r[0] == 0, f"dashing {when[0]} ticks after the aim stops saves you from {name} (from {dist}, moving {moving}, depth {when[1]})"]
-                if when[0] == 0 and when[1] == 0:
+                r is lunged of [q[0], q[1], dist, m, when[0], when[1]]
+                assert of [r[0] == 0, f"dashing {when[0]} ticks after the aim stops saves you from {name} (from {dist}, a cell that {MOVING[m][0]}, depth {when[1]})"]
+                if when[0] == 0:
                     caught is caught + r[1]
-    assert of [stood >= 6, f"doing nothing does not save you from {name} ({stood} of 12 bitten)"]
-    assert of [caught == 12, f"and after the dash its tail can be reached ({name}, {caught} of 12)"]
+                    spare is min of [spare, r[2]]
+    assert of [stood == 4 and ignored >= 12, f"doing nothing does not save you from {name} (standing still {stood} of 4 bitten, in all {ignored} of 24)"]
+    assert of [caught == 48 and spare >= 10, f"after the dash there is time to reach its tail ({name}, {caught} of 48, {spare} ticks to spare)"]
 print of "  every lunge: leave the lane, dash as the aim stops, bite the tail: ok"
+# A snapper goes for where you are, so it is enough to swim on across its lane.
+# The others have learned where you will be.
+for q in [[SNAPPER, 0], [LANCER, 4], [EEL, 4], [SHARK, 2]]:
+    hits is sum of [(lunged of [q[0], 0, dist, 3, NEVER, 0])[0] for dist in (distances of [q[0], 0])]
+    assert of [hits >= q[1] and (hits > 0) == (q[1] > 0), f"a cell that swims straight on is bitten by every hunter but the snapper ({KIND_NAMES[q[0]]}, {hits} of 4)"]
 # the numbers behind it
 for s in [HUNTER_SPECS[k] for k in [SNAPPER, LANCER, ANGLER, EEL, SHARK]]:
     assert of [s.windup >= 30 and s.lock >= SECOND_LOCK and (s.second == 0 or s.second >= 30), "no aim is shorter than half a second"]
 
 # ---- a sting -------------------------------------------------------------
-# Swim straight away from it and dash, up to a third of a second
-# after the ring is drawn, even if you were swimming at it.
+# Swim straight away from it, beginning no later than a third of a second after
+# the ring is drawn, even if you were swimming at it. In the first pool and in
+# the gentle one that is enough; in the deepest, dash as well. `answers` is 0 for
+# nothing, 1 to swim, 2 to dash too.
 define stung(dist, speed, late, answers, depth) as:
     local g is empty_pool of [2, depth]
     local me is g.me
@@ -81,11 +98,11 @@ define stung(dist, speed, late, answers, depth) as:
             me.thr is 1.0
             me.wx is -1.0
             me.wy is 0.0
-        if h.state == WINDUP and h.t >= late and answers == 1:
+        if h.state == WINDUP and h.t >= late and answers > 0:
             me.wx is 1.0
             me.wy is 0.0
             me.thr is 1.0
-            if h.t == late:
+            if h.t == late and answers == 2:
                 me.dash is 1
         game_tick of g
         if (len of [e for e in g.events if e.what == "bitten"]) > 0:
@@ -93,11 +110,11 @@ define stung(dist, speed, late, answers, depth) as:
         if h.state == TIRED:
             return 0
     return 0
-for depth in [0, 8]:
+for q in [[GENTLE_DEPTH, 1], [0, 1], [8, 2]]:
     for dist in [0.9, 1.4, 2.0, 2.8]:
         for speed in [0.0, CELL_SPEED]:
-            assert of [(stung of [dist, speed, RING_SEEN, 1, depth]) == 0, f"there is time to leave a ring (from {dist}, at speed {speed}, depth {depth})"]
-            assert of [(stung of [dist, speed, RING_SEEN, 0, depth]) == 1, "whoever stays in it is stung"]
+            assert of [(stung of [dist, speed, RING_SEEN, q[1], q[0]]) == 0, f"there is time to leave a ring (from {dist}, at speed {speed}, depth {q[0]})"]
+            assert of [(stung of [dist, speed, RING_SEEN, 0, q[0]]) == 1, "whoever stays in it is stung"]
 print of "  a sting: ok"
 
 # ---- one threat at a time ----------------------------------------------
@@ -209,9 +226,9 @@ define bite_tail(kind, jaw) as:
     assert of [at_ > 0, "the tail of a tired hunter can be bitten"]
     return [g, h]
 r is bite_tail of [EEL, 0]
-assert of [r[1].hp == HUNTER_SPECS[EEL].hp - 1 and (len of r[0].meat) >= 1 and r[0].meat[0].kind == EEL, "it costs the hunter a life and gives you its meat"]
+assert of [r[1].hp == HUNTER_SPECS[EEL].hp - 1 and (len of r[0].meat) == 1 and r[0].meat[0].kind == EEL, "it costs the hunter a life and gives you its meat"]
 r is bite_tail of [EEL, 1]
-assert of [r[1].hp == HUNTER_SPECS[EEL].hp - 2, "a jaw bites twice as hard"]
+assert of [r[1].hp == HUNTER_SPECS[EEL].hp - 2 and (len of r[0].meat) == 2, f"a jaw bites twice as hard, and tears off twice as much ({r[1].hp}, {len of r[0].meat})"]
 r is bite_tail of [SNAPPER, 1]
 assert of [r[1].active == 0 and (len of r[0].meat) >= 3, "and what has no life left is gone, all but its meat"]
 # its soft spot stays behind it, however it turns and drifts
@@ -256,7 +273,7 @@ for t in range of 30:
     game_tick of g
 far is torus_delta of [x0, g.me.px, WORLD_W]
 assert of [far > 4.0 and far < 6.5, f"a dash carries you well past swimming ({far} units in half a second)"]
-assert of [(abs of (b0 - g.me.bar - DASH_COST - BAR_DRAIN[0] * 0.5)) < 0.05, "and costs two"]
+assert of [(abs of (b0 - g.me.bar - DASH_COST - BAR_DRAIN * 0.5)) < 0.05, "and costs two"]
 g.me.dash is 1
 game_tick of g
 assert of [(len of [e for e in g.events if e.what == "dash"]) == 0, "you cannot dash again at once"]
@@ -287,12 +304,20 @@ define dashes_in(ticks, part) as:
         n is n + (len of [e for e in g.events if e.what == "dash"])
     return n
 assert of [(dashes_in of [193, -1]) == 5 and (dashes_in of [193, COIL]) == 9, "a coil halves the wait between two dashes"]
+define dash_price(part) as:
+    local g is empty_pool of 0
+    if part >= 0:
+        g.me.parts[part] is 1
+    g.me.dash is 1
+    game_tick of g
+    return BAR_START - g.me.bar - BAR_DRAIN * TICK
+assert of [(abs of ((dash_price of -1) - DASH_COST)) < 0.0001 and (abs of ((dash_price of COIL) - DASH_COST * 0.5)) < 0.0001, f"and what a dash costs ({dash_price of COIL})"]
 print of "  a dash: ok"
 
 # ---- parts ------------------------------------------------------------
 # spikes, and a hide
-define bitten_with(part, facing) as:
-    local g is empty_pool of 1
+define bitten_with(part, facing, depth is 0) as:
+    local g is empty_pool of [1, depth]
     g.me.bar is 80.0
     if part >= 0:
         g.me.parts[part] is 1
@@ -302,15 +327,34 @@ define bitten_with(part, facing) as:
     h.windup is 20
     h.prey is g.me
     assert of [(tick_until of [g, 60, "bitten"]) > 0, "it bites"]
-    return [80.0 - g.me.bar, h]
+    return [80.0 - g.me.bar, h, len of [m for m in g.meat if m.kind == SNAPPER]]
 r is bitten_with of [-1, 1]
 assert of [(abs of (r[0] - BITE_COST)) < 0.5, f"a bite costs a third of a full bar ({r[0]})"]
 r is bitten_with of [HIDE, 1]
 assert of [r[0] > 22.0 and r[0] < 23.5, f"through a hide a third less ({r[0]})"]
-r is bitten_with of [SPIKES, 1]
-assert of [(abs of (r[0] - BITE_COST * SPIKE_SHARE)) < 0.5 and r[1].hp == HUNTER_SPECS[SNAPPER].hp - 1, f"spikes halve a bite you face, and hurt whoever bites ({r[0]})"]
-r is bitten_with of [SPIKES, 0]
-assert of [(abs of (r[0] - BITE_COST)) < 0.5 and r[1].hp == HUNTER_SPECS[SNAPPER].hp, "from behind they do nothing"]
+for depth in [0, 6]:
+    whole is BITE_COST + depth * DEEP_BITE
+    r is bitten_with of [SPIKES, 1, depth]
+    assert of [(abs of (r[0] - whole * 0.25)) < 0.5, f"with spikes a bite you face costs a quarter, in every pool ({r[0]} of {whole})"]
+    assert of [r[1].hp == HUNTER_SPECS[SNAPPER].hp - 1 and r[2] == 1, f"and tears a life and some meat out of whoever bites ({r[1].hp}, {r[2]})"]
+    r is bitten_with of [SPIKES, 0, depth]
+    assert of [(abs of (r[0] - whole)) < 0.5 and r[1].hp == HUNTER_SPECS[SNAPPER].hp and r[2] == 0, "from behind they do nothing"]
+# The red end of the bar is as long as what the next bite takes, whoever comes.
+for depth in [GENTLE_DEPTH, 0, 3]:
+    for hide in [0, 1]:
+        for q in [[0, SNAPPER], [2, JELLY], [SWEEP_WATER, SHARK], [SWEEP_WATER, LEVIATHAN], [BOSS_WATER, LEVIATHAN]]:
+            g is empty_pool of [q[0], depth]
+            g.me.parts[HIDE] is hide
+            g.me.bar is 95.0
+            if q[0] == SWEEP_WATER and q[1] == LEVIATHAN:
+                g.sweep is {"n": 9, "px": g.me.px, "py": g.me.py, "ang": 0.0, "t": SWEEP_WARNING, "along": -10.0}
+            else:
+                h is hunter_at of [g, q[1], 0.0, 0.0, 0.0, LUNGE]
+                h.lane_x is 1.0
+                h.px is wrap_coord of [g.me.px - h.r - 0.8, WORLD_W]
+            price is next_bite of [g, g.me]
+            assert of [(bar_pieces of [g, g.me])[1] == price, "the bar turns red where the next bite kills"]
+            assert of [(tick_until of [g, 60, "bitten"]) > 0 and (abs of (95.0 - g.me.bar - price)) < 0.6, f"and that is what a {KIND_NAMES[q[1]]} takes (depth {depth}, water {q[0] + 1}: {95.0 - g.me.bar}, not {price})"]
 # fins
 define swum_with(part) as:
     local g is empty_pool of 0
@@ -342,12 +386,15 @@ define plants_eaten(part) as:
         n is n + (len of [e for e in g.events if e.what == "ate_plant"])
     return n
 assert of [(plants_eaten of -1) == 0 and (plants_eaten of FILTER) >= 4, f"a filter draws in what you pass ({plants_eaten of -1} and {plants_eaten of FILTER} of 6)"]
-g is empty_pool of 0
-b0 is g.me.bar
-feed_cell of [g, g.me, plant_worth of g.me, GREEN]
-g.me.parts[FILTER] is 1
-feed_cell of [g, g.me, plant_worth of g.me, GREEN]
-assert of [g.me.bar == b0 + PLANT_WORTH + FILTER_WORTH, "and makes more of each plant"]
+define fed_by_a_plant(part) as:
+    local g is empty_pool of 0
+    if part >= 0:
+        g.me.parts[part] is 1
+    plant_at of [g, 0, 0.5, 0.0]
+    local at_ is tick_until of [g, 30, "ate_plant"]
+    assert of [at_ > 0, "a plant at your mouth is eaten"]
+    return g.me.bar - BAR_START + at_ * BAR_DRAIN * TICK
+assert of [(abs of ((fed_by_a_plant of -1) - PLANT_WORTH)) < 0.0001 and (fed_by_a_plant of -1) == (fed_by_a_plant of FILTER), "but a plant feeds you no more with it than without"]
 # poison
 g is empty_pool of 1
 g.me.parts[POISON] is 1
@@ -360,6 +407,25 @@ game_tick of g
 assert of [(len of g.clouds) == 1, "with poison a dash leaves a cloud"]
 at_ is tick_until of [g, 90, "poisoned"]
 assert of [at_ > 0 and h.state == TIRED and (len of g.clouds) == 0, "and the hunter that swims into it is tired"]
+# the same one is not tired by a second cloud, until ten seconds later
+for q in [[2, 1], [CLOUD_SICK - 2, 1], [CLOUD_SICK + 2, 2]]:
+    wait is q[0]
+    g is empty_pool of 1
+    h is hunter_at of [g, SNAPPER, -9.0, 0.0, 0.0, CHASE]
+    start_hunt of [h, g.me, 0]
+    tired is 0
+    for t in range of (wait + 1):
+        h.state is CHASE
+        h.t is 1
+        h.chased is 0
+        h.px is wrap_coord of [g.me.px - 9.0, WORLD_W]
+        h.py is g.me.py
+        if t == 0 or t == wait:
+            g.clouds is [{"px": h.px, "py": h.py, "t": 0}]
+        g.me.bar is 90.0
+        game_tick of g
+        tired is tired + (len of [e for e in g.events if e.what == "poisoned"])
+    assert of [tired == q[1], f"a cloud tires the same hunter again only after ten seconds ({wait} ticks, {tired} times)"]
 g is empty_pool of 1
 g.me.parts[POISON] is 1
 g.me.dash is 1
@@ -382,19 +448,29 @@ feed_cell of [g, g.me, 0.5, GRAZER]
 feed_cell of [g, g.me, 0.5, GRAZER]
 feed_cell of [g, g.me, 0.5, SNAPPER]
 feed_cell of [g, g.me, 0.5, SCRAPS]
-assert of [(len of g.ate) == 3, f"each kind counts once, and your own scraps never do ({g.ate})"]
+assert of [g.ate == [GREEN, GRAZER, SNAPPER], f"each kind counts once, and your own scraps never do ({g.ate})"]
+feed_cell of [g, g.me, 0.5, GREEN]
+assert of [g.ate == [GRAZER, SNAPPER, GREEN], f"the one you ate last is the first card ({g.ate})"]
+feed_cell of [g, g.me, 0.5, SNAPPER]
+assert of [(len of [e for e in g.events if e.what == "tasted"]) == 3, "and only the first taste of each is news"]
 g.me.bar is 90.0
 g.me.divide is 1
 game_tick of g
 assert of [g.water == 1, "from two thirds of the bar on you can"]
 assert of [(abs of (g.me.bar - 45.0)) < 0.1 and (len of g.kin) == 1 and g.kin[0].bar == g.me.bar, f"into two equal halves ({g.me.bar} and {g.kin[0].bar})"]
 assert of [(abs of (h.r - size * 0.5)) < 0.001 and h.state == FLEE, "what hunted you is half as big and runs"]
-assert of [g.offer[0] == JAW and g.offer[1] == FINS and g.offer[2] == FILTER and (len of g.offer) == 3, f"you are offered what you ate, the last first ({g.offer})"]
+assert of [g.offer == [JAW, FILTER, FINS], f"you are offered what you ate, the last first ({g.offer})"]
 assert of [g.picks == 1 and (take_part of [g, SPIKES]) == 0 and (take_part of [g, JAW]) == 1 and (len of g.offer) == 0, "you may take one of them"]
-assert of [g.me.parts[JAW] == 1 and g.kin[0].parts[JAW] == 1, "and your daughter grows it too"]
+assert of [g.me.parts[JAW] == 1 and g.kin[0].parts[JAW] == 0, "and it is yours alone: your daughter stays as you were"]
 h.px is wrap_coord of [g.me.px + 0.5, WORLD_W]
 h.py is g.me.py
 assert of [(tick_until of [g, 30, "swallowed"]) > 0, "you can swallow what hunted you"]
+# a taste is not forgotten: what you did not grow is offered again next time
+assert of [g.ate == [GRAZER, GREEN], f"you remember what else you ate ({g.ate})"]
+g.me.bar is 90.0
+g.me.divide is 1
+game_tick of g
+assert of [g.offer == [FILTER, FINS], f"and can grow it later ({g.offer})"]
 # full, and then two parts
 g is empty_pool of 0
 for k in [GREEN, GRAZER, SNAPPER]:
@@ -411,6 +487,18 @@ take_part of [g, FINS]
 assert of [(len of g.offer) == 2 and not (list_contains of [g.offer, FINS]), "one after the other"]
 take_part of [g, FILTER]
 assert of [(len of g.offer) == 0 and g.me.parts[FINS] + g.me.parts[FILTER] + g.me.parts[JAW] == 2, "and no more"]
+assert of [g.kin[0].parts[FINS] == 1 and (sum of g.kin[0].parts) == 1, "her daughter grows the first of them with her"]
+# There are always two cards at least, as long as so many parts are left: what
+# you did not eat is filled up with what hunts in the waters you leave behind.
+for q in [[0, [], [], [JAW]], [0, [GREEN], [], [FILTER, JAW]], [1, [], [], [JET, SPIKES]], [1, [LANCER], [], [JET, SPIKES]], [2, [], [COIL, JET], [POISON, SPIKES]], [3, [], [], [HIDE, COIL]], [3, [], [0, 1, 2, 3, 4, 5, 7], [POISON]], [3, [], [0, 1, 2, 3, 4, 5, 6, 7], []]]:
+    g is empty_pool of (q[0])
+    g.ate is q[1]
+    for part in q[2]:
+        g.me.parts[part] is 1
+    g.me.bar is 90.0
+    g.me.divide is 1
+    game_tick of g
+    assert of [g.offer == q[3], f"from water {q[0]}, having eaten {q[1]} and with {q[2]} grown, you are offered {q[3]} (it was {g.offer})"]
 # That is taken away by a bite, and by waiting; never by eating.
 for bite in [BITE_COST, 0.0]:
     g is empty_pool of 0
@@ -433,6 +521,31 @@ for k in range of 2:
     g.me.divide is 1
     game_tick of g
 assert of [g.water == 2 and (len of [q for q in g.hunters if q.kind == SNAPPER]) == 0, "what was food already is too small to see"]
+# whatever it was doing, it flees: slower than you, and it never bolts
+for st in [PATROL, CHASE, WINDUP, LUNGE, TIRED, FEED, BOLT]:
+    for kind in [SNAPPER, ANGLER, JELLY, SHARK]:
+        g is empty_pool of 1
+        h is hunter_at of [g, kind, 7.0, 0.0, 0.0, st]
+        h.windup is 92
+        h.rest is 200
+        start_hunt of [h, g.me, 0]
+        h.state is st
+        g.me.bar is 90.0
+        g.me.divide is 1
+        for t in range of 120:
+            game_tick of g
+            assert of [h.state == FLEE, f"a {KIND_NAMES[kind]} that you have outgrown does nothing but flee (state {st} before, {h.state} now)"]
+            if t > 90:
+                assert of [(sqrt of (h.vx * h.vx + h.vy * h.vy)) < CELL_SPEED * 0.8, "and you are faster"]
+# Whoever is bitten in the very tick she divides has lost what filled her up.
+g is empty_pool of 1
+g.me.parts[HIDE] is 1
+g.me.bar is 99.0
+g.me.full is 1
+hurt_cell of [g, g.me, g.me.px - 1.0, g.me.py, BITE_COST, SNAPPER]
+assert of [g.me.bar >= DIVIDE_FROM, f"she may still divide ({g.me.bar})"]
+divide_cell of [g, g.me]
+assert of [g.picks == 1, f"but not for two parts ({g.picks})"]
 print of "  dividing: ok"
 
 # ---- dying ------------------------------------------------------------
@@ -461,10 +574,23 @@ for t in range of 240:
     if t > 60:
         nearest is min of [nearest, torus_dist of [heir.px, heir.py, g.me.px, g.me.py]]
 assert of [nearest > (g.me.r + heir.r) * 0.85 and nearest < 3.0, f"your daughter never lies on top of you ({nearest})"]
+# somebody is just about to come in
+g.spawn_wait is 1
 g.me.bar is 0.005
 game_tick of g
 assert of [g.over == 0 and g.me.id == heir.id and g.cause == "hunger", "when you die you go on as your daughter"]
 assert of [g.me.safe >= 60, "with a moment of safety"]
+# until the picture has reached her nothing comes into the pool and E does
+# nothing
+for t in range of 89:
+    g.me.bar is 90.0
+    g.me.divide is 1
+    game_tick of g
+    assert of [g.water == 1 and (len of g.hunters) == 0, f"for a second and a half nothing happens to her ({t})"]
+for t in range of 3:
+    g.me.divide is 1
+    game_tick of g
+assert of [g.water == 2, "and then she can divide"]
 for c in g.cells:
     c.bar is 0.005
 game_tick of g
@@ -472,6 +598,27 @@ assert of [g.over == 1 and g.won == 0, "and when none is left it is over"]
 tick is g.tick
 game_tick of g
 assert of [g.tick == tick, "nothing happens after the end"]
+# A death costs the part you grew last, whichever way you divided, and nothing
+# else.
+for full in [0, 1]:
+    g is empty_pool of 0
+    for k in [GREEN, GRAZER, SNAPPER]:
+        feed_cell of [g, g.me, 0.5, k]
+    g.me.parts[HIDE] is 1
+    g.me.bar is 95.0
+    g.me.full is full
+    g.me.divide is 1
+    game_tick of g
+    grown is []
+    loop while (len of g.offer) > 0:
+        append of [grown, g.offer[0]]
+        take_part of [g, g.offer[0]]
+    assert of [(len of grown) == 1 + full, "one part, or two"]
+    had is [p for p in g.me.parts]
+    g.me.bar is 0.001
+    game_tick of g
+    had[grown[full]] is 0
+    assert of [g.over == 0 and g.me.parts == had, f"you go on without {PART_NAMES[grown[full]]} ({g.me.parts})"]
 print of "  dying: ok"
 
 # ---- the great one ----------------------------------------------------
@@ -510,6 +657,15 @@ define beside_the_crossing(aside) as:
 for side in [-1.0, 1.0]:
     assert of [(beside_the_crossing of (side * (LEVI_R[SWEEP_WATER] + 0.8))) > 75.0, "just outside the lane is safe"]
     assert of [(beside_the_crossing of (side * (LEVI_R[SWEEP_WATER] - 0.3))) < 50.0, "just inside is not"]
+# one after the other, 15 to 25 seconds apart
+g is empty_pool of SWEEP_WATER
+gaps is []
+for i in range of 40:
+    g.sweep is {"n": 9, "px": 0.0, "py": 0.0, "ang": 0.0, "t": 500, "along": SWEEP_REACH}
+    g.me.bar is 90.0
+    game_tick of g
+    append of [gaps, g.sweep_wait / 60]
+assert of [(min of gaps) >= 15 and (max of gaps) <= 25 and (min of gaps) < 18 and (max of gaps) > 22, f"15 to 25 seconds lie between two crossings ({min of gaps} to {max of gaps})"]
 print of "  the crossing: ok"
 
 # It attacks in three ways, in turn, whether you bite it each time or never.
@@ -564,7 +720,7 @@ for t in range of 60:
             bites is bites + 1
             assert of [h.r < size, "it is smaller after each bite"]
             size is h.r
-assert of [bites == BOSS_HP and h.state == FLEE, f"eight bites beat it ({bites}, {h.hp} left)"]
+assert of [bites == 6 and h.state == FLEE, f"six bites beat it ({bites}, {h.hp} left)"]
 assert of [g.won == 0, "but it is not over"]
 # somebody of middling skill catches it in time
 for seed in range of 4:
@@ -579,9 +735,39 @@ for seed in range of 4:
         game_tick of q
         at_ is at_ + 1
     assert of [q.won == 1, "it flees slowly enough to be caught"]
+# It bolts first, and nobody can swallow it then, however close; after that you
+# are faster.
+g is empty_pool of BOSS_WATER
+h is hunter_at of [g, LEVIATHAN, 4.0, 0.0, 0.0, TIRED]
+wound_hunter of [g, h, g.me, BOSS_HP]
+for t in range of (BOSS_BOLTS - 1):
+    h.px is wrap_coord of [g.me.px + 0.4, WORLD_W]
+    h.py is g.me.py
+    game_tick of g
+    assert of [g.won == 0, f"the beaten leviathan gets away first ({t} ticks)"]
+assert of [(sqrt of (h.vx * h.vx + h.vy * h.vy)) > CELL_SPEED * 1.5, "faster than you"]
+for t in range of 60:
+    h.px is wrap_coord of [g.me.px + 9.0, WORLD_W]
+    game_tick of g
+assert of [(sqrt of (h.vx * h.vx + h.vy * h.vy)) < CELL_SPEED * 0.8, "but it does not last"]
 h.px is wrap_coord of [g.me.px + 0.4, WORLD_W]
 h.py is g.me.py
-assert of [(tick_until of [g, 30, "won"]) > 0 and g.won == 1 and g.over == 1, "until you swallow it"]
+assert of [(tick_until of [g, 30, "won"]) > 0 and g.won == 1 and g.over == 1, "and it is over when you swallow it"]
+# Your daughter cannot take that last mouthful for you.
+g is empty_pool of BOSS_WATER
+bear_kin of [g, g.me]
+k is g.kin[0]
+h is hunter_at of [g, LEVIATHAN, 9.0, 0.0, 0.0, TIRED]
+wound_hunter of [g, h, g.me, BOSS_HP]
+h.rest is 0
+for t in range of 30:
+    g.me.bar is 90.0
+    k.bar is 90.0
+    k.px is wrap_coord of [g.me.px + 9.0, WORLD_W]
+    h.px is wrap_coord of [k.px + 0.4, WORLD_W]
+    h.py is k.py
+    game_tick of g
+    assert of [g.won == 0 and h.active == 1, "only you can swallow it"]
 print of "  the leviathan: ok"
 
 # ---- food -------------------------------------------------------------
@@ -602,6 +788,10 @@ g.me.py is wrap_coord of [y0 + 23.0, WORLD_H]
 for t in range of 60:
     game_tick of g
 assert of [g.blooms[0].px != x0 and (unseen of [g, g.blooms[0].px, g.blooms[0].py]) == 1, "an eaten bloom grows again where you are not looking"]
+# meat that is torn out at the edge of the pool lies inside it
+g is empty_pool of 1
+spill_meat of [g, -0.5, WORLD_H + 0.5, 1, MEAT_WORTH, SNAPPER]
+assert of [g.meat[0].px == WORLD_W - 0.5 and g.meat[0].py == 0.5, f"the pool has no edge for meat either ({g.meat[0].px}, {g.meat[0].py})"]
 # hunters eat too
 g is empty_pool of 1
 g.me.px is wrap_coord of [g.me.px + 25.0, WORLD_W]
@@ -646,28 +836,205 @@ for q in [[0.0, 0], [1.0, 1], [-1.0, 0]]:
     h is hunter_at of [g, SNAPPER, -4.0, 5.0, 0.0, CHASE]
     g.me.vy is q[0] * CELL_SPEED
     assert of [(_cell_in_way of [g, h, 0.0]) == q[1], f"swimming towards the lane counts as being in it ({q[0]})"]
-# The first hunt of a water is there to be seen: until you have seen one the
-# grazer does not run before the mouth opens, and a hunt that you missed is
-# followed by another at once.
+# A grazer runs from a hunter that comes for it. But the first hunt of a water
+# is there to be seen: until you have seen one the grazer runs to where you are
+# and takes its hunter along, and a hunt that you missed is followed by another
+# at once.
 for seen in [0, 1]:
     g is empty_pool of 2
     g.shown is seen
     g.calm is 600
     q is new_grazer of [GRAZER, 0]
-    q.px is wrap_coord of [g.me.px + 6.0, WORLD_W]
-    q.py is wrap_coord of [g.me.py + 6.0, WORLD_H]
+    q.px is wrap_coord of [g.me.px - 20.0, WORLD_W]
+    q.py is wrap_coord of [g.me.py + 12.0, WORLD_H]
     append of [g.grazers, q]
-    h is hunter_at of [g, SNAPPER, 11.0, 13.0, PI, PATROL]
+    # between the two of you, out of reach
+    h is hunter_at of [g, SNAPPER, -20.0, 6.0, PI * 0.5, PATROL]
     start_hunt of [h, q, 1]
     h.state is CHASE
-    game_tick of g
-    assert of [(q.scared > 0) == (seen == 1), f"a grazer runs from a hunter that comes for it, but not in the first hunt ({seen}, {q.scared})"]
+    for t in range of 30:
+        game_tick of g
+    assert of [(q.vy < 0.0) == (seen == 0), f"in the first hunt a grazer runs towards you, and later from its hunter ({seen}, {q.vy})"]
     open_mouth of [g, h, 42, 22]
     game_tick of g
-    assert of [q.scared > 0, "and always from an open mouth"]
+    assert of [(torus_dist of [q.from_x, q.from_y, h.px, h.py]) < 0.2, "and always from an open mouth"]
     end_hunt of [g, h]
     assert of [(h.fed == 0) == (seen == 0), f"a hunt that nobody saw is followed by another at once ({seen}, {h.fed})"]
+# You need not look for it. From far outside your view, after a grazer that you
+# do not see either, every kind that swims opens its mouth where you see it,
+# whatever you do; and as long as you have not seen it, never anywhere else.
+for kind in [SNAPPER, LANCER, EEL, SHARK]:
+    for way in [null, 0.0, PI * 0.5, PI, 0.0 - PI * 0.5]:
+        g is empty_pool of 2
+        g.shown is 0
+        q is new_grazer of [GRAZER, 0]
+        q.px is wrap_coord of [g.me.px - 20.0, WORLD_W]
+        q.py is wrap_coord of [g.me.py + 12.0, WORLD_H]
+        append of [g.grazers, q]
+        h is hunter_at of [g, kind, -25.0, 14.0, 0.0, PATROL]
+        took is 0
+        loop while took < 600 and h.state != WINDUP:
+            if way != null:
+                steer of [g.me, cos of way, sin of way, 1.0]
+            game_tick of g
+            took is took + 1
+        assert of [h.state == WINDUP and h.small == 1, f"a {KIND_NAMES[kind]} opens its mouth at a grazer within ten seconds ({way}: {took} ticks, {h.state})"]
+        dx is abs of (torus_delta of [g.me.px, h.px, WORLD_W])
+        dy is abs of (torus_delta of [g.me.py, h.py, WORLD_H])
+        assert of [dx < SHOW_X - 1.0 and dy < SHOW_Y - 1.0, f"where you see it ({way}: {dx} beside you, {dy} above or below)"]
+        if way == null:
+            assert of [took < 180, f"and soon ({took} ticks)"]
+            tick_until of [g, 60, "lunge"]
+            assert of [g.shown == 1, "and now you have seen how it hunts"]
+# Later it is only a hunter at work, wherever that is.
+g is empty_pool of 2
+q is new_grazer of [GRAZER, 0]
+q.px is wrap_coord of [g.me.px - 20.0, WORLD_W]
+q.py is g.me.py
+append of [g.grazers, q]
+h is hunter_at of [g, SNAPPER, -23.0, 0.0, 0.0, PATROL]
+for t in range of 40:
+    game_tick of g
+assert of [h.state == PATROL and h.stalking == 0, "nobody goes for a grazer that you do not see, once you have seen a hunt"]
+start_hunt of [h, q, 1]
+h.state is CHASE
+assert of [(tick_until of [g, 60, "windup"]) > 0 and (abs of (torus_delta of [g.me.px, h.px, WORLD_W])) > SHOW_X, "and if one is after it already, it opens its mouth out there"]
 print of "  food: ok"
+
+# ---- who comes, when, and whom it is after ----------------------------
+# They come for you, though your daughter is nearer; every third hunt is after
+# her, if she is near enough for you to see it.
+for away in [KIN_HUNTED - 1.0, KIN_HUNTED + 1.0]:
+    g is empty_pool of 1
+    bear_kin of [g, g.me]
+    k is g.kin[0]
+    k.px is wrap_coord of [g.me.px + away, WORLD_W]
+    k.py is g.me.py
+    after is []
+    for i in range of 9:
+        g.hunters is []
+        h is hunter_at of [g, LANCER, away + 6.0, 0.0, 0.0, PATROL]
+        g.calm is 0
+        direct_hunters of g
+        append of [after, h.prey.id == k.id]
+    near is away < KIN_HUNTED
+    assert of [after == [i % 3 == 2 and near for i in range of 9], f"every third hunt is after your daughter, if she is with you ({away} away: {after})"]
+# Whoever comes in does it head first, its tail behind it, and the leviathan is
+# out of sight with all of its body.
+for seed in range of 40:
+    g is new_game of seed
+    for q in [[20.0, 0.0], [-20.0, 0.0], [0.0, 14.0], [0.0, -14.0]]:
+        h is new_hunter of [g, SNAPPER, wrap_coord of [g.me.px + q[0], WORLD_W], wrap_coord of [g.me.py + q[1], WORLD_H]]
+        assert of [(torus_dist of [h.links[0][0], h.links[0][1], g.me.px, g.me.py]) > (torus_dist of [h.px, h.py, g.me.px, g.me.py]), f"a hunter that comes in shows its face first (pool {seed}, {q})"]
+    g.water is BOSS_WATER - 1
+    g.me.bar is 90.0
+    divide_cell of [g, g.me]
+    h is g.hunters[(len of g.hunters) - 1]
+    assert of [h.kind == LEVIATHAN and (unseen of [g, h.px, h.py, h.r - HUNTER_R]) == 1, f"all of the leviathan is out of sight when you enter its water (pool {seed})"]
+# Where a hunter comes in, neither it nor its tail is in the picture: not in the
+# largest there is (30.6 by 19 units), nor when that looks 1.5 units towards it.
+g is empty_pool of 1
+for way in range of 360:
+    # the nearest place in this direction that counts as out of sight
+    ax is cos of (way * TAU / 360)
+    ay is sin of (way * TAU / 360)
+    far is 11.0
+    loop while (unseen of [g, wrap_coord of [g.me.px + ax * far, WORLD_W], wrap_coord of [g.me.py + ay * far, WORLD_H]]) == 0:
+        far is far + 0.02
+    for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
+        h is new_hunter of [g, kind, wrap_coord of [g.me.px + ax * far, WORLD_W], wrap_coord of [g.me.py + ay * far, WORLD_H]]
+        for q in [[h.px, h.py, h.r], [h.links[0][0], h.links[0][1], h.spec.tail]]:
+            beside is (abs of (torus_delta of [g.me.px, q[0], WORLD_W])) - q[2]
+            below is (abs of (torus_delta of [g.me.py, q[1], WORLD_H])) - q[2]
+            assert of [beside > 15.3 + 1.5 or below > 9.5 + 1.5, f"a {KIND_NAMES[kind]} comes in out of sight ({beside} beside you and {below} above or below)"]
+# The first mouth that opens at you warns for half a second longer, in the
+# first pool and in the gentle one: once, and in no later water.
+for depth in [GENTLE_DEPTH, 0, 1]:
+    for water in [0, 1]:
+        g is empty_pool of [water, depth]
+        warned is []
+        for small in [1, 0, 0]:
+            g.hunters is []
+            h is hunter_at of [g, SNAPPER, 3.0, 0.0, PI, CHASE]
+            h.small is small
+            open_mouth of [g, h, h.spec.windup, h.spec.lock]
+            append of [warned, h.windup - h.lock]
+        longer is 0
+        if depth <= 0 and water == 0:
+            longer is 30
+        assert of [warned == [20, 20 + longer, 20], f"the very first mouth warns you longer (depth {depth}, water {water}: {warned})"]
+# Whoever lurks waits like the others: in a new water no mouth opens at a cell
+# until you have seen how it is done.
+for kind in [ANGLER, JELLY]:
+    for q in [[0, 0, 0], [1, 0, 1], [0, SHOW_LATEST + 1, 1]]:
+        g is empty_pool of 2
+        h is hunter_at of [g, kind, 2.0, 0.0, PI, PATROL]
+        g.shown is q[0]
+        g.tick is g.entered + q[1]
+        opened is min of [1, tick_until of [g, 40, "windup"]]
+        assert of [opened == q[2], f"a {KIND_NAMES[kind]} waits for the show before it opens at you (seen {q[0]}, after {q[1]} ticks: {opened})"]
+    # but at a grazer it opens, and that is a show as well
+    g is empty_pool of 2
+    g.shown is 0
+    h is hunter_at of [g, kind, 7.0, 0.0, PI, PATROL]
+    q is new_grazer of [GRAZER, 0]
+    q.px is wrap_coord of [h.px + 1.5, WORLD_W]
+    q.py is h.py
+    append of [g.grazers, q]
+    assert of [(tick_until of [g, 40, "windup"]) > 0 and h.small == 1, f"a {KIND_NAMES[kind]} opens at a grazer before it"]
+# A lunge at a grazer counts as seen only if it is well inside your view.
+for q in [[SHOW_X - 0.5, 0.0, 1], [SHOW_X + 0.5, 0.0, 0], [0.0, SHOW_Y - 0.5, 1], [0.0, SHOW_Y + 0.5, 0]]:
+    g is empty_pool of 2
+    g.shown is 0
+    h is hunter_at of [g, SNAPPER, q[0], q[1], 0.0, WINDUP]
+    prey is new_grazer of [GRAZER, 0]
+    prey.px is wrap_coord of [h.px + 2.0, WORLD_W]
+    prey.py is wrap_coord of [h.py + 2.0, WORLD_H]
+    append of [g.grazers, prey]
+    start_hunt of [h, prey, 1]
+    h.windup is 2
+    tick_until of [g, 5, "lunge"]
+    assert of [g.shown == q[2], f"a lunge {q[0]} beside you and {q[1]} below you is seen: {q[2]}, not {g.shown}"]
+# Who hunts where. In the first pool and the gentle one always the same; in
+# deeper ones neighbours may have changed places, in ten ways.
+FIRST_LADDER is [[SNAPPER], [LANCER, ANGLER, ANGLER, LANCER], [EEL, JELLY, JELLY, EEL], [SHARK, SHARK, SHARK], []]
+ways is []
+for seed in range of 300:
+    assert of [(ladder_of of [seed, 0]) == FIRST_LADDER and (ladder_of of [seed, GENTLE_DEPTH]) == FIRST_LADDER, "the first pool and the gentle one are always the same"]
+    depth is 1 + seed % 12
+    q is ladder_of of [seed, depth]
+    assert of [q == (ladder_of of [seed, depth]) and (new_game of [seed, depth]).ladder == q, "the seed and the depth decide the order"]
+    hunts is [w[0] for w in q[:4]]
+    for i in range of 4:
+        assert of [list_contains of [[[SNAPPER, LANCER], [SNAPPER, LANCER, EEL], [LANCER, EEL, SHARK], [EEL, SHARK]][i], hunts[i]], f"nobody is more than one water from home ({hunts})"]
+    lurk is [q[1][1], q[2][1]]
+    assert of [(sort of [h for h in hunts]) == [SNAPPER, LANCER, EEL, SHARK] and (sort of lurk) == [ANGLER, JELLY], f"and every kind hunts in one water ({q})"]
+    assert of [q == [[hunts[0]], [hunts[1], q[1][1], q[1][1], hunts[1]], [hunts[2], q[2][1], q[2][1], hunts[2]], [hunts[3], hunts[3], hunts[3]], []], f"as many in each water as in the first pool ({q})"]
+    if not (list_contains of [ways, f"{q}"]):
+        append of [ways, f"{q}"]
+assert of [(len of ways) == 10, f"there are ten ways ({len of ways})"]
+# After a bite the hunt goes on, but not in the first water, whoever hunts there.
+for q in [[0, LANCER, 0], [1, LANCER, 1], [2, EEL, 1]]:
+    g is empty_pool of q[0]
+    g.me.bar is 95.0
+    h is hunter_at of [g, q[1], -3.0, 0.0, 0.0, WINDUP]
+    h.lunges is 0
+    h.windup is 2
+    start_hunt of [h, g.me, 0]
+    h.state is WINDUP
+    assert of [(tick_until of [g, 60, "bitten"]) > 0, "it bites"]
+    again is 0
+    for t in range of 600:
+        g.me.bar is 95.0
+        game_tick of g
+        if h.state == CHASE:
+            again is 1
+    assert of [again == q[2], f"in water {q[0] + 1} a {KIND_NAMES[q[1]]} that has bitten you comes back at once: {q[2]}, not {again}"]
+# How many may be after you at once: a second or third one comes in deeper pools.
+for q in [[GENTLE_DEPTH, [1, 1, 1, 2, 1]], [0, [1, 1, 1, 2, 1]], [4, [1, 1, 1, 2, 1]], [5, [1, 1, 1, 3, 1]], [6, [1, 1, 2, 3, 1]], [8, [2, 2, 2, 3, 1]], [13, [2, 2, 2, 4, 1]]]:
+    most is [at_once of (empty_pool of [w, q[0]]) for w in range of WATERS]
+    assert of [most == q[1], f"in pool {q[0] + 1} so many may hunt you at once, water by water: {q[1]}, not {most}"]
+print of "  who comes: ok"
 
 # ---- deeper pools --------------------------------------------------------
 define opens(depth, kind) as:
@@ -679,8 +1046,9 @@ define bite_at(depth) as:
     local g is empty_pool of [0, depth]
     hurt_cell of [g, g.me, g.me.px + 1.0, g.me.py, BITE_COST, SNAPPER]
     return BAR_START - g.me.bar
-define living_at(depth) as:
-    local g is empty_pool of [0, depth]
+define living_at(depth, water is 0) as:
+    local g is empty_pool of [water, depth]
+    set_drain of g
     for t in range of 60:
         game_tick of g
     return BAR_START - g.me.bar
@@ -692,6 +1060,13 @@ for depth in [GENTLE_DEPTH, 0, 1, 4, 20]:
     assert of [now[2] > last[2] and now[3] < last[3], "living costs more and the calm is shorter"]
     assert of [now[1] < BAR_START, "but one bite never kills the cell you begin with"]
     last is now
+# the same in every water, half a point a second in the first pool
+for water in range of WATERS:
+    assert of [(abs of ((living_at of [0, water]) - 0.5)) < 0.0001 and (abs of ((living_at of [4, water]) - 0.6)) < 0.0001, f"living costs as much in water {water + 1} as in the first"]
+# by how much, pool by pool
+for q in [[GENTLE_DEPTH, 54, 34, 25.0], [0, 42, 22, 34.0], [1, 40, 20, 35.5], [3, 36, 16, 38.5], [9, 34, 14, 44.0]]:
+    now is opens of [q[0], SNAPPER]
+    assert of [now[0] == q[1] and now[1] == q[2] and (abs of ((bite_at of q[0]) - q[3])) < 0.0001, f"in pool {q[0] + 1} an aim lasts {q[1]} ticks and stands still for {q[2]}, and a bite costs {q[3]} ({now}, {bite_at of q[0]})"]
 for kind in [SNAPPER, LANCER, ANGLER, EEL, SHARK, LEVIATHAN]:
     for depth in [4, 20]:
         q is opens of [depth, kind]

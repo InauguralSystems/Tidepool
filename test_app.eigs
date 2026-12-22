@@ -250,12 +250,27 @@ assert of [app.game.me.thr == 0.0, "a click on a card is not a wish to swim"]
 app_event of [app, {"type": "resize", "w": 1366, "h": 768}]
 frame of null
 assert of [_cam.w == 1366 and _cam.h == 768, "the window can be resized"]
-# nothing new eaten, nothing to choose
+# nothing eaten that is not grown already: the hunters of the waters above are
+# offered. The arrows go from card to card, and ENTER or SPACE takes one.
+for key in ["return", "space"]:
+    app.game.water is 2
+    app.game.me.parts is [0 for i in range of PARTS]
+    divide_at of [DIVIDE_FROM + 1.0, []]
+    offer is [p for p in app.game.offer]
+    assert of [(len of offer) == 2, f"there are always two cards ({offer})"]
+    tap of "right"
+    assert of [_ui.focus == "part1", f"an arrow goes to the next card ({_ui.focus})"]
+    tap of key
+    assert of [app.game.me.parts[offer[1]] == 1 and app.game.me.parts[offer[0]] == 0 and app.screen == "play", f"{key} takes the card that is lit"]
+# until there is nothing left to grow
+app.game.water is 2
+app.game.me.parts is [1 for i in range of PARTS]
 app.game.ate is []
 app.game.me.bar is 90.0
 tap of "e"
 run of (PART_AFTER + 20)
-assert of [app.screen == "play" and app.game.water == 3, "no card without anything new eaten"]
+assert of [app.screen == "play" and app.game.water == 3, "no cards for whoever has every part"]
+app.game.me.parts is [0 for i in range of PARTS]
 # what was held down when the cards came is still held when they are gone
 for held in ["mouse", "d"]:
     if held == "mouse":
@@ -306,6 +321,9 @@ heir is g.kin[0].id
 g.me.bar is 0.001
 run of 2
 assert of [g.over == 0 and g.me.id == heir, "when you die you go on as your daughter"]
+tap of "e"
+run of 1
+assert of [g.water == 1, "and an E that was meant for her mother does not divide her"]
 mira is name_in of [app.story, heir]
 assert of [app.story.line[1] == mira and app.story.head == f"You are {mira} now.", "and are told who you are"]
 g.water is BOSS_WATER

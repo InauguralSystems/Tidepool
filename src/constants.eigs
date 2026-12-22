@@ -11,30 +11,34 @@ TICK is 1.0 / 60.0
 WATERS is 5
 
 # ---- the world ---------------------------------------------------------
-# It wraps round at its edges. No window shows more than VIEW_W x VIEW_H units
-# (scene.eigs), so anything placed outside UNSEEN_X or UNSEEN_Y appears off the
-# screen, even with the camera leaning ahead.
+# It wraps round at its edges. No window shows more than VIEW_W x VIEW_H units,
+# and its middle is never further than LEAN from you on either axis (scene.eigs).
+# So a hunter placed UNSEEN_X or UNSEEN_Y away from you, with its tail behind it,
+# comes in from outside the picture, whatever the shape of the window.
 WORLD_W is 64.0
 WORLD_H is 48.0
 VIEW_W is 30.6
 VIEW_H is 19.0
-UNSEEN_X is 16.6
-UNSEEN_Y is 10.9
+LEAN is 1.5
+UNSEEN_X is 17.9
+UNSEEN_Y is 12.1
 
 # ---- a cell ------------------------------------------------------------
 # The bar is body, health, fuel and the price of growing in one.
 CELL_SPEED is 6.0
 CELL_GRIP is 4.0
 CELL_TURN is 9.0
-CELL_THIN is 0.58
-CELL_FAT is 0.24
+# its radius with an empty bar, and how much a full one adds: you see how you are
+# doing by looking at yourself, and a fat cell is easier to hit
+CELL_THIN is 0.50
+CELL_FAT is 0.40
 BAR_START is 50.0
 BAR_FULL is 100.0
-# what living costs a second: a bigger body is a hungrier one
-BAR_DRAIN is [0.5, 0.6, 0.7, 0.8, 0.9]
+# what living costs a second
+BAR_DRAIN is 0.5
 # The bar has three thirds. A bite costs one (BITE_COST). From two on a cell may
 # divide, into two equal halves, and grow one part; whoever waits until all
-# three are full grows two.
+# three are full grows two, and her daughter the first of them.
 DIVIDE_FROM is 68.0
 # it still counts as full until the bar falls below this
 FULL_UNTIL is 90.0
@@ -64,7 +68,8 @@ GREEN is 8
 # what a bitten cell loses of itself
 SCRAPS is 9
 KIND_NAMES is ["grazer", "snapper", "lancer", "angler", "eel", "jelly", "shark", "leviathan", "green", "scraps"]
-# who hunts in each water; the leviathan of the last one comes by itself
+# who hunts in each water of the first pool; the leviathan of the last one comes
+# by itself. In deeper pools they change places (ladder_of in game.eigs).
 HUNTERS_IN is [[SNAPPER], [LANCER, ANGLER, ANGLER, LANCER], [EEL, JELLY, JELLY, EEL], [SHARK, SHARK, SHARK], []]
 
 # ---- parts -------------------------------------------------------------
@@ -80,18 +85,28 @@ PARTS is 8
 PART_NAMES is ["Filter", "Fins", "Jaw", "Jet", "Spikes", "Coil", "Poison", "Hide"]
 # the part each kind carries, from GRAZER to SCRAPS; -1 for none
 PART_OF is [FINS, JAW, JET, SPIKES, COIL, POISON, HIDE, -1, FILTER, -1]
+# every division offers at least two cards, so that there is something to choose
+OFFER_LEAST is 2
 OFFER_MOST is 3
-FILTER_WORTH is 2.0
-FILTER_PULL is 1.6
+# green comes to you from this far
+FILTER_PULL is 2.0
 FIN_GAIN is 0.10
+# a bite in a tail takes one life more and tears off this much more meat
+JAW_MEAT is 1
 JET_GAIN is 5.0
-# spikes meet a lunge only if you face it: the bite costs this share
-SPIKE_SHARE is 0.5
+# Spikes meet a lunge only if you face it: the bite costs this share, and
+# whoever bites loses a life and this much meat.
+SPIKE_SHARE is 0.25
+SPIKE_MEAT is 1
+# a dash comes back sooner and costs this share
 COIL_WAIT is 24
+COIL_SHARE is 0.5
 HIDE_SHARE is 0.67
-# a cloud waits behind a dash for the first hunter that swims into it
+# A cloud waits behind a dash for the first hunter that swims into it. The same
+# hunter cannot be poisoned again for this long.
 CLOUD_R is 1.3
 CLOUD_LIFE is 180
+CLOUD_SICK is 600
 
 # ---- food --------------------------------------------------------------
 PLANT_R is 0.28
@@ -176,43 +191,62 @@ CALM_TICKS is [240, 180, 120, 90, 60]
 CALM_LEAST is 0.4
 CALM_SHRINKS is 7200
 HUNTING_AT_ONCE is [1, 1, 1, 2, 1]
+# They come for you. Every KIN_EVERY-th hunt is after your daughter instead, if
+# she swims this near you: what happens to her happens before your eyes.
+KIN_EVERY is 3
+KIN_HUNTED is 12.0
 SPAWN_GAP is 180
 REPLACE_AFTER is 300
 RETURN_CALM is 240
+# Whoever goes on as her daughter cannot divide for this long, and nothing comes
+# into the pool: the picture is still on its way to her.
+RETURN_HOLDS is 90
 # when the first hunter of a run, and of every later water, sets out
 FIRST_SPAWN is 30
 DIVIDE_SPAWN is 180
 # In the calm they go for grazers, and only for one you can see. In a new
 # water nobody hunts you until you have seen a hunter lunge at one, and this
 # long after; or SHOW_LATEST ticks have gone by without it.
-FIRST_CALM is 360
-SHOWN_CALM is 240
+FIRST_CALM is 180
+SHOWN_CALM is 300
 SHOW_LATEST is 900
+SHOW_REST is 300
+# How that first hunt is brought before your eyes: the hunter comes in SHOW_GAP
+# behind a grazer, drives it to a place SHOW_ASIDE beside you, and opens its
+# mouth only SHOW_IN inside of what any window shows of the pool. Until it is
+# there both are SHOW_HURRY faster, so that they catch up with somebody who
+# never stops.
 SHOW_GAP is 6.0
 SHOW_X is 13.0
 SHOW_Y is 8.0
-SHOW_REST is 300
+SHOW_IN is 1.5
+SHOW_ASIDE is 8.5
+SHOW_HURRY is 6.0
+# The very first mouth that opens at you in the first water of the first pool,
+# or of the gentle one, warns this much longer.
+FIRST_LONGER is 30
 
 # ---- deeper pools ------------------------------------------------------
 # Whoever wins goes on in a deeper pool, so that the game finds the place where
 # it is hard for this player. With each pool every aim is held DEEP_QUICKER
 # ticks less, a bite costs DEEP_BITE more, living costs DEEP_HUNGER of itself
-# more, and the calm is a little shorter;
-# with every DEEP_STEP pools one more may hunt you at once, and each of them
-# lunges once more. An aim is never held less than DEEP_QUICKEST ticks short of
-# its length: a dash as it stops still saves you, and two aims never stop
-# closer together than a dash takes to come back. And one bite never kills the
-# cell you begin with.
+# more, and the calm is a little shorter. An aim is never held less than
+# DEEP_QUICKEST ticks short of its length: a dash as it stops still saves you,
+# and two aims never stop closer together than a dash takes to come back. And
+# one bite never kills the cell you begin with.
 DEEP_QUICKER is 2
 DEEP_QUICKEST is 8
-DEEP_BITE is 2.0
+DEEP_BITE is 1.5
 DEEP_BITE_MOST is 10.0
-DEEP_HUNGER is 0.08
+DEEP_HUNGER is 0.05
 DEEP_CALM is 0.85
-DEEP_STEP is 4
+# Counting waters and pools together, every so many steps down one more may hunt
+# you at once: first in the fourth water of the sixth pool, then in the third
+# water of the seventh, and so on upwards. The leviathan always comes alone.
+DEEP_STEP is 8
 # A pool for the first tries lies this deep: every aim is held longer, a bite
 # costs less, living is cheaper and the calm is long.
-GENTLE_DEPTH is -4
+GENTLE_DEPTH is -6
 
 # ---- the leviathan -----------------------------------------------------
 # One creature. Each division halves the world, so it is half as big each time
@@ -225,12 +259,14 @@ SWEEP_FIRST is 480
 SWEEP_WARNING is 150
 SWEEP_SPEED is 12.0
 SWEEP_REACH is 26.0
-SWEEP_GAP_MIN is 1500
-SWEEP_GAP_MAX is 2400
+SWEEP_GAP_MIN is 900
+SWEEP_GAP_MAX is 1500
 # the first crossing passes this far beside you
 SWEEP_BESIDE is 3.0
 BOSS_WATER is 4
-BOSS_HP is 8
+BOSS_HP is 6
+# Beaten, it bolts for so many ticks, and nobody can swallow it until then.
+BOSS_BOLTS is 36
 BOSS_BEAD_R is 0.8
 BOSS_GAP is 0.9
 

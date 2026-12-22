@@ -103,7 +103,7 @@ define sounds_for(events, game, tick) as:
 # little of it while the next bite would be your last.
 define danger_of(game) as:
     local worst is 0.0
-    if game.me.bar <= BITE_COST:
+    if game.me.bar <= (next_bite of [game, game.me]):
         worst is 0.25
     for h in game.hunters:
         if h.state >= NOTICE and h.state <= LUNGE and h.small == 0:

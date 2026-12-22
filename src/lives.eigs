@@ -12,7 +12,7 @@
 define begin_in(game, water) as:
     local could is [GREEN, GRAZER]
     loop while game.water < water:
-        for k in HUNTERS_IN[game.water]:
+        for k in game.ladder[game.water]:
             append of [could, k]
         divide_cell of [game, game.me]
         for i in range of (random_int of [1, 2]):

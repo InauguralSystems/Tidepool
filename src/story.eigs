@@ -54,10 +54,10 @@ define _many(kind) as:
         return "jellies"
     return f"{KIND_NAMES[kind]}s"
 
-# "Lancers and anglers are food now."
-define outgrown_line(water) as:
+# "Lancers and anglers are food now." hunted: the kinds that hunted you until now
+define outgrown_line(hunted) as:
     local kinds is []
-    for k in HUNTERS_IN[water - 1]:
+    for k in hunted:
         if not (list_contains of [kinds, _many of k]):
             append of [kinds, _many of k]
     local text is join of [kinds, " and "]
@@ -110,7 +110,7 @@ define story_tick(story, game) as:
             # her first deed may wait until this has been read
             story.deed_t is game.tick
         elif w == "divided":
-            _headline of [story, outgrown_line of game.water]
+            _headline of [story, outgrown_line of game.ladder[game.water - 1]]
             if game.water == BOSS_WATER and story.champion != "":
                 # after the line about the daughter that was just born
                 story.next is f"{story.champion}, who won the last pool, is the leviathan now."

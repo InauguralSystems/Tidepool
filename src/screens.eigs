@@ -6,9 +6,9 @@
 # drawn (widgets.eigs), so the same code decides what you see and what you can
 # press, at any window size.
 
-PART_TEXT is ["Green feeds you double, and drifts to your mouth.", "Swim faster.", "Bite twice as hard.", "Dash half again as far.", "Face a lunge: it costs you half, and wounds the hunter.", "Dash again twice as soon.", "Your dash leaves a cloud that tires a hunter at once.", "A bite costs you a third less."]
+PART_TEXT is ["Green comes to you from all around.", "Swim faster.", "Your bite takes two lives, and tears off more meat.", "Dash half again as far.", "Face a lunge: it costs you a quarter, and wounds the hunter.", "Dash twice as often, for half the price.", "Your dash leaves a cloud that tires a hunter at once.", "A bite costs you a third less."]
 # what to do about whatever ended the run
-LESSONS is {"snapper": "A snapper lunges in a straight line. Swim across its lane, not away from it.", "lancer": "A lancer charges from far away. Wait until its lane turns pale, then dash across.", "angler": "An angler lies still among the green, and lunges at what comes close.", "eel": "An eel lunges twice. Dash when the lane turns pale, and your dash is back for the second.", "jelly": "A jelly stings all that is inside its ring. Leave by the nearest side as soon as you see it.", "shark": "Sharks hunt in pairs. Wait until the lane turns pale: you need a dash for each.", "crossing": "The leviathan crosses along its lane. Be out of it before it arrives.", "leviathan": "It lunges, it charges, it turns back. Its tail is soft only while it is tired.", "hunger": "Your bar always falls. Green fills it, and what you bite fills it faster."}
+LESSONS is {"snapper": "A snapper lunges in a straight line. Swim across its lane, not away from it.", "lancer": "A lancer charges from far away. Wait until its lane lights up, then dash across.", "angler": "An angler lies still among the green, and lunges at what comes close.", "eel": "An eel lunges twice. Dash when the lane lights up, and your dash is back for the second.", "jelly": "A jelly stings all that is inside its ring. Leave by the nearest side as soon as you see it.", "shark": "A shark lunges again and again. Dash when the lane lights up, and your dash is back for the next.", "crossing": "The leviathan crosses along its lane. Be out of it before it arrives.", "leviathan": "It lunges, it charges, it turns back. Its tail is soft only while it is tired.", "hunger": "Your bar always falls. Green fills it, and what you bite fills it faster."}
 define lesson_text(game) as:
     if game.cause == "leviathan" and game.water == SWEEP_WATER:
         return LESSONS.crossing
@@ -157,11 +157,13 @@ define draw_part_choice(app) as:
     local w is _cam.w
     local h is _cam.h
     local y is ui_lines of [w / 2, h * 0.07, "You divided", _ui.title, INK, w]
-    local ask is "Grow one part of what you ate."
-    if game.picks > 1 and (len of game.offer) > 1:
-        ask is "You were full: grow two parts of what you ate."
+    local ask is "Grow one part. It is yours alone."
+    if game.picks > 1:
+        ask is "You were full: grow this one with your daughter."
+        if (len of game.offer) > 1:
+            ask is "You were full, so you grow two. Your daughter grows this one with you."
     elif app.grown > 0:
-        ask is "And one more."
+        ask is "And one for you alone."
     y is (ui_lines of [w / 2, y, ask, _ui.body, INK_DIM, w - (px of 40)]) + (px of 14)
     local n is len of game.offer
     local gap is px of 18

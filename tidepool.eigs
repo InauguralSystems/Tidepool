@@ -8,35 +8,53 @@
 #
 # Every pool has a number, shown in the corner of the pause and the last screen:
 #   eigenscript tidepool.eigs --seed 42         swim in it again
-#
-# Without a window:
-#   eigenscript tidepool.eigs --version
-#   eigenscript tidepool.eigs --demo 7200 --seed 42 [--batch 20]
 
 load_file of "src/all.eigs"
+
+USAGE is ["eigenscript tidepool.eigs", "  --seed 42       swim in this pool: its number is on the pause and the last screen", "", "Without a window:", "  --demo 7200     the trained brain swims, for so many ticks at most (60 a second)", "  --batch 20      so many pools, one after the other", "  --version"]
 
 RECORD_PATH is "saves/record.json"
 WINDOW_W is 1024
 WINDOW_H is 640
 
+define _refuse(text) as:
+    print of f"tidepool: {text}"
+    exit of 2
+
+# a whole number of nine digits at most, or -1
+define _whole_number(text) as:
+    try:
+        local v is num of text
+        if v >= 0 and v <= 999999999 and v == (floor of v):
+            return floor of v
+    catch err:
+        if err.kind != "value":
+            throw of err
+    return -1
+
 define parse_args(argv) as:
-    local cli is {"demo": 0, "seed": -1, "batch": 1, "version": 0}
+    local cli is {"demo": 0, "seed": -1, "batch": 1, "version": 0, "help": 0}
     local i is 0
     loop while i < (len of argv):
-        if argv[i] == "--version":
-            cli.version is 1
-        elif (len of argv) > i + 1 and list_contains of [["--demo", "--seed", "--batch"], argv[i]]:
-            cli[(argv[i])[2:]] is floor of (num of argv[i + 1])
+        local name is argv[i]
+        if name == "--version" or name == "--help":
+            cli[name[2:]] is 1
+        elif list_contains of [["--demo", "--seed", "--batch"], name]:
             i is i + 1
+            local v is -1
+            if i < (len of argv):
+                v is _whole_number of argv[i]
+            if v < 0:
+                _refuse of f"{name} needs a whole number, of nine digits at most"
+            cli[name[2:]] is v
         else:
-            print of f"tidepool: unknown argument {argv[i]}"
-            exit of 2
+            _refuse of f"unknown argument {name}; --help lists what there is"
         i is i + 1
     if cli.seed < 0:
         cli.seed is (monotonic_ns of null) % 1000000
     return cli
 
-# The brain plays without a window; one line for each run.
+# The trained brain plays without a window; one line for each run.
 define demo(ticks, seed, batch) as:
     for b in range of batch:
         local app is new_app of [seed + b, blank_record of null, load_minds of null]
@@ -103,6 +121,10 @@ define play(seed) as:
     gfx_close of null
 
 cli is parse_args of (args of null)
+if cli.help == 1:
+    for line in USAGE:
+        print of line
+    exit of 0
 # The pictures, the sounds and the trained mind are looked for where you are,
 # not where the program is: elsewhere it would play with an untrained mind.
 if not (file_exists of "assets/minds/mind.txt"):

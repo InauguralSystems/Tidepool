@@ -10,6 +10,11 @@
 #                                       the program writes files
 #   # manual: opens a window            never run here, and why
 #
+# and a long one can be cut into checks that run side by side, each with
+# arguments of its own:
+#
+#   # test-with: --depth 3
+#
 # A test_*.eigs with none of these fails the run, so a new test cannot be
 # left out by accident. As many checks run at once as there are processors.
 set -uo pipefail
@@ -19,21 +24,34 @@ EIG=$(readlink -f "$(command -v "$1")") || { echo "no EigenScript at $1" >&2; ex
 shift
 LOGS=$(mktemp -d)
 trap 'rm -rf "$LOGS"' EXIT
+# a check that hangs is a failure, where there is something to stop it with
+limit=()
+if command -v timeout >/dev/null; then limit=(timeout "${LIMIT:-600}"); fi
 
-names=() marks=() modes=() cmds=() manual=0 bad=0
-add() { names+=("$1"); modes+=("$2"); marks+=("$3"); cmds+=("$4"); }
+names=() marks=() modes=() cmds=() labels=() manual=0 bad=0
+add() { # name, mode, what it prints, program, its arguments
+    names+=("$1"); modes+=("$2"); marks+=("$3"); cmds+=("$4 ${5:-}"); labels+=("$1${5:+ $5}")
+}
+enrol() { # mode, what it prints, file
+    local with some=
+    while IFS= read -r with; do
+        add "${3%.eigs}" "$1" "$2" "$3" "$with"
+        some=1
+    done < <(sed -n 's/^# test-with: //p' "$3")
+    [ -n "$some" ] || add "${3%.eigs}" "$1" "$2" "$3"
+}
 for f in test_*.eigs; do
     line=$(grep -m1 -E '^# (test|test-writes|manual): .' "$f" || true)
     case $line in
-        '# test: '*) add "${f%.eigs}" here "${line#\# test: }" "$f" ;;
-        '# test-writes: '*) add "${f%.eigs}" copy "${line#\# test-writes: }" "$f" ;;
+        '# test: '*) enrol here "${line#\# test: }" "$f" ;;
+        '# test-writes: '*) enrol copy "${line#\# test-writes: }" "$f" ;;
         '# manual: '*) manual=$((manual + 1)) ;;
         *) echo "  FAIL ${f%.eigs}: no '# test:', '# test-writes:' or '# manual:' line"; bad=1 ;;
     esac
 done
 # Two real steps of training, with real workers: lives are lived, numbers
 # move, and a mind that the game can read comes out.
-add training_smoke copy "2 steps, 32 lives" "train.eigs --steps 2 --pairs 8 --procs 2 --secs 5 --out mind.txt"
+add training_smoke copy "2 steps, 32 lives" train.eigs "--steps 2 --pairs 8 --procs 2 --secs 5 --out mind.txt"
 
 if [ $# -gt 0 ]; then
     for want in "$@"; do
@@ -49,15 +67,15 @@ one() { # index
         dir=$copy
     fi
     # shellcheck disable=SC2086 -- a command and its arguments, on purpose
-    (cd "$dir" && "$EIG" ${cmds[$1]} </dev/null) >"$LOGS/$1" 2>&1 || rc=$?
+    (cd "$dir" && ${limit[@]+"${limit[@]}"} "$EIG" ${cmds[$1]} </dev/null) >"$LOGS/$1" 2>&1 || rc=$?
     [ -z "$copy" ] || rm -rf "$copy"
     local t1=$EPOCHREALTIME
     local ms=$(((${t1/./} - ${t0/./}) / 1000))
     if [ $rc = 0 ] && grep -qF "${marks[$1]}" "$LOGS/$1"; then
-        printf '  ok   %5d ms  %s\n' "$ms" "${names[$1]}"
+        printf '  ok   %5d ms  %s\n' "$ms" "${labels[$1]}"
         return 0
     fi
-    printf '  FAIL %5d ms  %s (exit %d, wanted "%s")\n%s\n' "$ms" "${names[$1]}" "$rc" "${marks[$1]}" \
+    printf '  FAIL %5d ms  %s (exit %d, wanted "%s")\n%s\n' "$ms" "${labels[$1]}" "$rc" "${marks[$1]}" \
         "$(tail -8 "$LOGS/$1" | sed 's/^/       /')"
     return 1
 }

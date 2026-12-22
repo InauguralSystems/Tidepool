@@ -11,6 +11,8 @@ load_file of "tools/gfx_cost.eigs"
 
 MOST_CALLS is 250
 SIZES is [[1366, 768], [1024, 640], [800, 600], [640, 480], [1920, 1080], [480, 720], [2560, 1440]]
+# in these some pictures would be larger than the runtime paints
+HUGE is [[3840, 2160], [5120, 1440]]
 
 draw_record_begin of null
 sprites_open of null
@@ -53,8 +55,17 @@ define long_record() as:
     r.champion is "Tamsin"
     return r
 
+# the ways in which the kinds can follow one another
+every_ladder is []
+for seed in range of 200:
+    for depth in [0, 1]:
+        q is ladder_of of [seed, depth]
+        if not (list_contains of [[f"{o}" for o in every_ladder], f"{q}"]):
+            append of [every_ladder, q]
+assert of [(len of every_ladder) == 10, f"there are ten ladders ({len of every_ladder})"]
+
 # one app for all moments: staging one begins a new run in it
-define every_moment(size) as:
+define every_moment(size, huge) as:
     local app is new_app of [22, blank_record of null, load_minds of null]
     app_resize of [size[0], size[1]]
     for m in MOMENTS:
@@ -62,6 +73,19 @@ define every_moment(size) as:
         local stage is m[1]
         stage of (app)
         look of [app, m[0], size]
+        if huge:
+            _is_covered of [m[0], app.game.water, size]
+
+# Pictures are cut instead of ending the program, and the water still covers all
+# of the window.
+define _is_covered(name, water, size) as:
+    local pics is [o.a for o in (draw_ops of null) if o.op == "image"]
+    assert of [(max of [a[3] for a in pics]) <= 4096 and (max of [a[4] for a in pics]) <= 4096, f"{name}: no picture is larger than the runtime paints"]
+    local covered is 0
+    for a in pics:
+        if a[0] == f"pool{water}" and a[1] <= covered and a[2] == 0 and a[4] >= size[1]:
+            covered is a[1] + a[3]
+    assert of [covered >= size[0], f"{name}: there is water up to the right edge ({covered} of {size[0]})"]
 
 define every_card(size) as:
     local app is new_app of [7, long_record of null, load_minds of null]
@@ -79,9 +103,22 @@ define every_card(size) as:
     app.story.names is {"1": "Tamsin"}
     app.story.head_t is 100
     app.story.news_t is 100
+    # every order of the kinds, and every headline that a division can bring
+    local heads is {}
+    for q in every_ladder:
+        app.game.ladder is q
+        app.game.water is seen.frames % WATERS
+        app.story.head is ""
+        for hunted in q[:WATERS - 1]:
+            local head is outgrown_line of hunted
+            if heads[head] == null:
+                dict_set of [heads, head, 1]
+                app.story.head is head
+                look of [app, f"'{head}'", size]
+        if app.story.head == "":
+            look of [app, f"ladder {q}", size]
     for g in GUIDE:
         app.guide.now is g.id
-        app.story.head is outgrown_line of (1 + seen.frames % (WATERS - 1))
         app.story.news is "Tamsin was bitten by the leviathan."
         look of [app, f"hint {g.id}", size]
     app.game.kin is []
@@ -101,17 +138,20 @@ define every_card(size) as:
     app.tally.bites is 888
     app.tally.swallowed is 88
     app.story.line is ["Tamsin", "Ysolde", "Vesna", "Xenia", "Willa"]
+    # each with every line it can have (record_run)
+    local ends is [[1, "", best] for best in ["", "fastest", "pool"]]
+    for cause in (keys of LESSONS):
+        if cause != "crossing":
+            append of [ends, [0, cause, ""]]
+            append of [ends, [0, cause, "water"]]
     for who in ["you", "brain"]:
         app.who is who
-        for won in [0, 1]:
-            for cause in (keys of LESSONS):
-                if cause != "crossing":
-                    for best in ["", "water", "fastest", "pool"]:
-                        app.game.won is won
-                        app.game.cause is cause
-                        app.best is best
-                        app_goto of [app, "end"]
-                        look of [app, f"end {who} won {won} {cause} {best}", size]
+        for q in ends:
+            app.game.won is q[0]
+            app.game.cause is q[1]
+            app.best is q[2]
+            app_goto of [app, "end"]
+            look of [app, f"end {who} won {q[0]} {q[1]} {q[2]}", size]
     app.game.water is SWEEP_WATER
     app.game.won is 0
     app.game.cause is "leviathan"
@@ -127,7 +167,7 @@ define every_card(size) as:
 print of "=== Screen tests ==="
 unobserved:
     for size in SIZES:
-        every_moment of (size)
+        every_moment of [size, false]
         every_card of (size)
 for p in seen.problems:
     print of f"  {p}"
@@ -135,34 +175,18 @@ assert of [(len of seen.problems) == 0, f"{len of seen.problems} problems in {se
 assert of [seen.calls <= MOST_CALLS, f"{seen.at} needs {seen.calls} draw calls"]
 assert of [_draw.cut == 0, f"{_draw.cut} pictures were larger than the runtime paints, and are cut"]
 
-# In a window that is larger still such pictures are cut instead of ending the
-# program, and the water covers all of it.
-for size in [[3840, 2160], [5120, 1440]]:
-    unobserved:
-        every_moment of (size)
-    for m in MOMENTS:
-        stage is m[1]
-        app is new_app of [22, blank_record of null, load_minds of null]
-        app_resize of [size[0], size[1]]
-        stage of (app)
-        draw_record_begin of null
-        app_draw of app
-        pics is [o.a for o in (draw_ops of null) if o.op == "image"]
-        assert of [(max of [a[3] for a in pics]) <= 4096 and (max of [a[4] for a in pics]) <= 4096, f"{m[0]}: no picture is larger than the runtime paints"]
-        covered is 0
-        for a in pics:
-            if a[0] == f"pool{app.game.water}" and a[1] <= covered and a[2] == 0 and a[4] >= size[1]:
-                covered is a[1] + a[3]
-        assert of [covered >= size[0], f"{m[0]}: there is water up to the right edge ({covered} of {size[0]})"]
+unobserved:
+    for size in HUGE:
+        every_moment of [size, true]
 
 # However long or tall the window is, nobody sees farther than the place where
-# hunters come into the pool. The camera leans ahead of you by a unit or so.
+# hunters come into the pool, wherever the camera leans.
 for size in [[1024, 640], [1366, 768], [1920, 1080], [1280, 1024], [1024, 768], [960, 1080], [800, 1000], [720, 1280], [480, 720], [1400, 300], [300, 1400], [3440, 1440], [2560, 1080], [5120, 1440]]:
     _cam.zoom is 1.0
     cam_resize of [size[0], size[1]]
     x is _cam.w / 2 / _cam.k
     y is _cam.h / 2 / _cam.k
-    assert of [x <= UNSEEN_X - 1.29 and y <= UNSEEN_Y - 1.29, f"{size[0]}x{size[1]} shows {x} x {y} units each way"]
+    assert of [x + LEAN + HUNTER_R <= UNSEEN_X and y + LEAN + HUNTER_R <= UNSEEN_Y, f"{size[0]}x{size[1]} shows {x} x {y} units each way"]
     assert of [x * y * 4 > 0.6 * VIEW_AREA or x / y > 3.0 or y / x > 1.3, f"{size[0]}x{size[1]} shows enough ({x * 2} x {y * 2})"]
 print of f"  {seen.frames} frames, none with a problem; the heaviest is {seen.at} with {seen.calls} draw calls"
 print of "All screen tests passed"

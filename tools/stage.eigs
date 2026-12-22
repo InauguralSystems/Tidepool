@@ -63,19 +63,28 @@ define distances(kind, way) as:
     # but not from inside its own body
     return [max of [from_ * share, nearest] for share in [0.5, 0.7, 0.85, 1.0]]
 
-# out of its lane by the nearer side
+# Out of its lane by the nearer side, seen from where you are about to be:
+# whoever swims across it already goes on.
 define out_of_lane(me, h) as:
-    local aside is (torus_delta of [h.py, me.py, WORLD_H]) * (cos of h.ang) - (torus_delta of [h.px, me.px, WORLD_W]) * (sin of h.ang)
+    local fx is cos of h.ang
+    local fy is sin of h.ang
+    local x is (torus_delta of [h.px, me.px, WORLD_W]) + me.vx * 0.15
+    local y is (torus_delta of [h.py, me.py, WORLD_H]) + me.vy * 0.15
     local side is 1.0
-    if aside < 0.0:
+    if y * fx - x * fy < 0.0:
         side is -1.0
-    steer of [me, 0.0 - (sin of h.ang) * side, (cos of h.ang) * side, 1.0]
+    steer of [me, 0.0 - fy * side, fx * side, 1.0]
 
-# A hunter opens its mouth at a full cell, the easiest to hit, which stands
-# still (moving 0), swims across (1) or swims away (2). The cell swims out of
-# the lane, dashes `late` ticks after the aim has stopped, and then goes for
-# the soft tail. With NEVER it does nothing at all.
-# Returns [bitten, whether it got to the tail in time].
+# What the cell is doing when the mouth opens: how fast it swims, and which way,
+# in degrees from straight away.
+MOVING is [["stands still", 0.0, 0], ["swims away", 1.0, 0], ["swims half away", 1.0, 45], ["swims across", 1.0, 90], ["swims half towards it", 1.0, 135], ["swims at it", 1.0, 180]]
+
+# A hunter comes on at full speed and opens its mouth at a full cell, the
+# easiest to hit, which is doing one of the things in MOVING. The cell swims out
+# of the lane, dashes `late` ticks after the aim has stopped, and then goes for
+# the soft tail. With NEVER it goes on as if nothing were there.
+# Returns [bitten, whether it got to the tail in time, with how many ticks to
+# spare].
 NEVER is 1000
 define lunged(kind, way, dist, moving, late, depth) as:
     local g is empty_pool of [2, depth, 2]
@@ -85,12 +94,15 @@ define lunged(kind, way, dist, moving, late, depth) as:
         h.spec is LEVI_WAYS[way]
     start_hunt of [h, me, 0]
     h.lunges is 90
+    h.vx is h.spec.speeds[CHASE]
     open_mouth of [g, h, h.spec.windup, h.spec.lock]
-    steer of [me, [0.0, 0.0, 1.0][moving], [0.0, 1.0, 0.0][moving], min of [1.0, moving]]
+    me.ang is MOVING[moving][2] * PI / 180.0
+    steer of [me, cos of me.ang, sin of me.ang, MOVING[moving][1]]
     me.vx is me.wx * me.thr * CELL_SPEED
     me.vy is me.wy * me.thr * CELL_SPEED
     local mouth is 0
     local dashed is 0
+    local left is 0
     for t in range of 420:
         me.bar is 99.0
         if h.state == WINDUP and late < NEVER:
@@ -104,6 +116,7 @@ define lunged(kind, way, dist, moving, late, depth) as:
                 me.dash is 1
                 dashed is 1
         elif h.state == TIRED:
+            left is h.spec.tired - h.t
             local tail is h.links[(len of h.links) - 1]
             local tx is torus_delta of [me.px, tail[0], WORLD_W]
             local ty is torus_delta of [me.py, tail[1], WORLD_H]
@@ -113,9 +126,9 @@ define lunged(kind, way, dist, moving, late, depth) as:
         game_tick of g
         for e in g.events:
             if e.what == "bitten":
-                return [1, 0]
+                return [1, 0, 0]
             if e.what == "tail_bitten":
-                return [0, 1]
+                return [0, 1, left]
         if h.state == CHASE:
-            return [0, 0]
-    return [0, 0]
+            return [0, 0, 0]
+    return [0, 0, 0]

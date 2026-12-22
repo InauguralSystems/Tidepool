@@ -49,7 +49,7 @@ make cost COST="--window 1366x768"  # what a frame costs here
 ```
 
 A new screen or state gets an entry in `tools/moments.eigs`: the sheet shows it
-and `test_screens.eigs` then checks it at six window sizes for text that leaves
+and `test_screens.eigs` then checks it at seven window sizes for text that leaves
 the window, overlaps or is covered, and for the budget of draw calls.
 
 To play the real program from a list of keys and clicks and keep pictures, use

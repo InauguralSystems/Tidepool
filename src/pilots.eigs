@@ -239,9 +239,13 @@ define leash(game, c) as:
         steer of [c, dx, dy, 1.0]
 
 # the order in which scripts and minds choose parts
-PART_ORDER is [FINS, SPIKES, HIDE, JET, COIL, FILTER, JAW, POISON]
+PART_ORDER is [FINS, HIDE, POISON, COIL, FILTER, JAW, JET, SPIKES]
 define choose_part(game) as:
-    for p in PART_ORDER:
+    return take_first of [game, PART_ORDER]
+
+# The first of these parts that is offered, or -1.
+define take_first(game, wanted) as:
+    for p in wanted:
         if list_contains of [game.offer, p]:
             take_part of [game, p]
             return p

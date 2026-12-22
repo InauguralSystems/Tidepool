@@ -10,7 +10,7 @@
 # shows less, so that nobody sees farther than the rules think (UNSEEN_X, _Y).
 VIEW_AREA is 409.6
 
-_cam is {"x": 0.0, "y": 0.0, "w": 1024, "h": 640, "base": 40.0, "k": 40.0, "zoom": 1.0, "lean_x": 0.0, "lean_y": 0.0, "shake": 0.0, "sx": 512.0, "sy": 320.0}
+_cam is {"x": 0.0, "y": 0.0, "w": 1024, "h": 640, "base": 40.0, "k": 40.0, "zoom": 1.0, "lean_x": 0.0, "lean_y": 0.0, "shake": 0.0, "sx": 512.0, "sy": 320.0, "with": 0}
 
 define cam_resize(w, h) as:
     _cam.w is w
@@ -28,9 +28,21 @@ define cam_jump(x, y) as:
     _cam.x is wrap_coord of [x, WORLD_W]
     _cam.y is wrap_coord of [y, WORLD_H]
 
-# Move the camera a share of the way to a point, the short way round.
-define cam_glide(x, y, share) as:
-    cam_jump of [_cam.x + (torus_delta of [_cam.x, x, WORLD_W]) * share, _cam.y + (torus_delta of [_cam.y, y, WORLD_H]) * share]
+# Glide after a swimmer, to a point a little ahead of where it is going, and
+# `aside` units to its left. Once the camera is with it, it stays: never further
+# than LEAN away on either axis, however hard somebody dashes to and fro.
+define cam_follow(e, aside) as:
+    local x is wrap_coord of [e.px - aside, WORLD_W]
+    local dx is torus_delta of [x, _cam.x, WORLD_W]
+    local dy is torus_delta of [e.py, _cam.y, WORLD_H]
+    dx is dx + (e.vx * 0.22 - dx) * 0.12
+    dy is dy + (e.vy * 0.22 - dy) * 0.12
+    if _cam.with == e.id:
+        dx is clamp of [dx, 0.0 - LEAN, LEAN]
+        dy is clamp of [dy, 0.0 - LEAN, LEAN]
+    elif (abs of dx) < LEAN and (abs of dy) < LEAN:
+        _cam.with is e.id
+    cam_jump of [x + dx, e.py + dy]
 
 define cam_shake(amount) as:
     _cam.shake is min of [12.0, _cam.shake + amount]

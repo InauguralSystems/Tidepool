@@ -8,8 +8,18 @@
 # water.
 
 INK_BLUE is [150, 170, 255]
-# who hunts in which water, in the order you meet them
-LADDER is [[SNAPPER, 0], [LANCER, 1], [ANGLER, 1], [EEL, 2], [JELLY, 2], [SHARK, 3], [LEVIATHAN, 4]]
+# who hunts in which water of this pool, in the order you meet them
+define ladder_row(game) as:
+    local kinds is []
+    local row is []
+    for w in range of WATERS:
+        for kind in game.ladder[w]:
+            if not (list_contains of [kinds, kind]):
+                append of [kinds, kind]
+                append of [row, [kind, w]]
+    append of [row, [LEVIATHAN, BOSS_WATER]]
+    return row
+
 # which picture shows each part; also used by the cards
 PART_ICON is ["icon_filter", "icon_fins", "icon_jaw", "icon_jet", "icon_spikes", "icon_coil", "icon_poison", "icon_hide"]
 
@@ -18,10 +28,11 @@ define _icon(name, x, y, size, alpha) as:
 
 # The ladder: amber hunts you now, green is food now, dark is still to come,
 # and what you have outgrown twice has faded away.
-define _draw_ladder(water, x, cy) as:
+define _draw_ladder(game, x, cy) as:
+    local water is game.water
     local step is px of 36
     x is x + step / 2
-    for q in LADDER:
+    for q in (ladder_row of game):
         local family is FAMILY[q[0]]
         # a lancer is all length: at the same scale it would touch its neighbours
         local r is px of 12
@@ -40,23 +51,30 @@ define _draw_ladder(water, x, cy) as:
             _icon of [f"dark_{family}", x, cy, px of 28, 60]
         x is x + step
 
-# The bar has three pieces, and each is a bite. With two of them full you may
-# divide, and with all three you grow two parts: the words under their ends say
-# so. The last piece is red, because with it goes your life.
-PIECES is [0, BITE_COST, DIVIDE_FROM, BAR_FULL]
+# The bar in three pieces. The first is what the next bite takes, and with
+# nothing else left the bar is red. At the end of the second you may divide, and
+# with all three full you grow two parts: the words under them say so. In the
+# last water, where nobody divides, the second is one more bite.
+define bar_pieces(game, me) as:
+    local bite is next_bite of [game, me]
+    if game.water < WATERS - 1:
+        return [0.0, bite, DIVIDE_FROM, BAR_FULL]
+    return [0.0, bite, min of [2.0 * bite, BAR_FULL - 8.0], BAR_FULL]
+
 define _draw_bar(game, me, frame, x, y, w, h) as:
+    local ends is bar_pieces of [game, me]
     local c is INK_TEAL
     local glow is "glow_teal"
-    if me.bar <= BITE_COST:
+    if me.bar <= ends[1]:
         c is INK_RED
         glow is "glow_red"
         draw_blend_mode of "add"
-        sprite_box of ["glow_red", x + w * 0.17, y + h / 2, w * 0.62, h * 5.0, 0, 70 + floor of (70 * (sin of (frame * 0.16)))]
+        sprite_box of ["glow_red", x + w * ends[1] * 0.5 / BAR_FULL, y + h / 2, w * (0.28 + ends[1] / BAR_FULL), h * 5.0, 0, 70 + floor of (70 * (sin of (frame * 0.16)))]
         draw_blend_mode of "alpha"
     local gap is px of 4
     for i in range of 3:
-        local from_ is PIECES[i]
-        local size is PIECES[i + 1] - from_
+        local from_ is ends[i]
+        local size is ends[i + 1] - from_
         local x0 is x + floor of (w * from_ / BAR_FULL)
         local wide is (floor of (w * size / BAR_FULL)) - gap
         ui_gauge of [x0, y, wide, h, max of [0.0, min of [1.0, (me.bar - from_) / size]], c, glow]
@@ -65,7 +83,7 @@ define _draw_bar(game, me, frame, x, y, w, h) as:
         local ink is INK_DIM
         if me.bar >= DIVIDE_FROM:
             ink is INK
-        ui_text_mid of [x + w * (BITE_COST + DIVIDE_FROM) / 2 / BAR_FULL, under, "divide", _ui.small, ink]
+        ui_text_mid of [x + w * (ends[1] + DIVIDE_FROM) / 2 / BAR_FULL, under, "divide", _ui.small, ink]
         ink is INK_DIM
         if me.full == 1:
             ink is INK
@@ -95,9 +113,9 @@ define draw_hud(game, frame, daughter, watched) as:
     _draw_bar of [game, me, frame, x, y, bw, bh]
     if watched:
         # the buttons of the minds are in the way at the top
-        _draw_ladder of [game.water, px of 12, h - (px of 26)]
+        _draw_ladder of [game, px of 12, h - (px of 26)]
     else:
-        _draw_ladder of [game.water, px of 12, px of 24]
+        _draw_ladder of [game, px of 12, px of 24]
     # the dash, dim until it is ready again
     local lit is 255 - (floor of (190 * me.dash_wait / (dash_rest of me)))
     _icon of ["icon_dash", x - (px of 22), y + bh / 2, px of 26, max of [40, lit]]
@@ -120,7 +138,7 @@ define draw_hud(game, frame, daughter, watched) as:
         draw_rrect of [kx + (px of 18) - 1, ky - 1, kw + 2, kh + 2, kh / 2 + 1, 170, 200, 240, 110]
         draw_rrect of [kx + (px of 18), ky, kw, kh, kh / 2, 8, 26, 36, 240]
         local kc is INK_BLUE
-        if d.bar <= BITE_COST:
+        if d.bar <= (next_bite of [game, d]):
             kc is INK_RED
         local lw is floor of (kw * (max of [d.bar, 0.0]) / BAR_FULL)
         if lw >= 2:

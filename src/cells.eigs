@@ -19,17 +19,16 @@ define dash_speed(c) as:
     return DASH_SPEED + JET_GAIN * c.parts[JET]
 # a dash never takes the last point: the one that saves you must not kill you
 define dash_cost(c) as:
-    return min of [DASH_COST, max of [0.0, c.bar - 1.0]]
+    local cost is DASH_COST
+    if c.parts[COIL] > 0:
+        cost is cost * COIL_SHARE
+    return min of [cost, max of [0.0, c.bar - 1.0]]
 define dash_rest(c) as:
     if c.parts[COIL] > 0:
         return COIL_WAIT
     return DASH_WAIT
 define bite_damage(c) as:
     return 1 + c.parts[JAW]
-define plant_worth(c) as:
-    if c.parts[FILTER] > 0:
-        return FILTER_WORTH
-    return PLANT_WORTH
 define plant_pull(c) as:
     if c.parts[FILTER] > 0:
         return FILTER_PULL
@@ -39,6 +38,12 @@ define can_dash(c) as:
     if c.dash_wait > 0:
         return 0
     return 1
+
+# Whether you grow two parts may not hang on a last bite of food: whoever has
+# been full still counts as full until a good part of it is gone.
+define _keep_full(c) as:
+    if c.bar < FULL_UNTIL:
+        c.full is 0
 
 # ---- swimming ----------------------------------------------------------
 define cell_swim(game, c) as:
@@ -74,14 +79,12 @@ define cell_swim(game, c) as:
         c.bite_wait is c.bite_wait - 1
     c.bar is c.bar - game.drain * TICK
     c.r is cell_radius of (max of [c.bar, 0.0])
-    # whether you grow two parts may not hang on a last bite of food
-    if c.bar < FULL_UNTIL:
-        c.full is 0
+    _keep_full of c
 
 # ---- eating and being eaten --------------------------------------------
 # Everything a cell eats goes through here. What you eat yourself is also what
-# you may grow: game.ate has the kinds whose part you do not have yet, and
-# game.diet how much of your food was green.
+# you may grow: game.ate has the kinds whose part you do not have yet, the last
+# one eaten at its end, and game.diet how much of your food was green.
 define feed_cell(game, c, amount, kind) as:
     c.bar is min of [BAR_FULL, c.bar + amount]
     c.r is cell_radius of c.bar
@@ -96,9 +99,12 @@ define feed_cell(game, c, amount, kind) as:
         game.diet.flesh is game.diet.flesh + amount
     local part is PART_OF[kind]
     if part >= 0:
-        if c.parts[part] == 0 and not (list_contains of [game.ate, kind]):
+        if c.parts[part] == 0:
+            if list_contains of [game.ate, kind]:
+                game.ate is [k for k in game.ate if k != kind]
+            else:
+                tell of [game, "tasted", c.px, c.py, kind]
             append of [game.ate, kind]
-            tell of [game, "tasted", c.px, c.py, kind]
 
 # is this point in front of the cell, within the cosine given?
 define cell_faces(c, dx, dy, dist, least) as:
@@ -108,20 +114,33 @@ define cell_faces(c, dx, dy, dist, least) as:
         return 1
     return 0
 
+# what a bite takes from a cell here and now; `share` is what its spikes let
+# through
+define bite_price(game, c, cost, share is 1.0) as:
+    cost is (cost + (min of [DEEP_BITE_MOST, game.depth * DEEP_BITE])) * share
+    if c.parts[HIDE] > 0:
+        cost is cost * HIDE_SHARE
+    return cost
+
+# what the next bite would take from it, whoever comes: in the last water, and
+# while it crosses the one before, that is the leviathan
+define next_bite(game, c) as:
+    if game.water == BOSS_WATER or game.sweep != null:
+        return bite_price of [game, c, LEVI_COST]
+    return bite_price of [game, c, BITE_COST]
+
 # A bite thrown at a cell from (x, y). Some of what it costs can be won back
 # by going where the danger is.
-define hurt_cell(game, c, x, y, cost, kind) as:
+define hurt_cell(game, c, x, y, cost, kind, share is 1.0) as:
     local dx is torus_delta of [x, c.px, WORLD_W]
     local dy is torus_delta of [y, c.py, WORLD_H]
     local dist is max of [sqrt of (dx * dx + dy * dy), 0.001]
     c.vx is dx / dist * THROWN_SPEED
     c.vy is dy / dist * THROWN_SPEED
-    cost is cost + (min of [DEEP_BITE_MOST, game.depth * DEEP_BITE])
-    if c.parts[HIDE] > 0:
-        cost is cost * HIDE_SHARE
-    c.bar is c.bar - cost
+    c.bar is c.bar - (bite_price of [game, c, cost, share])
     c.safe is SAFE_AFTER_BITE
     c.r is cell_radius of (max of [c.bar, 0.0])
+    _keep_full of c
     spill_meat of [game, c.px, c.py, 3, OWN_WORTH, SCRAPS]
     local e is tell of [game, "bitten", c.px, c.py, c.id]
     e.kind is kind

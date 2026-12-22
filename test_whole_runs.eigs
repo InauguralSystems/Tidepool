@@ -1,0 +1,62 @@
+# test: All whole-run tests passed
+# Twenty-four whole runs of somebody who waits until the bar is full, in the
+# first pool and in deep ones, with every promise watched after every tick
+# (tools/promises.eigs): what holds in the first minute must hold in the fifth
+# water of the seventh pool as well.
+# test-with: --depth 0
+# test-with: --depth 3
+# test-with: --depth 6
+load_file of "src/all.eigs"
+load_file of "tools/promises.eigs"
+load_file of "tools/options.eigs"
+
+print of "=== Whole-run tests ==="
+o is read_options of [args of null, {"runs": 8, "first": 201, "depth": -1, "mash": 0}, "test_whole_runs"]
+shipped is (load_minds of null)[0].w
+
+define patient() as:
+    local s is {}
+    for k in keys of STEADY:
+        s[k] is STEADY[k]
+    s.split is 101.0
+    s.mash is o.mash
+    return s
+
+# one run; the brain flies the daughter
+define whole(seed, depth) as:
+    local g is new_game of [seed, depth]
+    local me is new_pilot of [patient of null, seed]
+    local w is new_watch of g
+    local minds is {}
+    unobserved:
+        loop while g.over == 0 and g.tick < 54000:
+            script_pilot of [g, g.me, me]
+            for k in g.kin:
+                if minds[f"{k.id}"] == null:
+                    minds[f"{k.id}"] is new_mind_of of shipped
+                mind_pilot of [g, k, minds[f"{k.id}"]]
+            game_tick of g
+            watch_tick of [g, w]
+            loop while (len of g.offer) > 0:
+                local part is g.offer[floor of ((roll of me) * (len of g.offer))]
+                take_part of [g, part]
+                watch_part of [g, w, part]
+    return [g, w]
+
+for depth in [0, 3, 6]:
+    if o.depth < 0 or o.depth == depth:
+        won is 0
+        waters is 0
+        shows is 0
+        lates is 0
+        edge is 1000.0
+        for i in range of o.runs:
+            r is whole of [o.first + i, depth]
+            won is won + r[0].won
+            waters is waters + r[0].water + 1
+            shows is shows + r[1].shows
+            lates is lates + r[1].lates
+            edge is min of [edge, r[1].edge]
+        assert of [shows > 9 * lates and shows >= o.runs * 2, f"nearly always you see a hunter at work before one comes for you ({shows} times, and {lates} times not)"]
+        print of f"  pool {depth + 1}: ok ({o.runs} runs, {won} won, {waters} waters; {shows} times a hunter was seen at work first, {lates} times it took too long; the nearest came in {(floor of (edge * 100)) / 100} units outside the picture)"
+print of "All whole-run tests passed"
