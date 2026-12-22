@@ -205,8 +205,13 @@ define draw_end(app) as:
     local wide is w - (px of 40)
     local y is ui_lines of [w / 2, h * 0.485, f"{clock_text of game.tick} in {pool_name of game.depth}, {WATER_NAMES[game.water]}", _ui.head, INK, wide]
     y is ui_lines of [w / 2, y, f"{DIET_TEXT[diet_of of game]}  {t.dodged} lunges dodged, {t.bites} tails bitten, {t.swallowed} hunters swallowed.", _ui.small, INK_DIM, wide]
+    local people is []
     if (len of names) > 1:
-        y is ui_lines of [w / 2, y, f"You were {join of [names, ", then "]}.", _ui.small, INK_DIM, wide]
+        append of [people, f"You were {join of [names, ", then "]}."]
+    if game.water == BOSS_WATER and app.story.champion != "":
+        append of [people, f"The leviathan was {app.story.champion}."]
+    if (len of people) > 0:
+        y is ui_lines of [w / 2, y, join of [people, "  "], _ui.small, INK_DIM, wide]
     local learned is _learned_line of app.line
     if learned != "":
         y is ui_lines of [w / 2, y, f"Your line has learned from you: {learned}.", _ui.small, INK_BLUE, wide]
@@ -269,8 +274,6 @@ define app_draw(app) as:
                 local text is ""
                 if app.who == "you":
                     text is guide_text of app.guide
-                    if app.guide.now == "boss" and app.story.champion != "":
-                        text is f"This is {app.story.champion}, who won the last pool. When she tires, bite her tail."
                 if text != "":
                     foot is draw_sentence of [text, px of 44]
             # it keeps its place whether or not there is a sentence above it

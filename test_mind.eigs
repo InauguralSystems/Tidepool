@@ -122,6 +122,23 @@ assert of [not (list_contains of [line_traits of hunter, "leave grazers alone"])
 assert of [nobody_knows.sure < hunter.sure - 0.5, "it is less sure of somebody who goes anywhere"]
 assert of [(abs of nobody_knows.habits[HUNTS]) < 0.35, f"and learns little from them ({nobody_knows.habits[HUNTS]})"]
 assert of [(len of (line_traits of (new_line of shipped))) == 0, "a line that has learned nothing has nothing to say"]
+# It says only what it was shown. A line that cares less for green would choose
+# a tail from farther off as well; it has never seen one bitten.
+plain is new_line of shipped
+plain.habits[GRAZES] is -0.8
+_own_weights of plain
+assert of [(_asked of [plain, true, S_TAIL, 2.0]) > (_asked of [plain, false, S_TAIL, 2.0]) + 1, "caring less for green makes tails look better"]
+assert of [(len of (line_traits of plain)) == 0, f"and that is no news about tails ({line_traits of plain})"]
+# one glimpse of it is a guess, many are a habit; and a line whose player bites
+# fewer tails than the mind it was born with does not say "bite tails"
+for q in [[0.3, 0.0, false], [0.3, 60.0, true], [-0.1, 60.0, false]]:
+    biter is new_line of shipped
+    biter.habits[GRAZES] is -0.8
+    biter.habits[BITES] is q[0]
+    biter.proof[BITES * HABITS + BITES] is DOUBT + q[1]
+    _own_weights of biter
+    assert of [(_asked of [biter, true, S_TAIL, 2.0]) > (_asked of [biter, false, S_TAIL, 2.0]) + 1, "each of them would come from farther off"]
+    assert of [(list_contains of [line_traits of biter, "bite tails"]) == q[2], f"but it is said only of what was seen ({q[0]}, {q[1]}: {line_traits of biter})"]
 print of "  it goes where you go: ok"
 
 # 5. in the lane of an open mouth it learns nothing about taste

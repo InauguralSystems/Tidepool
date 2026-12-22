@@ -55,7 +55,6 @@ define pick_name(app, i) as:
 define app_goto(app, screen) as:
     app.screen is screen
     app.since is 0
-    app.mouse is 0
     _ui.focus is ""
     if screen == "title":
         _ui.focus is "swim"

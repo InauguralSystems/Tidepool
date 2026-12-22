@@ -170,6 +170,8 @@ assert of [app.game.me.parts[offer[2]] == 1 and app.screen == "part" and (len of
 offer is [p for p in app.game.offer]
 tap of "1"
 assert of [app.game.me.parts[offer[0]] == 1 and app.screen == "play", "the second by the number on the card"]
+run of 30
+assert of [app.game.me.thr == 0.0, "a click on a card is not a wish to swim"]
 assert of [(len of app.game.kin) == 1 and (len of app.game.leavers) == 1, "one daughter at a time: the one before her leaves"]
 app_event of [app, {"type": "resize", "w": 1366, "h": 768}]
 frame of null
@@ -180,6 +182,24 @@ app.game.me.bar is 90.0
 tap of "e"
 run of (PART_AFTER + 20)
 assert of [app.screen == "play" and app.game.water == 3, "no card without anything new eaten"]
+# what was held down when the cards came is still held when they are gone
+for held in ["mouse", "d"]:
+    if held == "mouse":
+        mouse of ["mousedown", 1300, 384, 1]
+    else:
+        down of held
+    app.game.water is 2
+    divide_at of [DIVIDE_FROM + 1.0, [GRAZER, SNAPPER]]
+    app.game.offer is [JET, COIL]
+    tap of "1"
+    run of 2
+    assert of [app.screen == "play" and app.game.me.thr > 0.9 and app.game.me.wx > 0.9, f"{held}: held through the cards, it goes on swimming"]
+    if held == "mouse":
+        mouse of ["mouseup", 1300, 384, 1]
+    else:
+        up of held
+    run of 2
+    assert of [app.game.me.thr == 0.0, f"{held}: and stops when it is let go"]
 print of "  dividing: ok"
 
 # 6. it learns from you while you swim, and from nobody else
@@ -220,6 +240,17 @@ assert of [app.record.deepest == 1 and app.record.depth == 1, "and opens the nex
 frame of null
 click of "again"
 assert of [app.game.depth == 1 and app.story.champion == mira, "where she is waiting"]
+app.game.water is BOSS_WATER - 1
+divide_at of [DIVIDE_FROM + 1.0, [GREEN]]
+tap of "1"
+told is 0
+for i in range of 300:
+    app.game.me.bar is 60.0
+    app.game.me.safe is 60
+    run of 1
+    if (index_of of [app.story.news, mira]) >= 0:
+        told is told + 1
+assert of [app.game.water == BOSS_WATER and told > 100, f"in the last water you are told who the leviathan is ({told} ticks)"]
 print of "  the end: ok"
 
 # 8. watching: any of the minds, always in the same pool

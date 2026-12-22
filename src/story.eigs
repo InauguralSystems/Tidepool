@@ -21,7 +21,7 @@ define name_of(seed, n) as:
 # champion is who won the last pool: she is the leviathan of this one
 define new_story(seed, champion) as:
     local you is name_of of [seed, 0]
-    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "head": "", "head_t": 0, "news": "", "news_t": 0, "deed_t": 0 - DEED_EVERY}
+    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "deed_t": 0 - DEED_EVERY}
 
 define name_in(story, id) as:
     local key is f"{id}"
@@ -97,6 +97,10 @@ define _is_kin(game, id) as:
 define story_tick(story, game) as:
     story.head_t is max of [0, story.head_t - 1]
     story.news_t is max of [0, story.news_t - 1]
+    if story.news_t == 0 and story.next != "":
+        _news of [story, story.next]
+        story.next is ""
+        story.deed_t is game.tick
     for e in game.events:
         local w is e.what
         if w == "kin_born":
@@ -107,6 +111,9 @@ define story_tick(story, game) as:
             story.deed_t is game.tick
         elif w == "divided":
             _headline of [story, outgrown_line of game.water]
+            if game.water == BOSS_WATER and story.champion != "":
+                # after the line about the daughter that was just born
+                story.next is f"{story.champion}, who won the last pool, is the leviathan now."
         elif w == "became_kin":
             local name is name_in of [story, e.n]
             append of [story.line, name]

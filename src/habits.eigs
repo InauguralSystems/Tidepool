@@ -199,16 +199,24 @@ define _asked(line, own, sense_no, near_worth) as:
     return reach
 
 # What you changed: [sense, how far before you, how far now] for each question
-# whose answer moved by more than one step.
-TRAIT_ASKS is [[S_PREY, 1.0], [S_TAIL, 2.0], [S_HUNTER, 0.0]]
+# whose answer moved by more than one step. It has to come from watching you do
+# this very thing: a line that only cares less for green would choose a tail
+# from farther off as well, though you never showed it one.
+#   sense, its worth nearby, the habit it is about, and whether more of that
+#   habit makes the answer larger (1) or smaller (-1)
+TRAIT_ASKS is [[S_PREY, 1.0, HUNTS, 1], [S_TAIL, 2.0, BITES, 1], [S_HUNTER, 0.0, DARES, -1]]
 define line_changes(line) as:
     local out is []
     for q in TRAIT_ASKS:
         local was is _asked of [line, false, q[0], q[1]]
         local now is _asked of [line, true, q[0], q[1]]
-        if (abs of (now - was)) > 1:
+        if (abs of (now - was)) > 1 and (now > was) == (line.habits[q[2]] * q[3] > 0.0) and (_has_seen of [line, q[2]]):
             append of [out, [q[0], was, now]]
     return out
+
+# Is there more to this habit than a glimpse or two?
+define _has_seen(line, habit) as:
+    return line.proof[habit * HABITS + habit] > 1.6 * DOUBT
 
 # The same in words, the largest change first.
 define line_traits(line) as:
@@ -229,7 +237,7 @@ define line_traits(line) as:
             if more:
                 text is "keep far from hunters"
         append of [found, [0 - (abs of (c[2] - c[1])), text]]
-    if line.habits[DASHES] > 0.25:
+    if line.habits[DASHES] > 0.1 and (_has_seen of [line, DASHES]):
         append of [found, [-2, "dash at food"]]
     local out is []
     loop while (len of found) > 0:
