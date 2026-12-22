@@ -1,0 +1,123 @@
+# test: All network tests passed
+# The network's gradients against the runtime's finite differences, its
+# forward pass against a plain triple loop, and Adam against a known answer.
+load_file of "src/net.eigs"
+
+print of "=== Network tests ==="
+seed_random of 11
+SIZES is [5, 7, 6, 3]
+net is net_new of [SIZES, 1.0]
+BATCH is 4
+x is random_normal of [BATCH, 5, 1.0]
+xb is buffer of [BATCH, 5]
+want is buffer of [BATCH, 3]
+for i in range of 20:
+    xb[i] is x[floor of (i / 5)][i % 5]
+for i in range of 12:
+    want[i] is (random of null) - 0.5
+
+# 1. forward pass, element by element
+define slow_forward(row) as:
+    local a is [xb[row * 5 + j] for j in range of 5]
+    for k in range of 3:
+        local cols is SIZES[k + 1]
+        local nxt is []
+        for c in range of cols:
+            local s is net.b[k][c]
+            for r in range of SIZES[k]:
+                s is s + a[r] * net.w[k][r * cols + c]
+            if k < 2 and s < 0.0:
+                s is 0.0
+            append of [nxt, s]
+        a is nxt
+    return a
+out is net_forward of [net, xb]
+worst is 0.0
+for r in range of BATCH:
+    slow is slow_forward of r
+    for c in range of 3:
+        worst is max of [worst, abs of (slow[c] - out[r * 3 + c])]
+assert of [worst < 1.0e-12, f"forward pass matches a plain loop (worst gap {worst})"]
+print of f"  forward pass: ok (worst gap {worst})"
+
+# 2. every weight and bias gradient against central differences
+define half_sq(o) as:
+    local s is 0.0
+    for i in range of 12:
+        s is s + 0.5 * (o[i] - want[i]) * (o[i] - want[i])
+    return s
+define loss_now(_) as:
+    return half_sq of (net_forward of [net, xb])
+g is net_grads of [net, xb, (o) => subtract of [o, want]]
+checked is 0
+worst is 0.0
+for k in range of 3:
+    for pair in [[net.w[k], g.w[k]], [net.b[k], g.b[k]]]:
+        ref is numerical_grad of [loss_now, pair[0], 1.0e-5]
+        for i in range of (len of ref):
+            worst is max of [worst, abs of (ref[i] - pair[1][i])]
+            checked is checked + 1
+assert of [checked == 5 * 7 + 7 + 7 * 6 + 6 + 6 * 3 + 3, f"checked every parameter ({checked})"]
+assert of [worst < 1.0e-6, f"gradients match finite differences (worst gap {worst})"]
+print of f"  gradients: ok ({checked} parameters, worst gap {worst})"
+
+# 3. Adam: the first step moves each weight by the learning rate against the
+# sign of its gradient, and training fits the targets.
+before is net_clone of net
+st is adam_new of net
+adam_step of [net, g, st, 0.01, 1.0e9]
+moved_wrong is 0
+for i in range of (len of g.w[0]):
+    if (abs of g.w[0][i]) > 1.0e-3:
+        d is net.w[0][i] - before.w[0][i]
+        if (abs of ((abs of d) - 0.01)) > 1.0e-4 or d * g.w[0][i] > 0.0:
+            moved_wrong is moved_wrong + 1
+assert of [moved_wrong == 0, f"first Adam step has the learning rate's size ({moved_wrong} wrong)"]
+# The same start trained by an independent NumPy implementation of Adam gave
+# these losses (learning rate 0.01, gradient clipped to 10).
+net_blend of [net, before, 1.0]
+st is adam_new of net
+for i in range of 100:
+    adam_step of [net, (net_grads of [net, xb, (o) => subtract of [o, want]]), st, 0.01, 10.0]
+    if i == 9:
+        l10 is loss_now of null
+l100 is loss_now of null
+assert of [(abs of (l10 - 3.6127760496929153)) < 1.0e-9, f"ten steps match NumPy ({l10})"]
+assert of [(abs of (l100 - 0.29433068590433314)) < 1.0e-9, f"a hundred steps match NumPy ({l100})"]
+wide is net_new of [[5, 32, 24, 3], 0.1]
+wst is adam_new of wide
+for i in range of 300:
+    adam_step of [wide, (net_grads of [wide, xb, (o) => subtract of [o, want]]), wst, 0.01, 10.0]
+fit is half_sq of (net_forward of [wide, xb])
+assert of [fit < 1.0e-4, f"a network of useful width fits four samples (loss {fit})"]
+print of f"  Adam: ok (matches NumPy; wide network fits to {fit})"
+
+# 4. clipping, blending, cloning
+big is net_grads of [net, xb, (o) => add of [(multiply of [o, 0.0]), 1000.0]]
+size is adam_step of [net, big, (adam_new of net), 0.0, 1.0]
+assert of [size > 100.0, "adam_step reports the length before clipping"]
+far is net_new of [SIZES, 1.0]
+net_blend of [far, net, 1.0]
+gap is 0.0
+for k in range of 3:
+    for i in range of (len of far.w[k]):
+        gap is max of [gap, abs of (far.w[k][i] - net.w[k][i])]
+assert of [gap < 1.0e-12, "net_blend with 1 copies"]
+print of "  clip, blend, clone: ok"
+
+# 5. saving: same decisions after a round trip, other shapes refused
+text is net_to_text of net
+back is net_from_text of [text, SIZES]
+o1 is net_forward of [net, xb]
+o2 is net_forward of [back, xb]
+worst is 0.0
+for i in range of 12:
+    worst is max of [worst, abs of (o1[i] - o2[i])]
+assert of [worst < 1.0e-4, f"a saved network answers the same (worst gap {worst})"]
+wrong is net_from_text of [text, [5, 7, 6, 4]]
+assert of [(type of wrong) == "str" and (contains of [wrong, "expected"]), f"another shape is refused: {wrong}"]
+short is net_from_text of [text[:200], SIZES]
+assert of [(type of short) == "str", f"a cut file is refused: {short}"]
+print of "  save and load: ok"
+print of ""
+print of "All network tests passed"

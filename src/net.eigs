@@ -1,0 +1,155 @@
+# ============================================================
+# Tidepool: a small neural network and its optimiser
+# ============================================================
+# Fully connected layers with ReLU between them, on flat shaped buffers.
+# Every loop over weights runs inside a runtime builtin, so one training step
+# costs about a millisecond rather than the seven it took element by element.
+# Reads no game state, so it can be tested on its own (test_net.eigs).
+
+define _net_gauss() as:
+    return (sqrt of (-2.0 * (log of (1.0 - (random of null))))) * (cos of (6.283185307179586 * (random of null)))
+
+# sizes: [inputs, hidden..., outputs]. out_gain scales the last layer, so a
+# new network starts with nearly equal outputs and no strong opinion.
+define net_new(sizes, out_gain) as:
+    local w is []
+    local b is []
+    for k in range of ((len of sizes) - 1):
+        local rows is sizes[k]
+        local cols is sizes[k + 1]
+        local gain is sqrt of (2.0 / rows)
+        if k == (len of sizes) - 2:
+            gain is gain * out_gain
+        local m is buffer of [rows, cols]
+        for i in range of (rows * cols):
+            m[i] is gain * (_net_gauss of null)
+        append of [w, m]
+        append of [b, buffer of cols]
+    return {"sizes": sizes, "w": w, "b": b}
+
+# x: [batch, inputs] buffer. Returns [batch, outputs].
+define net_forward(net, x) as:
+    local a is x
+    local last is (len of net.w) - 1
+    for k in range of last:
+        a is relu of (add of [(matmul of [a, net.w[k]]), net.b[k]])
+    return add of [(matmul of [a, net.w[last]]), net.b[last]]
+
+# Gradients of a loss whose derivative at the output is dout_of of output.
+# Returns {w, b, out} in layer order.
+define net_grads(net, x, dout_of) as:
+    local n is len of net.w
+    local acts is [x]
+    local a is x
+    for k in range of (n - 1):
+        a is relu of (add of [(matmul of [a, net.w[k]]), net.b[k]])
+        append of [acts, a]
+    local out is add of [(matmul of [a, net.w[n - 1]]), net.b[n - 1]]
+    local d is dout_of of out
+    local ones_row is add of [(buffer of (shape of x)[0]), 1.0]
+    local gw is []
+    local gb is []
+    for k in range of n:
+        append of [gw, null]
+        append of [gb, null]
+    local k is n - 1
+    loop while k >= 0:
+        gw[k] is matmul_at of [acts[k], d]
+        gb[k] is matmul of [ones_row, d]
+        if k > 0:
+            # ReLU passes the gradient where its output is positive:
+            # a / (a + tiny) is exactly 1 there and 0 where it is not.
+            local mask is divide of [acts[k], (add of [acts[k], 1.0e-30])]
+            d is multiply of [(matmul_bt of [d, net.w[k]]), mask]
+        k is k - 1
+    return {"w": gw, "b": gb, "out": out}
+
+define adam_new(net) as:
+    local st is {"mw": [], "vw": [], "mb": [], "vb": [], "t": 0}
+    for k in range of (len of net.w):
+        append of [st.mw, zeros_like of net.w[k]]
+        append of [st.vw, zeros_like of net.w[k]]
+        append of [st.mb, zeros_like of net.b[k]]
+        append of [st.vb, zeros_like of net.b[k]]
+    return st
+
+define _adam_one(p, g, ms, vs, k, scale, step) as:
+    local gi is multiply of [g, scale]
+    ms[k] is add of [(multiply of [ms[k], 0.9]), (multiply of [gi, 0.1])]
+    vs[k] is add of [(multiply of [vs[k], 0.999]), (multiply of [(multiply of [gi, gi]), 0.001])]
+    sgd_update of [p, (divide of [ms[k], (add of [(sqrt of vs[k]), 1.0e-6])]), step]
+
+# One Adam step (Kingma and Ba, 2015) with the whole gradient clipped to a
+# maximum length. Returns the length before clipping.
+define adam_step(net, g, st, lr, clip) as:
+    local sq is 0.0
+    local n is len of net.w
+    for k in range of n:
+        sq is sq + (sum of (multiply of [g.w[k], g.w[k]])) + (sum of (multiply of [g.b[k], g.b[k]]))
+    local size is sqrt of sq
+    local scale is 1.0
+    if size > clip:
+        scale is clip / size
+    st.t is st.t + 1
+    local step is lr * (sqrt of (1.0 - (pow of [0.999, st.t]))) / (1.0 - (pow of [0.9, st.t]))
+    for k in range of n:
+        _adam_one of [net.w[k], g.w[k], st.mw, st.vw, k, scale, step]
+        _adam_one of [net.b[k], g.b[k], st.mb, st.vb, k, scale, step]
+    return size
+
+# Move dst towards src by tau (1 copies).
+define net_blend(dst, src, tau) as:
+    for k in range of (len of src.w):
+        sgd_update of [dst.w[k], (subtract of [dst.w[k], src.w[k]]), tau]
+        sgd_update of [dst.b[k], (subtract of [dst.b[k], src.b[k]]), tau]
+
+define net_clone(net) as:
+    local w is []
+    local b is []
+    for k in range of (len of net.w):
+        append of [w, add of [net.w[k], 0.0]]
+        append of [b, add of [net.b[k], 0.0]]
+    return {"sizes": net.sizes, "w": w, "b": b}
+
+# ---- Saving ------------------------------------------------------------
+# Text: a header line with the layer sizes, then one weight per line to six
+# decimals. A file for another shape is refused by name, never reshaped.
+define net_to_text(net) as:
+    local parts is [f"tidepool-net {join of [[f"{s}" for s in net.sizes], " "]}"]
+    for k in range of (len of net.w):
+        for m in [net.w[k], net.b[k]]:
+            for i in range of (len of m):
+                append of [parts, f"{(round of (m[i] * 1000000.0)) / 1000000.0}"]
+    append of [parts, ""]
+    return join of [parts, "\n"]
+
+# Returns the network, or a string saying why the text is not one.
+define net_from_text(text, sizes) as:
+    try:
+        return _net_parse of [text, sizes]
+    catch err:
+        if err.kind != "value":
+            throw of err
+        return f"not a number: {err.message}"
+
+define _net_parse(text, sizes) as:
+    local lines is split of [text, "\n"]
+    local want is f"tidepool-net {join of [[f"{s}" for s in sizes], " "]}"
+    local first is trim of lines[0]
+    if first != want:
+        return f"expected '{want}', found '{first[:(min of [60, len of first])]}'"
+    local w is []
+    local b is []
+    local at_line is 1
+    for k in range of ((len of sizes) - 1):
+        local m is buffer of [sizes[k], sizes[k + 1]]
+        local v is buffer of sizes[k + 1]
+        for t in [m, v]:
+            for i in range of (len of t):
+                if at_line >= (len of lines) or (len of (trim of lines[at_line])) == 0:
+                    return f"cut short at line {at_line + 1}"
+                t[i] is num of lines[at_line]
+                at_line is at_line + 1
+        append of [w, m]
+        append of [b, v]
+    return {"sizes": sizes, "w": w, "b": b}
