@@ -584,6 +584,33 @@ for kind in [SNAPPER, ANGLER, JELLY]:
             if h.state == WINDUP and h.small == 1:
                 opened is 1
         assert of [opened == along, f"a {KIND_NAMES[kind]} after a grazer opens its mouth only if you are not in the way ({along})"]
+# nor in front of you when you are about to swim there
+for q in [[0.0, 0], [1.0, 1], [-1.0, 0]]:
+    g is empty_pool of 2
+    h is hunter_at of [g, SNAPPER, -4.0, 5.0, 0.0, CHASE]
+    g.me.vy is q[0] * CELL_SPEED
+    assert of [(_cell_in_way of [g, h, 0.0]) == q[1], f"swimming towards the lane counts as being in it ({q[0]})"]
+# The first hunt of a water is there to be seen: until you have seen one the
+# grazer does not run before the mouth opens, and a hunt that you missed is
+# followed by another at once.
+for seen in [0, 1]:
+    g is empty_pool of 2
+    g.shown is seen
+    g.calm is 600
+    q is new_grazer of [GRAZER, 0]
+    q.px is wrap_coord of [g.me.px + 6.0, WORLD_W]
+    q.py is wrap_coord of [g.me.py + 6.0, WORLD_H]
+    append of [g.grazers, q]
+    h is hunter_at of [g, SNAPPER, 11.0, 13.0, PI, PATROL]
+    start_hunt of [h, q, 1]
+    h.state is CHASE
+    game_tick of g
+    assert of [(q.scared > 0) == (seen == 1), f"a grazer runs from a hunter that comes for it, but not in the first hunt ({seen}, {q.scared})"]
+    open_mouth of [g, h, 42, 22]
+    game_tick of g
+    assert of [q.scared > 0, "and always from an open mouth"]
+    end_hunt of [g, h]
+    assert of [(h.fed == 0) == (seen == 0), f"a hunt that nobody saw is followed by another at once ({seen}, {h.fed})"]
 print of "  food: ok"
 
 # ---- deeper pools --------------------------------------------------------

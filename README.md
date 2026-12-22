@@ -5,120 +5,107 @@
 [![release](https://img.shields.io/github/v/release/InauguralSystems/Tidepool)](https://github.com/InauguralSystems/Tidepool/releases/latest)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A Spore-inspired cell-stage evolution game written entirely in
-[EigenScript](https://github.com/InauguralSystems/EigenScript) — and the cells
-**learn to play it themselves.**
+A game about being small. You are one cell in a pool, and nearly everything in it
+is bigger than you. Eat until you can divide; with every division you grow, and
+what hunted you a minute ago fits into your mouth. At the bottom, five waters
+down, lives the leviathan, and there is only one way to end this: eat it.
 
-Eat, evolve, survive. Start as a single cell in the primordial pool. Consume
-food, avoid predators, spend DNA on mutations, call a mate, and choose when to
-evolve through five scale tiers.
+It is in the tradition of Spore's cell stage, it takes about five minutes, and
+the cells **learned to play it themselves**.
 
-![Tidepool gameplay](docs/screenshot.png)
+![Tidepool](docs/screenshot.png)
 
-## What makes it different
+## How to play
 
-Spore's creatures ran on scripted AI. In Tidepool the cells learn: a neural
-policy perceives the pool the way a player does — a 433-feature observation —
-and is trained with a from-scratch DQN to feed, survive, and time its
-evolutions. *"Spore's cell stage where you watch the cells evolve their brains,
-written from scratch in a homemade language"* is the pitch. There is no
-Python, JS, or native code here — the game, renderer, trainer, and editor are
-all EigenScript.
+| | |
+|---|---|
+| WASD, the arrows, or hold the left mouse button | swim |
+| Space or the right mouse button | dash |
+| E | divide, once two of the three pieces of your bar are full |
+| Esc | pause |
+| M | sound on or off |
 
-## Features
+- **One bar is everything.** It empties slowly, a bite costs a third of it, and
+  when it is gone you are too. Green things fill it.
+- **Nothing bites without a warning.** An open mouth shows its lane. Swim out of
+  it or dash, and the hunter that missed is tired for a moment, with its tail
+  alight: bite that.
+- **Divide early or wait?** At two thirds you may divide and grow one part. Wait
+  until the bar is full and you grow two. You choose them from what you ate:
+  a lancer's jet, an eel's coil, a shark's hide.
+- **Your daughter swims with you.** She learns from the way you play. When you
+  die, you go on as her.
+- Win, and a deeper pool opens, with your last winner waiting at its bottom.
 
-- **Faithful cell stage** — diet choice, eat food and meat, spend DNA on
-  mutations and unlockable parts (mouths, fins, claws, poison/electric/jet),
-  call a mate, evolve through five scale tiers, dodge giant "epic" cells.
-- **Evolution as a decision** — eating enough food *unlocks* the next tier, but
-  evolving is a deliberate action: each tier summons a harsher world (more,
-  stronger predators), so *when* to evolve is a real risk/reward call.
-- **A learned brain** — a 433-input MLP policy trained by an in-language DQN
-  (replay buffer, target net, manual backprop). Press **Tab** in-game to let
-  the policy pilot the cell.
-- **Bioluminescent renderer** — translucent glowing cells, a depth-graded pool,
-  caustics, and drifting plankton, drawn through a headless-inspectable
-  draw-list layer so frames can be tested without a display.
+[docs/DESIGN.md](docs/DESIGN.md) says why each rule is there.
 
-## Requirements
+## The cells learned
 
-Build the EigenScript revision pinned by `EIGS_REF` in
-`.devcontainer/Dockerfile`, or a newer revision. The renderer uses
-`gfx_blend_mode` and the optional alpha on `gfx_line` and `gfx_point`.
-SDL 2.0.18 or newer fills the jaws of carnivores. With SDL2_ttf, the
-energy readout uses DejaVu Sans Bold at 12 pixels. Set `EIGS_GFX_FONT` to
-choose a different TrueType file. The game can fall back to outlined jaws
-and the default text renderer. The graphics tests exercise both features
-with `libsdl2-ttf-2.0-0` and `fonts-dejavu-core` in the devcontainer.
-The optional underwater light texture uses libpng 1.6. Without it the
-renderer keeps the depth gradient and animated ripples.
-Background music also needs `libsdl2-mixer-2.0-0` at runtime. To use the
-current EigenScript checkout alongside this repo:
+Spore's creatures followed scripts. Here a mind looks round itself in sixteen
+directions, senses in each the same few things a player sees, and swims where it
+feels best. Nobody told it how: its weights were bred over thousands of lives,
+and what they are worth is measured against scripted players in pools it has
+never seen ([docs/MEASURED.md](docs/MEASURED.md)). "Watch the brain swim" on the
+title shows it at work: the petals round it are what it feels, and the buttons
+above swap in younger minds, back to the first guess.
+
+Your daughters start with that mind and add what they learn from you.
+
+The game, its renderer, its pictures, its sounds, the brain and the program that
+trains it are written in
+[EigenScript](https://github.com/InauguralSystems/EigenScript), a language made
+from scratch by the same people.
+
+## Run it
+
+You need the EigenScript runtime beside this folder, and SDL2, SDL2_ttf and
+libpng (SDL2_mixer for the music):
 
 ```bash
 git clone https://github.com/InauguralSystems/EigenScript.git   # ../EigenScript
-cd EigenScript && make install
+cd ../Tidepool
+make run      # builds the runtime if it has to, and starts the game
 ```
 
-## Run
+`.devcontainer/Dockerfile` names the version of the runtime the game is tested
+with (`EIGS_REF`); a newer one should do. `EIGS_DIR=` points at a checkout
+somewhere else. The repository also opens in a
+[GitHub Codespace](https://codespaces.new/InauguralSystems/Tidepool), where the
+tests and the pictures work without any setup.
 
-The Makefile builds the right binary from `../EigenScript` (override with
-`EIGS_DIR=`) and works from any directory:
+## Change it
 
 ```bash
-make run      # build the graphical binary and play
-make test     # build the hosted binary and run the test suite
-make lint     # parse-check every source
-make shot     # regenerate the gameplay screenshot headless (needs xvfb)
-make acceptance # CI/consumer contract: lint + tests + real gfx oracle
+make test        # every check, side by side, in about a minute
+make lint        # parse-check every source
+make moments     # every kind of moment in the game on one sheet: moments.png
+make playtest    # scripted players play whole runs: who wins, who dies of what
+make faults      # break the rules one by one: do the tests notice?
+make help        # the rest
 ```
 
-`make acceptance` reuses `$(EIGS_DIR)/src/eigenscript` for all checks and
-builds it if missing. Run `make build` to explicitly rebuild the runtime.
+Each tool explains its options at the top of its file in `tools/`.
+[CLAUDE.md](CLAUDE.md) is the guide to the code, for people as well.
 
-Or run directly: `/path/to/EigenScript/src/eigenscript tidepool.eigs`.
-
-The repo ships a devcontainer (`.devcontainer/`) that builds a pinned EigenScript
-from source, so it also opens in a [GitHub Codespace](https://codespaces.new/InauguralSystems/Tidepool)
-with the toolchain ready — run `make test` / `make shot` there without a local setup.
-
-## Controls
-
-| Keys | Action |
-|---|---|
-| WASD / arrows | move |
-| 1 / 2 / 3 | buy speed / sense / spikes (5 DNA each) |
-| E | evolve (when eligible) |
-| M | call a mate |
-| Tab | watch mode — the AI plays |
-| Esc | pause / back |
-
-## Train and evaluate the AI
-
-Training is headless (no display) and slow on an interpreter, so it runs
-off-line:
+To train a mind and to judge it (no window needed; an hour or two on four
+processors):
 
 ```bash
 EIG=../EigenScript/src/eigenscript
-$EIG train.eigs --episodes 800 --seed 42          # -> models/policy.txt (+ train_log.csv)
-$EIG train.eigs --episodes 800 --resume           # chain runs toward convergence
-$EIG eval_policy.eigs --seeds 20 --ticks 1000     # trained vs autopilot vs random (mean ±95% CI)
+$EIG train.eigs --out my_mind.txt --log training.csv
+$EIG eval_policy.eigs --minds my_mind.txt     # against a scripted player, in pools it never saw
 ```
-
-`train_log.csv` logs `mean_tier` per block — the signal for whether the policy
-is learning to evolve. See [CLAUDE.md](CLAUDE.md) for the full workflow.
 
 ## Contributing
 
 New here? The [**good first issues**](https://github.com/InauguralSystems/Tidepool/contribute)
 are small, self-contained tasks with the exact file, the fix, and acceptance
-criteria spelled out — a good place to start.
-
-Build and test with `make acceptance` (the CI and EigenScript consumer-wave
-contract). The repo doubles as a real-world
-EigenScript stress test — language gaps found during development are tracked in
-[GAPS.md](GAPS.md) and driven upstream. See [CONTRIBUTING.md](CONTRIBUTING.md).
+criteria spelled out. Build and test with `make acceptance`, which is what CI
+runs. The repository doubles as a real-world stress test for EigenScript: gaps in
+the language found here are in [GAPS.md](GAPS.md) and go upstream. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The font is Quicksand, under the SIL Open Font
+License ([assets/README.md](assets/README.md)).

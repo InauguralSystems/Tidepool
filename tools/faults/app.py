@@ -3,7 +3,8 @@
 make faults plants each in a copy and demands that the test beside it goes red
 (tools/plant.py)."""
 
-RED = "ASSERT FAIL"
+# a key that calls a function nobody wrote stops the program by itself (#98)
+RED = "ASSERT FAIL|undefined variable 'app_dash'"
 
 APP = '"$EIGENSCRIPT" test_app.eigs'
 

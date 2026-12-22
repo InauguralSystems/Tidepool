@@ -138,11 +138,12 @@ She begins with the trained mind (section 8) and with what your line has learned
 from you. Ten times a second, while you swim, the line looks at what you see and
 where you go, and moves five habits: how much it cares for grazers, for small
 hunters and for soft tails, how near it dares to swim to danger, and how readily
-it dashes. A player who hunts grazers has daughters who hunt grazers. The two
-habits that keep her alive move only a little, so that no player breeds
-daughters who cannot live. What the line has learned is kept between runs, and
-the game says it in words. The words come from asking the finished mind test
-questions, not from the numbers.
+it dashes. A player who hunts grazers has daughters who hunt grazers. No player
+can breed daughters who cannot live: in the lane of an open mouth the habits are
+silent and only the trained mind speaks, and daring can at most halve her fear of
+a hunter whose mouth is still shut. What the line has learned is kept between
+runs, and the game says it in words. The words come from asking the finished mind
+test questions, not from the numbers.
 
 She has a name, and the game tells you what she does: "Mira bit a lancer." "You
 are Mira now."
