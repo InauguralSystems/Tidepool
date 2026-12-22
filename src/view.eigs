@@ -431,11 +431,83 @@ define _draw_sweep(game) as:
         append of [links, [x - ca * back - sa * side, y - sa * back + ca * side, r * (0.74 - 0.05 * i)]]
     draw_leviathan of ["levi", "levi2", x, y, r, s.ang, links, s.t * 0.05, 255]
 
+# ---- the way out -------------------------------------------------------
+# While you are being told about a lane or a ring, arrows beside you show the
+# shortest way out of it, for as long as you are in it. `id` is the sentence.
+define draw_way_out(game, id) as:
+    local me is game.me
+    local a is null
+    if id == "sweep" and game.sweep != null:
+        local q is sweep_place of [game.sweep, me.px, me.py]
+        if q[0] > 0.0:
+            a is _out_of_lane of [me, q[1], game.sweep.ang, LEVI_R[SWEEP_WATER]]
+    for h in game.hunters:
+        if (is_open of h) == 1 and h.small == 0:
+            local dx is torus_delta of [h.px, me.px, WORLD_W]
+            local dy is torus_delta of [h.py, me.py, WORLD_H]
+            local far is sqrt of (dx * dx + dy * dy)
+            if id == "ring" and h.spec.ring > 0.0:
+                if far < h.spec.ring + me.r:
+                    a is atan2 of [dy, dx]
+            elif (id == "lunge" or id == "boss") and h.spec.ring == 0.0:
+                local lane is lane_of of h
+                dx is dx - lane[0]
+                dy is dy - lane[1]
+                local along is dx * (cos of h.ang) + dy * (sin of h.ang)
+                if along > 0.0 - h.r and along < lane[2] + me.r:
+                    a is _out_of_lane of [me, dy * (cos of h.ang) - dx * (sin of h.ang), h.ang, h.r]
+    if a == null:
+        return null
+    local k is _cam.k
+    local x is screen_x of me.px
+    local y is screen_y of me.py
+    # three of them, one after the other, running outwards
+    for i in range of 3:
+        local go is (_view.frame * 0.045 + i / 3.0) % 1.0
+        local out is (me.r * LINE_SHOWN + 0.45 + 1.7 * go) * k
+        local size is (0.62 + 0.2 * go) * k
+        sprite_box of ["icon_dash", x + (cos of a) * out, y + (sin of a) * out, size, size, a, floor of (255 * (min of [1.0, 4.0 * go, 3.0 * (1.0 - go)]))]
+
+# The direction out of a lane: to the side of it you are on, or, in its middle,
+# to the side you are swimming to. null for who is out of it.
+define _out_of_lane(me, aside, ang, half) as:
+    if (abs of aside) > half + me.r:
+        return null
+    local side is aside
+    if (abs of aside) < 0.3:
+        side is me.vy * (cos of ang) - me.vx * (sin of ang)
+    if side < 0.0:
+        return ang - PI * 0.5
+    return ang + PI * 0.5
+
 # ---- what is beyond the edge -------------------------------------------
 # Amber at the edge of the picture: something is coming for you from there.
-# Green: the leviathan, beaten, is swimming away with your last meal.
+# Green: food, when one more bite would kill you and there is none in sight; or
+# the leviathan, beaten, swimming away with your last meal.
+define _edge_glow(light, x, y) as:
+    sprite_glow of [light, clamp of [x, 0, _cam.w], clamp of [y, 0, _cam.h], 2.2 * _cam.k, 150 + floor of (60 * (sin of (_view.frame * 0.15)))]
+
+define _draw_food_edge(game) as:
+    local me is game.me
+    if me.active == 0 or me.bar > (next_bite of [game, me]):
+        return null
+    local near is null
+    local far is 1e9
+    for p in game.plants:
+        if p.active == 1:
+            local d is torus_dist of [me.px, me.py, p.px, p.py]
+            if d < far:
+                far is d
+                near is p
+    if near != null:
+        local x is screen_x of near.px
+        local y is screen_y of near.py
+        if (on_screen of [x, y, 0]) == 0:
+            _edge_glow of ["glow_green", x, y]
+
 define draw_edges(game) as:
     draw_blend_mode of "add"
+    _draw_food_edge of game
     if game.sweep != null:
         # where the giant will come in: the first of its lane that you can see
         local s is game.sweep
@@ -458,5 +530,5 @@ define draw_edges(game) as:
         local x is screen_x of h.px
         local y is screen_y of h.py
         if light != "" and (on_screen of [x, y, 0.0 - h.r * _cam.k]) == 0:
-            sprite_glow of [light, clamp of [x, 0, _cam.w], clamp of [y, 0, _cam.h], 2.2 * _cam.k, 150 + floor of (60 * (sin of (_view.frame * 0.15)))]
+            _edge_glow of [light, x, y]
     draw_blend_mode of "alpha"

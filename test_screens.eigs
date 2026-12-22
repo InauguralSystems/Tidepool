@@ -96,6 +96,9 @@ define every_card(size) as:
     look of [app, "title without a win", size]
     app.record.depth is GENTLE_DEPTH
     look of [app, "title, gentle", size]
+    app.unsaved is 1
+    look of [app, "title without a place for the record", size]
+    app.unsaved is 0
     app_start of [app, "you"]
     _run of [app, 30]
     app.game.me.bar is 80.0
@@ -118,9 +121,19 @@ define every_card(size) as:
         if app.story.head == "":
             look of [app, f"ladder {q}", size]
     for g in GUIDE:
-        app.guide.now is g.id
-        app.story.news is "Tamsin was bitten by the leviathan."
-        look of [app, f"hint {g.id}", size]
+        for hand in ["keys", "mouse"]:
+            app.guide.now is g.id
+            app.hand is hand
+            app.story.news is "Tamsin was bitten by the leviathan."
+            look of [app, f"hint {g.id} for {hand}", size]
+    # the pause screen in every water, with nothing grown and with everything, and
+    # with a button that asks
+    for water in range of WATERS:
+        app.game.water is water
+        app.game.me.parts is [water % 2 for i in range of PARTS]
+        app_goto of [app, "pause"]
+        app.sure is ["", "again", "title", "", "again"][water]
+        look of [app, f"pause in water {water + 1}", size]
     app.game.kin is []
     for first in range of PARTS:
         for picks in [1, 2]:
@@ -152,6 +165,22 @@ define every_card(size) as:
             app.best is q[2]
             app_goto of [app, "end"]
             look of [app, f"end {who} won {q[0]} {q[1]} {q[2]}", size]
+    # a loss after which the gentle pool is offered, and a win in it
+    app.who is "you"
+    app.record.wins is 0
+    app.game.won is 0
+    app.game.cause is "jelly"
+    app.game.depth is 0
+    app.game.water is 1
+    app.best is "water"
+    app_goto of [app, "end"]
+    look of [app, "end with the gentle pool", size]
+    assert of [(len of [r for r in _ui.hot if r.id == "gentle"]) == 1, "the gentle pool is offered"]
+    app.game.won is 1
+    app.game.depth is GENTLE_DEPTH
+    app.best is "gentle"
+    look of [app, "end of the gentle pool", size]
+    app.game.depth is 98
     app.game.water is SWEEP_WATER
     app.game.won is 0
     app.game.cause is "leviathan"
@@ -162,7 +191,9 @@ define every_card(size) as:
     app_press of [app, "watch"]
     app.young[0].lives is 1234567
     _run of [app, 1]
-    look of [app, "watch", size]
+    for i in range of ((len of app.young) + 1):
+        app.pick is i
+        look of [app, f"watch mind {i}", size]
 
 print of "=== Screen tests ==="
 unobserved:

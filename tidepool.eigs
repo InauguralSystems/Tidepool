@@ -70,9 +70,12 @@ define demo(ticks, seed, batch) as:
             ending is g.cause
         print of f"seed {g.seed}: {clock_text of g.tick}, water {g.water + 1}, {ending}; {t.plants} plants, {t.dodged} dodged, {t.bitten} bites taken, {t.bites} given"
 
+# Returns 1 when the record could not be written.
 define keep(record) as:
     if (save_record of [RECORD_PATH, record]) == 0:
         print of f"tidepool: {RECORD_PATH} cannot be written, so this run will not be remembered"
+        return 1
+    return 0
 
 define play(seed) as:
     if not (gfx_open of [WINDOW_W, WINDOW_H, "Tidepool"]):
@@ -108,7 +111,7 @@ define play(seed) as:
         app.events is []
         if app.save == 1:
             app.save is 0
-            keep of app.record
+            app.unsaved is keep of app.record
         # a screen that waits for its next picture has held the program back;
         # where none does, sleep out the step
         local rest is step_ms - ((gfx_ticks of null) - now)

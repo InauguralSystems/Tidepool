@@ -128,7 +128,7 @@ define divide_cell(game, c) as:
         append of [game.hunters, new_hunter of [game, LEVIATHAN, q[0], q[1]]]
         game.shown is 1
     bear_kin of [game, c]
-    game.offer is offer_parts of game
+    game.offer is offer_parts of [game, game.water - 1]
     tell of [game, "divided", c.px, c.py, game.water]
 
 # She is your other half. The one before her goes her own way.
@@ -186,11 +186,10 @@ define _leavers_tick(game) as:
 # ---- parts -------------------------------------------------------------
 # One card for each kind you ate whose part you do not have: the last ones you
 # ate, three at most. Fewer than two are filled up with what hunts in the water
-# you leave, and then in those before it.
-define offer_parts(game) as:
+# you leave (w), and then in those before it.
+define offer_parts(game, w) as:
     local n is len of game.ate
     local offer is [PART_OF[game.ate[n - 1 - i]] for i in range of (min of [OFFER_MOST, n])]
-    local w is game.water - 1
     loop while w >= 0 and (len of offer) < OFFER_LEAST:
         for kind in game.ladder[w]:
             local part is PART_OF[kind]
@@ -198,6 +197,10 @@ define offer_parts(game) as:
                 append of [offer, part]
         w is w - 1
     return offer
+
+# how many parts you would grow if you divided now
+define parts_ahead(game) as:
+    return min of [1 + game.me.full, len of (offer_parts of [game, game.water])]
 
 # Grow the part on one of the cards. It is yours alone: your daughter stays as
 # you were before, and if you die you go on without it. But whoever divided full

@@ -18,7 +18,27 @@
 # State lives in a holder dict so the recorders mutate shared dict fields
 # (always visible across modules) rather than reassigning a module global.
 
-_draw is {"rec": 0, "ops": [], "polygons": true, "cut": 0}
+_draw is {"rec": 0, "ops": [], "polygons": true, "cut": 0, "fade": 1.0}
+
+# Everything drawn from now on is this strong, 1.0 for as it is: what is written
+# over the pool steps back while something hunts behind it. Letters have no
+# alpha, so theirs goes dark, towards the water.
+FADED_INK is [16, 44, 58]
+define draw_fade(strength) as:
+    _draw.fade is strength
+
+define _fainter(args, alpha_at) as:
+    local out is [v for v in args]
+    if (len of out) <= alpha_at:
+        append of [out, 255]
+    out[alpha_at] is floor of (out[alpha_at] * _draw.fade)
+    return out
+
+define _dimmer(args) as:
+    local out is [v for v in args]
+    for i in range of 3:
+        out[3 + i] is floor of (args[3 + i] * _draw.fade + FADED_INK[i] * (1.0 - _draw.fade))
+    return out
 
 # Begin capturing draws into a fresh list (for headless render tests).
 define draw_record_begin() as:
@@ -71,12 +91,15 @@ define _cut_image(args) as:
     return [args[0], args[1] + (floor of ((args[3] - w) / 2)), args[2] + (floor of ((args[4] - h) / 2)), w, h, args[5], args[6]]
 
 define draw_image(args) as:
-    if args[3] > IMAGE_MOST or args[4] > IMAGE_MOST:
-        draw_image of (_cut_image of args)
-    elif _draw.rec == 1:
-        append of [_draw.ops, {"op": "image", "a": args}]
+    local a is args
+    if a[3] > IMAGE_MOST or a[4] > IMAGE_MOST:
+        a is _cut_image of a
+    if _draw.fade < 1.0:
+        a is _fainter of [a, 5]
+    if _draw.rec == 1:
+        append of [_draw.ops, {"op": "image", "a": a}]
     else:
-        gfx_image_draw of args
+        gfx_image_draw of a
 
 define draw_clear(args) as:
     if _draw.rec == 1:
@@ -85,10 +108,13 @@ define draw_clear(args) as:
         gfx_clear of args
 
 define draw_circle(args) as:
+    local a is args
+    if _draw.fade < 1.0:
+        a is _fainter of [a, 6]
     if _draw.rec == 1:
-        append of [_draw.ops, {"op": "circle", "a": args}]
+        append of [_draw.ops, {"op": "circle", "a": a}]
     else:
-        gfx_circle of args
+        gfx_circle of a
 
 # The boxes that fill a polygon a pixel row at a time: [x, y, width] for each
 # run between two crossings of the row's middle (even-odd rule).
@@ -151,22 +177,31 @@ define draw_line(args) as:
         gfx_line of args
 
 define draw_text(args) as:
+    local a is args
+    if _draw.fade < 1.0:
+        a is _dimmer of a
     if _draw.rec == 1:
-        append of [_draw.ops, {"op": "text", "a": args}]
+        append of [_draw.ops, {"op": "text", "a": a}]
     else:
-        gfx_text of args
+        gfx_text of a
 
 define draw_rect(args) as:
+    local a is args
+    if _draw.fade < 1.0:
+        a is _fainter of [a, 7]
     if _draw.rec == 1:
-        append of [_draw.ops, {"op": "rect", "a": args}]
+        append of [_draw.ops, {"op": "rect", "a": a}]
     else:
-        gfx_rect of args
+        gfx_rect of a
 
 define draw_rrect(args) as:
+    local a is args
+    if _draw.fade < 1.0:
+        a is _fainter of [a, 8]
     if _draw.rec == 1:
-        append of [_draw.ops, {"op": "rrect", "a": args}]
+        append of [_draw.ops, {"op": "rrect", "a": a}]
     else:
-        gfx_rrect of args
+        gfx_rrect of a
 
 define draw_point(args) as:
     if _draw.rec == 1:

@@ -89,20 +89,82 @@ define _draw_bar(game, me, frame, x, y, w, h) as:
             ink is INK
         ui_text_mid of [x + w * (DIVIDE_FROM + BAR_FULL) / 2 / BAR_FULL, under, "two parts", _ui.small, ink]
 
-# is a mouth open behind this box, or the lane in front of it?
+# Does something that hunts swim behind this box, or does its lane run there?
 define _threat_behind(game, x, y, w, h) as:
     for q in game.hunters:
-        if (is_open of q) == 1:
-            local reach is (lane_of of q)[2]
+        if q.state != FLEE:
             local room is q.r * _cam.k
-            for i in range of 5:
-                local hx is (screen_x of q.px) + (cos of q.ang) * reach * _cam.k * i / 4
-                local hy is (screen_y of q.py) + (sin of q.ang) * reach * _cam.k * i / 4
-                if hx > x - room and hx < x + w + room and hy > y - room and hy < y + h + room:
+            local steps is 1
+            local reach is 0.0
+            if (is_open of q) == 1 and q.spec.ring == 0.0:
+                reach is (lane_of of q)[2] * _cam.k
+                steps is 1 + ceil of (reach / room)
+            elif (is_open of q) == 1:
+                room is q.spec.ring * _cam.k
+            local hx is screen_x of q.px
+            local hy is screen_y of q.py
+            local step is reach / (max of [1, steps - 1])
+            for i in range of steps:
+                local lx is hx + (cos of q.ang) * step * i
+                local ly is hy + (sin of q.ang) * step * i
+                if lx > x - room and lx < x + w + room and ly > y - room and ly < y + h + room:
                     return true
     return false
 
-define draw_hud(game, frame, daughter, watched) as:
+# What is written over the pool steps back while something hunts behind it.
+# Each piece eases there and back; `id` names it. Returns how strong it is now.
+STEPPED_BACK is 0.3
+_strong is {}
+define _steps_back(game, id, x, y, w, h) as:
+    local goal is 1.0
+    if _threat_behind of [game, x, y, w, h]:
+        goal is STEPPED_BACK
+    local now is _strong[id]
+    if now == null:
+        now is goal
+    now is now + (goal - now) * 0.2
+    if (abs of (goal - now)) < 0.02:
+        now is goal
+    dict_set of [_strong, id, now]
+    return now
+
+# The button that divides, in the lower right corner: out of the way of whoever
+# swims with the mouse. It says what you would grow.
+define _draw_divide(game, frame, hand, taken, y) as:
+    local n is parts_ahead of game
+    local label is "Divide"
+    if n > 0:
+        label is f"Divide, grow {["one", "two"][n - 1]}"
+    if hand == "keys":
+        label is f"E   {str_lower of label}"
+    local c is INK_DIM
+    if game.me.full == 1:
+        c is INK_TEAL
+    local tw is (gfx_text_width of [label, _ui.body]) + (px of 36)
+    local th is px of 28
+    local x is _cam.w - (px of 14) - tw
+    local top is y - th / 2
+    if x < taken:
+        # a narrow window: above the line of the bar
+        top is y - (px of 20) - th
+    if game.me.full == 1:
+        draw_blend_mode of "add"
+        sprite_box of ["glow_teal", x + tw / 2, top + th / 2, tw * 1.7, th * 3.4, 0, 90 + floor of (110 * (0.5 + 0.5 * (sin of (frame * 0.12))))]
+        draw_blend_mode of "alpha"
+    ui_button of ["divide", x, top, tw, th, label, c]
+
+# a button of its own in a corner: to pause, or to leave the brain alone
+define draw_corner(id, label, low) as:
+    local tw is (gfx_text_width of [label, _ui.body]) + (px of 26)
+    local th is px of 26
+    local y is px of 11
+    if low:
+        y is _cam.h - (px of 33) - th / 2
+    ui_button of [id, _cam.w - (px of 12) - tw, y, tw, th, label, INK_DIM]
+
+# hand is "keys" or "mouse", or "" for a pool that somebody only watches
+define draw_hud(game, frame, daughter, hand) as:
+    local watched is hand == ""
     local w is _cam.w
     local h is _cam.h
     local me is game.me
@@ -110,15 +172,21 @@ define draw_hud(game, frame, daughter, watched) as:
     local bh is px of 14
     local x is floor of ((w - bw) / 2)
     local y is h - (px of 40)
-    _draw_bar of [game, me, frame, x, y, bw, bh]
+    # the ladder: at the top, or above the foot where the minds have their buttons
+    local ly is px of 24
     if watched:
-        # the buttons of the minds are in the way at the top
-        _draw_ladder of [game, px of 12, h - (px of 26)]
-    else:
-        _draw_ladder of [game, px of 12, px of 24]
-    # the dash, dim until it is ready again
-    local lit is 255 - (floor of (190 * me.dash_wait / (dash_rest of me)))
-    _icon of ["icon_dash", x - (px of 22), y + bh / 2, px of 26, max of [40, lit]]
+        ly is y - (px of 26)
+    local rungs is (px of 36) * (len of (ladder_row of game))
+    draw_fade of (_steps_back of [game, "ladder", px of 12, ly - (px of 14), rungs, px of 28])
+    _draw_ladder of [game, px of 12, ly]
+    local left is x - (px of 115)
+    draw_fade of (_steps_back of [game, "foot", left, y - (px of 6), w - left, px of 46])
+    _draw_bar of [game, me, frame, x, y, bw, bh]
+    # the dash: dim while it comes back, and bright only when it is there
+    local lit is 255
+    if me.dash_wait > 0:
+        lit is 120 - (floor of (80 * me.dash_wait / (dash_rest of me)))
+    _icon of ["icon_dash", x - (px of 22), y + bh / 2, px of 26, lit]
     # what you have eaten that you may grow, the newest next to the bar
     for i in range of OFFER_MOST:
         local gx is x - (px of 52) - i * (px of 25)
@@ -145,21 +213,8 @@ define draw_hud(game, frame, daughter, watched) as:
             draw_rrect of [kx + (px of 18), ky, lw, kh, kh / 2, kc[0], kc[1], kc[2], 230]
         ui_text of [kx + (px of 18), ky - (gfx_text_height of _ui.small) - 2, daughter, _ui.small, INK_BLUE]
     if (may_divide of [game, me]) == 1 and not watched:
-        local label is "E   divide, grow one"
-        local c is INK_DIM
-        if me.full == 1:
-            label is "E   divide, grow two"
-            c is INK_TEAL
-        local tw is (gfx_text_width of [label, _ui.body]) + (px of 36)
-        local th is px of 28
-        local above is y - (px of 10) - th
-        if _threat_behind of [game, (w - tw) / 2, above, tw, th]:
-            return null
-        if me.full == 1:
-            draw_blend_mode of "add"
-            sprite_box of ["glow_teal", w / 2, above + th / 2, tw * 1.7, th * 3.4, 0, 90 + floor of (110 * (0.5 + 0.5 * (sin of (frame * 0.12))))]
-            draw_blend_mode of "alpha"
-        ui_button of ["divide", (w - tw) / 2, above, tw, th, label, c]
+        _draw_divide of [game, frame, hand, x + bw + (px of 105), y + bh / 2]
+    draw_fade of 1.0
 
 # A line of text on a dark pill, so that it reads over anything; more lines if
 # the window is narrow. `head` is where it begins. Returns where it ends.

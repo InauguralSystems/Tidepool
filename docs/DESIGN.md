@@ -26,12 +26,24 @@ the bar runs from 0 to 100. The view is 30 u wide.
 
 ## 2. Playing it
 
-Swim with WASD, the arrow keys or the mouse; the cell turns by itself. You bite
-by swimming into things mouth first. SPACE (or the right button) dashes, E
-divides, ESC pauses. Keys and buttons do the same on every screen.
+Swim with WASD or the arrow keys, or hold the left mouse button; the cell turns
+by itself. You bite by swimming into things mouth first. SPACE or the right
+button dashes, E or its button in the corner divides, ESC pauses. A dash asked
+for a moment too soon is not lost, a run is never ended by a single press, and
+the pool waits for whoever has gone away. Keys and buttons do the same on every
+screen.
 
 A run is five waters. The first lasts about half a minute, the last a minute or
 two, and a run that is won about four minutes.
+
+**It is learned by swimming; there is no tutorial.** One sentence at a time says
+what matters at this moment, the urgent before the useful: a lane over you comes
+before a meal beside you. Whoever does it by themselves is not told again, and
+what your daughter does teaches you nothing. A sentence that does not help goes
+quiet for the run and comes back in the next. The first lunges at you are shown
+in slow motion until one has missed you, small arrows show the way out of a lane
+or a ring, and the pause screen says who lives in which water, where you are and
+what you have grown.
 
 ## 3. The bar
 
@@ -272,8 +284,9 @@ fail when the promise was broken on purpose.
 | 11 | What is drawn is what bites, and a run that is watched is the same run | `test_picture`, `make gfx-oracle` |
 | 12 | Nobody opens a mouth at a grazer through you or your daughter, and a mouth that waits for a grazer never turns to you | `test_rules` |
 | 13 | Every screen and every kind of moment fits at seven window sizes: no text leaves the window or meets another, no button covers another, no frame needs more than 250 draw calls | `test_screens` |
-| 14 | A whole session can be played with the keys alone and with the mouse alone, and by somebody who presses anything; the pool waits for whoever has gone away, and a run that is left early is remembered | `test_app` |
-| 15 | The numbers in section 9 are the ones the game uses | `test_design` |
+| 14 | A run can be won from the title to the last card with the keys alone and with the mouse alone; whoever presses anything at all breaks nothing; the pool waits for whoever has gone away, and a run that is left early is remembered | `test_hands`, `test_app` |
+| 15 | Every sentence comes when it helps, one at a time, long enough to be read, and not again once you have done what it says | `test_guide` |
+| 16 | The numbers in section 9 are the ones the game uses | `test_design` |
 
 **Measurements.** Scripts stand in for players. They rank skills and find broken
 rules; they do not measure fun, and no newcomer has played this yet. A claim is

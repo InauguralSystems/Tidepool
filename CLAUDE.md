@@ -68,7 +68,7 @@ make help     # everything else
 Tools for working on the game, each with its options at the top of its file:
 
 ```bash
-make moments                          # 31 moments of the game on one sheet: moments.png
+make moments                          # every kind of moment on one sheet: moments.png
 make playtest PLAY="--pilot steady"   # scripted players play whole runs; who wins, who dies of what
 make faults FAULTS="rules mind"       # plant faults one by one: do the tests notice?
 make cost COST="--window 1366x768"    # what a tick and a frame cost on this machine

@@ -72,9 +72,9 @@ structural check can assert:
 5. Visible hazards: the lane or the ring of an open mouth, a poison cloud.
 
 `tools/gfx_oracle.sh` asserts this on the draw list (the renderer is
-headless-inspectable) and then on a real frame; `make moments` shows 31 such
-frames on one sheet, and `test_screens.eigs` checks them all at six window
-sizes. Pixel goldens drift; draw-list structure does not.
+headless-inspectable) and then on a real frame; `make moments` shows such
+frames of every kind of moment on one sheet, and `test_screens.eigs` checks
+them all at seven window sizes. Pixel goldens drift; draw-list structure does not.
 
 ## 4. Where Tidepool is ahead
 

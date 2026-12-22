@@ -111,14 +111,17 @@ define _tile(name, size, ox, oy, alpha) as:
         y is y + size
 
 # Two webs of light that slide over each other, and dust at two depths: how you
-# see that you are moving.
+# see that you are moving. From the third water down the light is blue.
 define draw_light(frame, water) as:
+    local web is "web"
+    if water > 1:
+        web is "web_deep"
     local cx is _cam.x * _cam.k
     local cy is _cam.y * _cam.k
     local size is _cam.base / 40.0 * _cam.zoom
     draw_blend_mode of "add"
-    _tile of ["web", floor of (1180 * size), cx * 0.35 + frame * 0.22 + 300, cy * 0.35 - frame * 0.12, 92 - 8 * water]
-    _tile of ["web", floor of (660 * size), cx * 0.62 - frame * 0.30, cy * 0.62 + frame * 0.18, 176 - 20 * water]
+    _tile of [web, floor of (1180 * size), cx * 0.35 + frame * 0.22 + 300, cy * 0.35 - frame * 0.12, 92 - 8 * water]
+    _tile of [web, floor of (660 * size), cx * 0.62 - frame * 0.30, cy * 0.62 + frame * 0.18, 176 - 20 * water]
     _tile of ["dust0", floor of (420 * size), cx * 0.50 + frame * 0.10, cy * 0.50 + frame * 0.05, 210]
     _tile of ["dust1", floor of (560 * size), cx * 0.92 - frame * 0.15, cy * 0.92 + frame * 0.07, 235]
     draw_blend_mode of "alpha"

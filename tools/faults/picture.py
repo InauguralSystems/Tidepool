@@ -13,6 +13,8 @@ VIEW = "src/view.eigs"
 HUNTERS = "src/hunters.eigs"
 CREATURES = "src/creatures.eigs"
 STORY = "src/story.eigs"
+HUD = "src/hud.eigs"
+GUIDE = "src/guide.eigs"
 
 FAULTS = [
     ("the lane forgets that it still swims", HUNTERS, "    return [go[0] - along * fx, go[1] - along * fy, along + (lunge_reach of h) + h.r]", "    return [0.0, 0.0, (lunge_reach of h) + h.r]", PICTURE),
@@ -31,4 +33,17 @@ FAULTS = [
     ("the picture throws the dice of the pool", VIEW, "    _view.frame is _view.frame + 1\n", "    _view.frame is _view.frame + 1\n    _unlucky is random_int of [0, 9]\n", PICTURE),
     ("the story throws the dice of the pool", STORY, "define story_tick(story, game) as:\n", "define story_tick(story, game) as:\n    _unlucky is random_int of [0, 9]\n", PICTURE),
     ("the picture feeds you", VIEW, "    _view.frame is _view.frame + 1\n", "    _view.frame is _view.frame + 1\n    game.me.bar is game.me.bar + 0.001\n", PICTURE),
+    ("the hints throw the dice of the pool", GUIDE, "    guide.slow is 0\n    _guide_listens of [guide, game]\n", "    guide.slow is random_int of [0, 0]\n    _guide_listens of [guide, game]\n", PICTURE),
+    ("the arrows lead through the lane", VIEW, "    if side < 0.0:\n        return ang - PI * 0.5\n", "    if side > 0.0:\n        return ang - PI * 0.5\n", PICTURE),
+    ("the arrows go on beside the lane", VIEW, "    if (abs of aside) > half + me.r:\n        return null\n", "", PICTURE),
+    ("the arrows are for every mouth", VIEW, "        if (is_open of h) == 1 and h.small == 0:\n            local dx", "        if (is_open of h) == 1:\n            local dx", PICTURE),
+    ("the arrows turn you round in the middle of a lane", VIEW, "        side is me.vy * (cos of ang) - me.vx * (sin of ang)\n", "        side is me.vx * (sin of ang) - me.vy * (cos of ang)\n", PICTURE),
+    ("the arrows lead into the ring", VIEW, "                    a is atan2 of [dy, dx]\n", "                    a is atan2 of [0.0 - dy, 0.0 - dx]\n", PICTURE),
+    ("the arrows stay when the leviathan has passed", VIEW, "        if q[0] > 0.0:\n            a is _out_of_lane", "        if true:\n            a is _out_of_lane", PICTURE),
+    ("the display hides what hunts behind it", HUD, "STEPPED_BACK is 0.3", "STEPPED_BACK is 1.0", PICTURE),
+    ("the display steps back at once", HUD, "    now is now + (goal - now) * 0.2\n", "    now is goal\n", PICTURE),
+    ("the whole display steps back for a corner of it", HUD, '    draw_fade of (_steps_back of [game, "foot", left, y - (px of 6), w - left, px of 46])\n', "", PICTURE),
+    ("the pool stays faint behind the display", HUD, "        _draw_divide of [game, frame, hand, x + bw + (px of 105), y + bh / 2]\n    draw_fade of 1.0\n", "        _draw_divide of [game, frame, hand, x + bw + (px of 105), y + bh / 2]\n", PICTURE),
+    ("food is shown to whoever needs none", VIEW, "    if me.active == 0 or me.bar > (next_bite of [game, me]):\n        return null\n", "", PICTURE),
+    ("the nearest food is shown where there is some in sight", VIEW, "        if (on_screen of [x, y, 0]) == 0:\n            _edge_glow of [\"glow_green\"", "        if true:\n            _edge_glow of [\"glow_green\"", PICTURE),
 ]

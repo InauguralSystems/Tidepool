@@ -116,15 +116,16 @@ define story_tick(story, game) as:
                 story.next is f"{story.champion}, who won the last pool, is the leviathan now."
         elif w == "became_kin":
             local name is name_in of [story, e.n]
+            local mother is story.line[(len of story.line) - 1]
             append of [story.line, name]
-            _headline of [story, f"You are {name} now."]
+            _headline of [story, f"{end_line of [mother, game]}. You are {name} now."]
             story.news_t is 0
         elif w == "beaten":
             _headline of [story, "It is small enough to swallow. Eat it!"]
             story.news_t is 0
         elif w == "won":
-            # the sentence has done its work
-            story.head_t is min of [story.head_t, 24]
+            _headline of [story, "You ate the leviathan!"]
+            story.news_t is 0
         elif w == "kin_died":
             _news of [story, f"{name_in of [story, e.n]} is gone."]
         elif w == "kin_left":

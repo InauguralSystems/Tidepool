@@ -6,8 +6,10 @@
 #   depth      the pool you chose to swim in, GENTLE_DEPTH for the gentle one
 #   champion   who won the last pool; she is the leviathan of the next one
 #   grazer, hunter, both    runs won on that diet
+#   gentle     how often you won the gentle pool. Nothing you do there counts
+#              towards the rest: it is easier, and a time swum there says nothing.
 define blank_record() as:
-    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "grazer": 0, "hunter": 0, "both": 0, "learned": [], "sound": 1, "line": {}}
+    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "grazer": 0, "hunter": 0, "both": 0, "gentle": 0, "learned": [], "sound": 1, "line": {}}
 
 # A missing or damaged file is a fresh start, never a crash.
 define load_record(path) as:
@@ -23,7 +25,7 @@ define load_record(path) as:
     catch err:
         if err.kind != "value" and err.kind != "type_mismatch" and err.kind != "io":
             throw of err
-    for k in ["runs", "wins", "fastest", "deepest", "grazer", "hunter", "both"]:
+    for k in ["runs", "wins", "fastest", "deepest", "grazer", "hunter", "both", "gentle"]:
         r[k] is clamp of [floor of r[k], 0, 1000000000]
     r.water is clamp of [floor of r.water, 0, WATERS]
     r.depth is clamp of [floor of r.depth, GENTLE_DEPTH, r.deepest]
@@ -58,10 +60,17 @@ define pool_name(depth) as:
     return f"pool {depth + 1}"
 
 # Add a finished run; `name` is who you were at the end. Returns what was a
-# best: "", "water", "fastest" or "pool" (a deeper one is open to you now).
+# best: "", "water", "fastest", "pool" (a deeper one is open to you now) or
+# "gentle" (that one is won, and the first pool is chosen for the next run).
 define record_run(r, game, name) as:
     local best is ""
     r.runs is r.runs + 1
+    if game.depth < 0:
+        if game.won == 0:
+            return ""
+        r.gentle is r.gentle + 1
+        r.depth is 0
+        return "gentle"
     if game.won == 1:
         r.wins is r.wins + 1
         r.champion is name

@@ -1,0 +1,37 @@
+# lint: allow-file E003 -- fragment: src/all.eigs is loaded first by the test that uses this
+# lint: allow-file W001 -- read by the tests
+# Hands for a test: press keys, point and click in the program without a window.
+# The test has its app in `app`; everything here goes through app_event, as it
+# does when somebody plays, and a button is pressed where it was last drawn.
+
+define frame() as:
+    draw_record_begin of null
+    app_draw of app
+define run(ticks) as:
+    for i in range of ticks:
+        app_tick of app
+    frame of null
+define down(key) as:
+    app_event of [app, {"type": "keydown", "key": key}]
+define up(key) as:
+    app_event of [app, {"type": "keyup", "key": key}]
+define tap(key) as:
+    down of key
+    up of key
+define mouse(what, x, y, button) as:
+    app_event of [app, {"type": what, "x": x, "y": y, "button": button}]
+# press a button where it was drawn in the last frame: its label must have been
+# painted inside the rectangle that takes the click
+define click(id) as:
+    for r in _ui.hot:
+        if r.id == id:
+            local labels is [o.a[2] for o in (draw_ops of null) if o.op == "text" and o.a[0] >= r.x and o.a[0] < r.x + r.w and o.a[1] >= r.y and o.a[1] < r.y + r.h]
+            assert of [(len of labels) > 0, f"button '{id}' is drawn where it can be pressed"]
+            local x is r.x + r.w * 0.5
+            local y is r.y + r.h * 0.5
+            mouse of ["mousemove", x, y, 0]
+            assert of [app.screen == "play" or _ui.focus == id, f"pointing at '{id}' lights it"]
+            mouse of ["mousedown", x, y, 1]
+            mouse of ["mouseup", x, y, 1]
+            return null
+    assert of [false, f"a button '{id}' is on the {app.screen} screen"]

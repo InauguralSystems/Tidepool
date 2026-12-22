@@ -1,0 +1,108 @@
+# test: Won by hand
+# test-with: keys
+# test-with: mouse
+# A whole run, from the title to the win and back, with nothing but the keys, or
+# with nothing but the mouse. A scripted player decides what to do, and does it
+# with events. Nobody has played here before, so every sentence of help is said.
+load_file of "src/all.eigs"
+load_file of "tools/hands.eigs"
+
+draw_record_begin of null
+sprites_open of null
+hand is (args of null)[0]
+app is new_app of [31, blank_record of null, load_minds of null]
+app_resize of [1024, 640]
+
+frame of null
+if hand == "keys":
+    tap of "return"
+else:
+    click of "swim"
+assert of [app.screen == "play" and app.who == "you", "a run begins"]
+
+pilot is new_pilot of [SKILLS["expert"], 31]
+# the left button is down, and the pointer is so far from the cell
+at_hand is {"down": 0, "far": 200.0}
+said is {}
+
+define with_keys(x, y, dash, divide_now) as:
+    for q in [["d", x], ["a", 0.0 - x], ["s", y], ["w", 0.0 - y]]:
+        if q[1] > 0.38:
+            down of q[0]
+        else:
+            up of q[0]
+    if dash == 1:
+        tap of "space"
+    if divide_now:
+        tap of "e"
+
+define with_mouse(me, x, y, dash, divide_now) as:
+    local to_x is (screen_x of me.px) + x * at_hand.far
+    local to_y is (screen_y of me.py) + y * at_hand.far
+    local swim is 0
+    if x != 0.0 or y != 0.0:
+        swim is 1
+    mouse of ["mousemove", to_x, to_y, 0]
+    if divide_now:
+        # let go, and press the button where it is now
+        swim is 0
+    if swim != at_hand.down:
+        mouse of [["mouseup", "mousedown"][swim], to_x, to_y, 1]
+        at_hand.down is swim
+    if divide_now:
+        frame of null
+        click of "divide"
+    if dash == 1:
+        mouse of ["mousedown", to_x, to_y, 3]
+        mouse of ["mouseup", to_x, to_y, 3]
+
+pictures is 0
+dashes is 0
+loop while app.screen != "end" and pictures < 60000:
+    if app.screen == "part":
+        run of UNREAD
+        if hand == "keys":
+            tap of "1"
+        else:
+            click of "part0"
+            at_hand.down is 0
+    elif app.game.over == 0:
+        me is app.game.me
+        script_pilot of [app.game, me, pilot]
+        dash is me.dash
+        divide_now is me.divide == 1 and (may_divide of [app.game, me]) == 1
+        # what it wants is done by hand
+        me.dash is 0
+        me.divide is 0
+        x is 0.0
+        y is 0.0
+        if me.thr > 0.2:
+            x is me.wx
+            y is me.wy
+        if hand == "keys":
+            with_keys of [x, y, dash, divide_now]
+        else:
+            with_mouse of [me, x, y, dash, divide_now]
+    app_tick of app
+    for e in app.events:
+        if e.what == "dash" and e.n == app.game.me.id:
+            dashes is dashes + 1
+    app.events is []
+    pictures is pictures + 1
+    if app.guide.now != "":
+        dict_set of [said, app.guide.now, 1]
+assert of [app.screen == "end" and app.game.won == 1, f"the run is won (water {app.game.water + 1}, '{app.game.cause}')"]
+took is app.game.tick
+assert of [dashes >= 5, f"and not without dashing ({dashes} times)"]
+for id in ["swim", "divide", "lunge", "tail", "boss"]:
+    assert of [has_key of [said, id], f"a beginner was told '{id}'"]
+    assert of [list_contains of [app.record.learned, id], f"and has done it ('{id}')"]
+run of UNREAD
+if hand == "keys":
+    tap of "down"
+    tap of "return"
+else:
+    click of "title"
+assert of [app.screen == "title" and app.record.wins == 1, "and back to the title"]
+print of f"  with the {hand}: {clock_text of took}, told {len of (keys of said)} things"
+print of "Won by hand"

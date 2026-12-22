@@ -1187,7 +1187,8 @@ define fades(d, reach) as:
 # Light on the floor of a pool: thin bright veins between cells, thicker where
 # they meet, with finer ones branching off them. Bright in some places and
 # absent in others.
-define paint_web(n, seed) as:
+# `dim` and `hot` are its colour where it is faint and where it is brightest.
+define paint_web(name, n, seed, dim, hot) as:
     seed_random of seed
     local wx is add of [multiply of [waves of [n, [2, 3, 5], 0.6], n / 13.0], multiply of [waves of [n, [9, 14, 21], 0.7], n / 85.0]]
     local wy is add of [multiply of [waves of [n, [2, 3, 5], 0.6], n / 13.0], multiply of [waves of [n, [9, 14, 21], 0.7], n / 85.0]]
@@ -1207,12 +1208,10 @@ define paint_web(n, seed) as:
     local px is byte_buffer of (n * n * 4)
     for i in range of (n * n):
         local v is min of [1.0, light[i]]
-        local hot is v * v
-        px[i * 4] is floor of (52 + 110 * hot)
-        px[i * 4 + 1] is floor of (196 + 48 * hot)
-        px[i * 4 + 2] is floor of (176 + 44 * hot)
+        for k in range of 3:
+            px[i * 4 + k] is floor of (dim[k] + (hot[k] - dim[k]) * v * v)
         px[i * 4 + 3] is floor of (255 * v)
-    png_write of [f"{OUT}/web.png", n, n, px]
+    png_write of [f"{OUT}/{name}.png", n, n, px]
 
 # Specks that drift in the water, as a tile that goes on over its edges. `loose`
 # of them lie anywhere, and some follow long arcs, as if a current drew them
@@ -1258,9 +1257,10 @@ define paint_dust(name, n, seed, loose, arcs, most) as:
         px[i * 4 + 3] is floor of (255 * (min of [1.0, light[i]]))
     png_write of [f"{OUT}/{name}.png", n, n, px]
 
-# The five waters, from the light one you begin in down to the leviathan's: the
-# colour in the middle of the picture, half way out, and in its corners.
-POOLS is [[[62, 128, 116], [26, 78, 84], [7, 20, 34]], [[44, 112, 124], [18, 62, 88], [7, 16, 36]], [[44, 88, 132], [20, 46, 92], [8, 12, 38]], [[70, 74, 134], [32, 36, 88], [11, 10, 36]], [[58, 50, 104], [24, 22, 62], [6, 5, 20]]]
+# The five waters, from the light one you begin in down to the leviathan's, each
+# with a hue of its own: green, aqua, blue, violet, and a dark plum. The colour
+# in the middle of the picture, half way out, and in its corners.
+POOLS is [[[66, 134, 110], [28, 84, 80], [7, 22, 32]], [[30, 112, 136], [12, 64, 96], [5, 17, 38]], [[42, 76, 156], [18, 40, 108], [7, 11, 42]], [[92, 66, 148], [44, 32, 96], [14, 9, 36]], [[72, 36, 74], [30, 14, 42], [7, 4, 16]]]
 define paint_pool(water) as:
     local w is 320
     local h is 200
@@ -1409,7 +1409,7 @@ ICONS is [["dash", icon_dash], ["kin", icon_kin], ["crown", icon_crown], ["filte
 
 # ---- what to bake ------------------------------------------------------
 JOBS is [["me_body", () => paint_body of ME], ["me_fins0", () => paint_fins of [ME, 0.0]], ["me_fins1", () => paint_fins of [ME, 0.5]], ["me_fins2", () => paint_fins of [ME, 1.0]], ["kin_body", () => paint_body of KIN], ["kin_fins0", () => paint_fins of [KIN, 0.0]], ["kin_fins1", () => paint_fins of [KIN, 0.5]], ["kin_fins2", () => paint_fins of [KIN, 1.0]], ["part_spikes", () => paint_spikes of null], ["part_jaw0", () => paint_jaw of 0.0], ["part_jaw1", () => paint_jaw of 0.5], ["part_jaw2", () => paint_jaw of 1.0], ["part_jet", () => paint_jet of null], ["part_filter", () => paint_filter of null], ["part_coil", () => paint_coil of null], ["part_poison", () => paint_poison of null], ["part_hide", () => paint_hide of null], ["eyes_open", () => paint_eyes of 0], ["eyes_shut", () => paint_eyes of 1], ["dark_levi", () => mark_levi of null], ["fry_levi", () => paint_shrunk of null], ["fry_bead", () => outgrown of [paint_bead of 0, 0.0, 0.0]], ["bead0", () => paint_bead of 0], ["bead1", () => paint_bead of 1], ["graz0", () => paint_graz of -0.16], ["graz1", () => paint_graz of 0.16], ["leaf0", () => paint_leaf of 0], ["leaf1", () => paint_leaf of 1], ["leaf2", () => paint_leaf of 2], ["meat0", () => paint_meat of 0.0], ["meat1", () => paint_meat of 1.4], ["drop_me", () => paint_drop of ME], ["levi0", () => paint_levi of 0], ["levi1", () => paint_levi of 1], ["levi2", () => paint_levi of 2], ["levi_link", () => paint_link of LEVI_NEAR], ["levi_arm0", () => paint_arm of [1, LEVI_NEAR]], ["levi_arm1", () => paint_arm of [-1, LEVI_NEAR]], ["deep_levi", () => paint_levi of [1, LEVI_DEEP]], ["deep_link", () => paint_link of LEVI_DEEP], ["deep_arm0", () => paint_arm of [1, LEVI_DEEP]], ["deep_arm1", () => paint_arm of [-1, LEVI_DEEP]], ["glow_teal", () => paint_glow of [90, 255, 230]], ["glow_green", () => paint_glow of [110, 255, 120]], ["glow_amber", () => paint_glow of [255, 170, 60]], ["glow_red", () => paint_glow of [255, 70, 50]], ["glow_white", () => paint_glow of [255, 255, 255]], ["ring", () => paint_ring of [200, 255, 248]], ["ring_hot", () => paint_ring of [255, 190, 90]], ["bubble", () => paint_bubble of null], ["lane", () => paint_lane of 0], ["lane_set", () => paint_lane of 1], ["shield", () => paint_shield of null], ["rays", () => paint_rays of null], ["sting", () => paint_sting of null], ["cloud", () => paint_cloud of null], ["eddy0", () => paint_eddy of 1], ["eddy1", () => paint_eddy of -1], ["title", () => paint_title of null]]
-WATER is [["web", () => paint_web of [768, 5]], ["dust0", () => paint_dust of ["dust0", 512, 8, 300, 5, 1.0]], ["dust1", () => paint_dust of ["dust1", 640, 21, 90, 2, 2.0]], ["pool0", () => paint_pool of 0], ["pool1", () => paint_pool of 1], ["pool2", () => paint_pool of 2], ["pool3", () => paint_pool of 3], ["pool4", () => paint_pool of 4]]
+WATER is [["web", () => paint_web of ["web", 768, 5, [52, 196, 176], [162, 244, 220]]], ["web_deep", () => paint_web of ["web_deep", 768, 5, [92, 112, 214], [190, 204, 255]]], ["dust0", () => paint_dust of ["dust0", 512, 8, 300, 5, 1.0]], ["dust1", () => paint_dust of ["dust1", 640, 21, 90, 2, 2.0]], ["pool0", () => paint_pool of 0], ["pool1", () => paint_pool of 1], ["pool2", () => paint_pool of 2], ["pool3", () => paint_pool of 3], ["pool4", () => paint_pool of 4]]
 
 # how solid a picture still is where it ends
 define at_edge(c) as:

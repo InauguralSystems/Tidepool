@@ -68,10 +68,25 @@ g.diet is {"green": 50.0, "flesh": 50.0}
 g.tick is 9500
 assert of [(record_run of [r, g, "Una"]) == "" and r.fastest == 8000, "a slower one is not"]
 assert of [r.grazer == 1 and r.hunter == 1 and r.both == 1, "wins are counted by what you ate"]
+print of "  bests: ok"
+
+# The gentle pool counts apart: a time swum there is no best, and whoever wins
+# it has not won a pool.
 r.depth is GENTLE_DEPTH
 g.depth is GENTLE_DEPTH
-record_run of [r, g, "Una"]
-assert of [r.deepest == 1 and r.depth == GENTLE_DEPTH, "the gentle pool opens nothing"]
-print of "  bests: ok"
+g.tick is 5000
+g.water is 4
+before is json_encode of r
+g.won is 0
+assert of [(record_run of [r, g, "Pia"]) == "" and r.depth == GENTLE_DEPTH, "a loss there is a run, and the pool stays chosen"]
+g.won is 1
+assert of [(record_run of [r, g, "Pia"]) == "gentle" and r.depth == 0, "a win there is told apart, and the first pool is chosen"]
+was is json_decode of before
+assert of [r.gentle == was.gentle + 1 and r.runs == was.runs + 2, "both are counted"]
+for k in ["wins", "fastest", "champion", "deepest", "water", "grazer", "hunter", "both"]:
+    assert of [r[k] == was[k], f"and nothing else is changed by it ({k}: {r[k]}, not {was[k]})"]
+save_record of [PATH, r]
+assert of [(load_record of PATH).gentle == 1, "it is kept with the rest"]
+print of "  the gentle pool: ok"
 
 print of "All record tests passed"

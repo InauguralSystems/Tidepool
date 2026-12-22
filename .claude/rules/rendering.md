@@ -42,7 +42,7 @@ paths:
 ## Seeing it without a monitor
 
 ```bash
-make moments                      # 31 moments of the game on one sheet: moments.png
+make moments                      # every kind of moment on one sheet: moments.png
 make moments MOMENTS="ring cards" # just these; one name gives the whole picture
 make shot                         # the picture in the README
 make cost COST="--window 1366x768"  # what a frame costs here

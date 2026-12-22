@@ -125,6 +125,12 @@ define _at_bitten(app) as:
     app.game.events is [e for e in app.game.events if e.what == "bitten"]
     view_tick of app.game
     _run of [app, 5]
+# and what you are told about it, once the pool is calm again
+define _at_told(app) as:
+    _at_bitten of app
+    app.game.hunters is []
+    app.guide.hurt is HURT_LASTS
+    _run of [app, 30]
 define _at_split(app) as:
     _quiet of [app, 0]
     app.game.me.bar is 74.0
@@ -214,15 +220,28 @@ define _at_beaten(app) as:
 define _at_pause(app) as:
     _at_parts of app
     app_goto of [app, "pause"]
+# Again, or Title: the button asks first
+define _at_sure(app) as:
+    _at_pause of app
+    app_press of [app, "again"]
+define _at_waiting(app) as:
+    _at_start of app
+    app.idle is AWAY_AFTER
 define _ending(app, won, cause) as:
     app.game.won is won
     app.game.cause is cause
     app.game.over is 1
-    app.over is END_AFTER
+    app.over is WIN_AFTER
     _run of [app, 2]
 define _at_lost(app) as:
     _quiet of [app, 2]
     _ending of [app, 0, "eel"]
+# eaten in the second water of the first pool: an easier one is offered
+define _at_beginner(app) as:
+    app.record.depth is 0
+    app.record.wins is 0
+    _quiet of [app, 1]
+    _ending of [app, 0, "lancer"]
 define _at_won(app) as:
     _quiet of [app, BOSS_WATER]
     app.game.me.parts is [1, 1, 0, 1, 1, 0, 0, 1]
@@ -231,7 +250,7 @@ define _at_watch(app) as:
     app_press of [app, "watch"]
     _run of [app, 700]
 
-MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["more", _at_more], ["card", _at_card], ["cloud", _at_cloud], ["parts", _at_parts], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["lost", _at_lost], ["won", _at_won], ["watch", _at_watch]]
+MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["more", _at_more], ["card", _at_card], ["cloud", _at_cloud], ["parts", _at_parts], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
 
 # a new app in one of these moments
 define moment(name, w, h, record) as:
