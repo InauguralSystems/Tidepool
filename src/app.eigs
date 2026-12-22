@@ -1,0 +1,307 @@
+# lint: allow-file E003 -- fragment: everything the game is made of is loaded first by the entry point
+# ============================================================
+# Tidepool: the program around the pool
+# ============================================================
+# Which screen is up, what a key or a click means there, and one tick of it.
+# Nothing here opens a window or waits, so a test can play a whole session:
+# app_event, app_tick, app_draw.
+#
+#   title   your line swims by itself behind the menu
+#   play    you swim (or, when watching, the brain does)
+#   part    you divided: choose what to grow
+#   pause
+#   end     how it went
+
+# ticks of play between dividing and the choice, and between dying and the end
+PART_AFTER is 50
+END_AFTER is 100
+
+# minds are the snapshots of the trained mind (load_minds); every cell of your
+# line is born with the last of them.
+define new_app(seed, record, minds) as:
+    local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed, "game": null, "who": "auto", "line": line, "young": minds, "pick": 0, "mind": null, "minds": {}, "dashed": 0, "keys": {}, "mouse": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "soon": 0, "stop": 0, "over": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    app_start of [app, "auto"]
+    app_goto of [app, "title"]
+    return app
+
+# Which mind swims when you watch: one of the snapshots, or your own line.
+define app_pick(app, i) as:
+    app.pick is clamp of [i, 0, len of app.young]
+    if app.pick == (len of app.young):
+        app.mind is mind_of_line of app.line
+    else:
+        app.mind is new_mind_of of (app.young[app.pick].w)
+
+# "14,400 lives" for a snapshot, "your line" after the last one
+define pick_name(app, i) as:
+    if i == (len of app.young):
+        return "your line"
+    local n is app.young[i].lives
+    local rest is n % 1000
+    if n < 1000:
+        return f"{n} lives"
+    if rest < 10:
+        return f"{floor of (n / 1000)},00{rest} lives"
+    if rest < 100:
+        return f"{floor of (n / 1000)},0{rest} lives"
+    return f"{floor of (n / 1000)},{rest} lives"
+
+define app_goto(app, screen) as:
+    app.screen is screen
+    app.since is 0
+    app.mouse is 0
+    _ui.focus is ""
+    if screen == "title":
+        _ui.focus is "swim"
+    elif screen == "pause":
+        _ui.focus is "resume"
+    elif screen == "end":
+        _ui.focus is "again"
+    elif screen == "part":
+        _ui.focus is "part0"
+
+# A new pool. who is "you", "brain" (you watch) or "auto" (behind the title).
+define app_start(app, who) as:
+    app.seed is app.seed + 1
+    app.game is new_game of app.seed
+    app.who is who
+    app.mind is mind_of_line of app.line
+    if who == "brain":
+        app_pick of [app, app.pick]
+    app.minds is {}
+    app.dashed is 0
+    app.tally is new_tally of null
+    app.soon is 0
+    app.stop is 0
+    app.over is 0
+    app.best is ""
+    view_reset of app.game
+    app_goto of [app, "play"]
+
+# ---- input -------------------------------------------------------------
+define _held_key(app, a, b) as:
+    if app.keys[a] == 1 or app.keys[b] == 1:
+        return 1
+    return 0
+
+# what the keys and the mouse ask of your cell
+define app_steer(app) as:
+    local me is app.game.me
+    local x is (_held_key of [app, "d", "right"]) - (_held_key of [app, "a", "left"])
+    local y is (_held_key of [app, "s", "down"]) - (_held_key of [app, "w", "up"])
+    me.thr is 0.0
+    if x != 0 or y != 0:
+        steer of [me, x, y, 1.0]
+    elif app.mouse == 1:
+        local dx is _ui.mx - (screen_x of me.px)
+        local dy is _ui.my - (screen_y of me.py)
+        local far is sqrt of (dx * dx + dy * dy)
+        local r is me.r * _cam.k
+        if far > r * 0.5:
+            steer of [me, dx, dy, min of [1.0, far / (r * 2.5)]]
+
+define app_press(app, id) as:
+    if id == "swim" or id == "again":
+        app_start of [app, "you"]
+    elif id == "watch":
+        app.pick is len of app.young
+        app_start of [app, "brain"]
+    elif starts_with of [id, "mind"]:
+        # the same pool again, so that two minds can be compared
+        app.pick is num of (id[4:])
+        app.seed is app.seed - 1
+        app_start of [app, "brain"]
+    elif id == "sound":
+        app.sound is 1 - app.sound
+        app.record.sound is app.sound
+    elif id == "quit":
+        app.quit is 1
+    elif id == "resume":
+        app_goto of [app, "play"]
+    elif id == "title":
+        app_start of [app, "auto"]
+        app_goto of [app, "title"]
+    elif id == "divide":
+        app.game.me.divide is 1
+    elif starts_with of [id, "part"]:
+        local i is num of (char_at of [id, 4])
+        if i < (len of app.game.offer):
+            local part is app.game.offer[i]
+            take_part of [app.game, part]
+            append of [app.tally.parts, part]
+            app_goto of [app, "play"]
+    else:
+        return 0
+    append of [app.events, {"what": "press", "x": 0, "y": 0, "n": 0}]
+    return 1
+
+# keys that mean the same on every screen with buttons
+define _menu_key(app, key) as:
+    if key == "up" or key == "left" or key == "w" or key == "a":
+        ui_move_focus of -1
+    elif key == "down" or key == "right" or key == "tab" or key == "s" or key == "d":
+        ui_move_focus of 1
+    elif key == "return" or key == "space":
+        app_press of [app, _ui.focus]
+    else:
+        return 0
+    return 1
+
+define app_key(app, key) as:
+    if key == "m":
+        app_press of [app, "sound"]
+        return null
+    if app.screen == "play":
+        if key == "escape" or key == "p":
+            if app.who == "brain":
+                app_press of [app, "title"]
+            else:
+                app_goto of [app, "pause"]
+        elif app.who == "you":
+            if key == "space":
+                app.game.me.dash is 1
+            elif key == "e":
+                app.game.me.divide is 1
+        elif key == "left" and app.pick > 0:
+            app_press of [app, f"mind{app.pick - 1}"]
+        elif key == "right" and app.pick < (len of app.young):
+            app_press of [app, f"mind{app.pick + 1}"]
+        return null
+    if app.screen == "part":
+        if key == "1" or key == "2" or key == "3":
+            app_press of [app, f"part{(num of key) - 1}"]
+            return null
+    if (_menu_key of [app, key]) == 1:
+        return null
+    if key == "escape":
+        if app.screen == "title":
+            app.quit is 1
+        elif app.screen == "pause":
+            app_press of [app, "resume"]
+        elif app.screen == "end":
+            app_press of [app, "title"]
+    elif key == "p" and app.screen == "pause":
+        app_press of [app, "resume"]
+
+define app_event(app, ev) as:
+    local kind is ev.type
+    if kind == "keydown":
+        # a key that repeats while it is held is not pressed again
+        if app.keys[ev.key] != 1:
+            dict_set of [app.keys, ev.key, 1]
+            app_key of [app, ev.key]
+    elif kind == "keyup":
+        dict_set of [app.keys, ev.key, 0]
+    elif kind == "mousemove":
+        _ui.mx is ev.x
+        _ui.my is ev.y
+        if app.screen != "play":
+            local over is ui_at of [ev.x, ev.y]
+            if over != "":
+                _ui.focus is over
+    elif kind == "mousedown":
+        _ui.mx is ev.x
+        _ui.my is ev.y
+        local id is ui_at of [ev.x, ev.y]
+        if id != "":
+            app_press of [app, id]
+        elif app.screen == "play" and app.who == "you":
+            if ev.button == 1:
+                app.mouse is 1
+            else:
+                app.game.me.dash is 1
+    elif kind == "mouseup":
+        if ev.button == 1:
+            app.mouse is 0
+    elif kind == "resize":
+        app_resize of [ev.w, ev.h]
+    elif kind == "quit":
+        app.quit is 1
+
+define app_resize(w, h) as:
+    cam_resize of [w, h]
+    ui_open_fonts of (sqrt of (w * h / 655360.0))
+
+# ---- one tick ----------------------------------------------------------
+define app_tick(app) as:
+    app.since is app.since + 1
+    local game is app.game
+    if app.screen == "play" or app.screen == "title":
+        # a bite lands: the pool holds its breath for a moment
+        if app.stop > 0:
+            app.stop is app.stop - 1
+        else:
+            _app_play of [app, game]
+    elif app.screen == "part" or app.screen == "end":
+        update_particles of null
+
+# Every tenth of a second your line looks at what you see and where you go.
+define _app_teach(app, game) as:
+    local me is game.me
+    if me.dash == 1:
+        app.dashed is 1
+    if game.tick % THINK_EVERY != 0 or me.active == 0:
+        return null
+    if me.thr > 0.0:
+        lesson of [app.line, sense of [game, me], me.wx, me.wy, app.dashed]
+    app.dashed is 0
+
+define _app_play(app, game) as:
+    local me is game.me
+    unobserved:
+        if app.who == "you":
+            app_steer of app
+            _app_teach of [app, game]
+        else:
+            mind_pilot of [game, me, app.mind]
+        for k in game.kin:
+            local id is f"{k.id}"
+            if not (has_key of [app.minds, id]):
+                dict_set of [app.minds, id, mind_of_line of app.line]
+            mind_pilot of [game, k, app.minds[id]]
+    game_tick of game
+    tally_tick of [app.tally, game]
+    view_tick of game
+    _app_follow of [app, game]
+    if app.who == "you":
+        guide_tick of [app.guide, game]
+    for e in game.events:
+        append of [app.events, e]
+        if e.what == "divided":
+            app.soon is PART_AFTER
+        elif e.what == "bitten" and e.n == me.id:
+            app.stop is 4
+        elif e.what == "tail_bitten" or e.what == "spiked":
+            app.stop is 3
+    if app.soon > 0:
+        app.soon is app.soon - 1
+        if app.soon == 0 and (len of game.offer) > 0:
+            if app.who == "you":
+                app_goto of [app, "part"]
+            else:
+                choose_part of game
+    if game.over == 1:
+        app.over is app.over + 1
+        if app.who == "auto":
+            if app.over > END_AFTER:
+                app_start of [app, "auto"]
+                app_goto of [app, "title"]
+        elif app.over > END_AFTER:
+            if app.who == "you":
+                app.best is record_run of [app.record, game]
+                app.record.learned is app.guide.learned
+                app.record.line is line_to_dict of app.line
+                app.save is 1
+            app_goto of [app, "end"]
+    else:
+        app.over is 0
+
+# The camera looks a little ahead of where you are going. Behind the title it
+# keeps the swimmer to the right of the menu.
+define _app_follow(app, game) as:
+    local me is game.me
+    local aside is 0.0
+    if app.screen == "title":
+        aside is 0.16 * _cam.w / _cam.k
+    cam_glide of [me.px + me.vx * 0.22 - aside, me.py + me.vy * 0.22, 0.12]

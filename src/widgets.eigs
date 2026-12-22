@@ -1,0 +1,142 @@
+# lint: allow-file E003 -- fragment: draw and sprites are loaded first by the entry point
+# lint: allow-file W001 -- the ink colours are read by the screens
+# ============================================================
+# Tidepool: interface pieces
+# ============================================================
+# Immediate mode: a screen is redrawn every frame, and every button it draws
+# registers the rectangle it was drawn at. A click is tested against exactly
+# those rectangles, so what you see is what you can press, at any window size.
+# Works without a window (record mode), which is how the tests press buttons.
+
+_ui is {"hot": [], "mx": -1, "my": -1, "focus": "", "scale": 1.0, "small": 1, "body": 2, "head": 3, "title": 4, "owned": []}
+
+INK is [222, 242, 242]
+INK_DIM is [142, 178, 188]
+INK_TEAL is [110, 250, 226]
+INK_AMBER is [255, 200, 96]
+INK_RED is [255, 112, 92]
+INK_GREEN is [150, 246, 130]
+
+# One face at four sizes, for a window `scale` times the one the numbers were
+# chosen for. Without SDL2_ttf the numbers stay plain text scales.
+define ui_open_fonts(scale) as:
+    ui_close_fonts of null
+    _ui.scale is scale
+    local path is env_get of "EIGS_GFX_FONT"
+    if not path:
+        path is "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    try:
+        for f in [["small", 12], ["body", 15], ["head", 22], ["title", 40]]:
+            local h is gfx_font_open of [path, max of [9, round of (f[1] * scale)]]
+            dict_set of [_ui, f[0], h]
+            append of [_ui.owned, h]
+    catch err:
+        # no font file or no SDL2_ttf: the built-in letters do
+        if err.kind != "undefined_name" and err.kind != "io" and err.kind != "value":
+            throw of err
+
+# a length chosen at 1024 x 640, in this window
+define px(n) as:
+    return floor of (n * _ui.scale + 0.5)
+
+define ui_close_fonts() as:
+    for h in _ui.owned:
+        gfx_font_close of h
+    _ui.owned is []
+    _ui.small is 1
+    _ui.body is 2
+    _ui.head is 3
+    _ui.title is 4
+
+define ui_begin() as:
+    _ui.hot is []
+
+# Register a pressable rectangle. Returns true while pointed at or focused.
+define ui_hot(id, x, y, w, h) as:
+    append of [_ui.hot, {"id": id, "x": x, "y": y, "w": w, "h": h}]
+    if _ui.focus == id:
+        return true
+    return _ui.mx >= x and _ui.mx < x + w and _ui.my >= y and _ui.my < y + h
+
+# The id under a point, "" when there is none. Later rectangles are on top.
+define ui_at(mx, my) as:
+    local i is (len of _ui.hot) - 1
+    loop while i >= 0:
+        local r is _ui.hot[i]
+        if mx >= r.x and mx < r.x + r.w and my >= r.y and my < r.y + r.h:
+            return r.id
+        i is i - 1
+    return ""
+
+# Keyboard and gamepad-style movement through the buttons in drawing order.
+define ui_move_focus(step) as:
+    local n is len of _ui.hot
+    if n == 0:
+        return ""
+    local at_i is -1
+    for i in range of n:
+        if _ui.hot[i].id == _ui.focus:
+            at_i is i
+    if at_i < 0:
+        if step > 0:
+            at_i is 0
+        else:
+            at_i is n - 1
+    else:
+        at_i is (at_i + step + n) % n
+    _ui.focus is _ui.hot[at_i].id
+    return _ui.focus
+
+define ui_text(x, y, text, face, c) as:
+    draw_text of [floor of x, floor of y, text, c[0], c[1], c[2], face]
+
+define ui_text_mid(cx, y, text, face, c) as:
+    draw_text of [floor of (cx - (gfx_text_width of [text, face]) / 2), floor of y, text, c[0], c[1], c[2], face]
+
+# Break a sentence into lines no wider than w pixels.
+define ui_wrap(text, face, w) as:
+    local lines is []
+    local line is ""
+    for word in (split of [text, " "]):
+        local tried is word
+        if (len of line) > 0:
+            tried is f"{line} {word}"
+        if (len of line) > 0 and (gfx_text_width of [tried, face]) > w:
+            append of [lines, line]
+            line is word
+        else:
+            line is tried
+    if (len of line) > 0:
+        append of [lines, line]
+    return lines
+
+# A dark glass panel with a thin lit edge.
+define ui_panel(x, y, w, h, c, lit) as:
+    draw_rrect of [x - 1, y - 1, w + 2, h + 2, 13, c[0], c[1], c[2], 60 + lit]
+    draw_rrect of [x, y, w, h, 12, 7, 20, 32, 226]
+
+define ui_button(id, x, y, w, h, label, c) as:
+    local on is ui_hot of [id, x, y, w, h]
+    if on:
+        draw_blend_mode of "add"
+        sprite_box of ["glow_teal", x + w / 2, y + h / 2, w * 1.5, h * 3.0, 0, 120]
+        draw_blend_mode of "alpha"
+        draw_rrect of [x - 1, y - 1, w + 2, h + 2, h / 2 + 1, c[0], c[1], c[2], 255]
+        draw_rrect of [x + 1, y + 1, w - 2, h - 2, h / 2 - 1, 16, 58, 66, 255]
+    else:
+        draw_rrect of [x - 1, y - 1, w + 2, h + 2, h / 2 + 1, c[0], c[1], c[2], 150]
+        draw_rrect of [x + 1, y + 1, w - 2, h - 2, h / 2 - 1, 9, 30, 42, 245]
+    ui_text_mid of [x + w / 2, y + (h - (gfx_text_height of _ui.body)) / 2, label, _ui.body, c]
+    return on
+
+# A pill gauge: dark track, lit fill, bright tip.
+define ui_gauge(x, y, w, h, frac, c, glow) as:
+    draw_rrect of [x - 2, y - 2, w + 4, h + 4, h / 2 + 2, 170, 226, 226, 120]
+    draw_rrect of [x, y, w, h, h / 2, 8, 26, 36, 245]
+    local fw is floor of ((w - 4) * frac)
+    if fw > h - 4:
+        draw_rrect of [x + 2, y + 2, fw, h - 4, h / 2 - 2, c[0], c[1], c[2], 240]
+        draw_rrect of [x + 4, y + 3, fw - 4, floor of ((h - 4) * 0.4), h / 4, 255, 255, 255, 70]
+        draw_blend_mode of "add"
+        sprite_glow of [glow, x + 2 + fw, y + h / 2, h * 1.5, 170]
+        draw_blend_mode of "alpha"

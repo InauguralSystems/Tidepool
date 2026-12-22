@@ -1,0 +1,282 @@
+# lint: allow-file E003 -- fragment: constants, math_utils, cells and mind are loaded first by the entry point
+# lint: allow-file W001 -- the habits are read by the screens and the tools
+# ============================================================
+# Tidepool: what your line learns from you
+# ============================================================
+# Every cell of your line is born with the same trained mind (mind.eigs). On
+# top of it the line has five habits, numbers from -1 to 1, and those come
+# from you. Ten times a second while you swim it asks itself which way it
+# would have gone, looks which way you went, and moves its habits a little
+# towards your choice.
+#
+# Three things keep a bad teacher from ruining it. It weighs what you did
+# against the evidence it already has, so early lessons move it far and later
+# ones less (a step of Newton's method for a choice among sixteen directions).
+# Where you cannot be predicted it becomes unsure instead of learning nonsense.
+# And in the lane of an open mouth the habits are silent and only the trained
+# mind speaks.
+
+GRAZES is 0
+HUNTS is 1
+BITES is 2
+DARES is 3
+DASHES is 4
+HABITS is 5
+
+# how much a full habit adds, in units of what the trained mind feels for plants
+HABIT_GRAZE is 0.9
+HABIT_HUNT is 3.0
+HABIT_BITE is 3.0
+HABIT_DASH is 4.0
+# a full habit of daring halves the fear of a mouth that is still shut
+HABIT_DARE is 0.5
+
+# A lesson counts for less than one, because the lessons of a second are much
+# alike. A line is born as sure that a habit is 0 as DOUBT lessons would make
+# it, and KEEP is how much of the evidence is kept from one lesson to the next.
+LESSON_WEIGHT is 0.3
+DOUBT is 4.0
+KEEP is 0.9995
+SURE_RATE is 0.03
+# one of your choices in ten may mean nothing
+LAPSE is 0.1
+
+# how much is known about each habit, and about each pair of them
+define _no_proof() as:
+    local m is buffer of [HABITS, HABITS]
+    for i in range of HABITS:
+        m[i * HABITS + i] is DOUBT
+    return m
+
+# w is the trained mind that every cell of the line shares.
+define new_line(w) as:
+    local plant is max of [0.2, w[S_PLANT * 2]]
+    local go is buffer of [1, SENSES]
+    for i in range of SENSES:
+        go[i] is w[i * 2]
+    # what each habit adds to the scores for swimming
+    local adds is buffer of [HABITS, SENSES]
+    adds[GRAZES * SENSES + S_PLANT] is HABIT_GRAZE * plant
+    adds[GRAZES * SENSES + S_BLOOM] is HABIT_GRAZE * w[S_BLOOM * 2]
+    adds[HUNTS * SENSES + S_PREY] is HABIT_HUNT * plant
+    adds[BITES * SENSES + S_TAIL] is HABIT_BITE * plant
+    adds[DARES * SENSES + S_HUNTER] is 0.0 - HABIT_DARE * w[S_HUNTER * 2]
+    adds[DARES * SENSES + S_BEHIND] is 0.0 - HABIT_DARE * w[S_BEHIND * 2]
+    return {"w": w, "go": go, "adds": adds, "dash": HABIT_DASH * plant, "habits": buffer of [1, HABITS], "own": buffer of [SENSES, 2], "proof": _no_proof of null, "sure": 1.0, "lessons": 0, "same": 0, "born_same": 0}
+
+# A mind of this line. It shares the line's habits, so it goes on learning.
+define mind_of_line(line) as:
+    local m is new_mind_of of line.w
+    m.own is line.own
+    return m
+
+# the habits as weights, ready to add to the trained ones
+define _own_weights(line) as:
+    local extra is matmul of [line.habits, line.adds]
+    for i in range of SENSES:
+        line.own[i * 2] is extra[i]
+    line.own[S_PREY * 2 + 1] is line.dash * line.habits[DASHES]
+    line.own[S_TAIL * 2 + 1] is line.dash * line.habits[DASHES]
+
+# 1 in open water, 0 in the lane of an open mouth
+define calm_of(x) as:
+    local worst is 0.0
+    for k in range of WAYS:
+        if x[k * SENSES + S_LANE] > worst:
+            worst is x[k * SENSES + S_LANE]
+    return 1.0 - worst
+
+# is a direction within one step of the best one?
+define _agrees(s, way) as:
+    local best is 0
+    for k in range of WAYS:
+        if s[k] > s[best]:
+            best is k
+    local off is (best - way + WAYS) % WAYS
+    if off <= 1 or off == WAYS - 1:
+        return 1
+    return 0
+
+# One lesson. x is what you sensed, (wx, wy) the way you went, dashed whether
+# you dashed since the last lesson.
+define lesson(line, x, wx, wy, dashed) as:
+    local calm is calm_of of x
+    local feel is matmul_bt of [line.adds, x]
+    local born is matmul_bt of [line.go, x]
+    local s is add of [born, multiply of [matmul of [line.habits, feel], calm]]
+    local a is (atan2 of [wy, wx]) / WAY_ARC
+    local lo is floor of a
+    local part is a - lo
+    local i is lo % WAYS
+    local j is (lo + 1) % WAYS
+    local near is i
+    if part > 0.5:
+        near is j
+    line.lessons is line.lessons + 1
+    line.same is line.same + (_agrees of [s, near])
+    line.born_same is line.born_same + (_agrees of [born, near])
+    local beta is exp of line.sure
+    local p is softmax of (multiply of [s, beta])
+    local py is (1.0 - part) * p[i] + part * p[j]
+    local meant is (1.0 - LAPSE) * py / ((1.0 - LAPSE) * py + LAPSE / WAYS)
+    local miss is multiply of [p, -1.0]
+    miss[i] is miss[i] + 1.0 - part
+    miss[j] is miss[j] + part
+    # how predictable you are
+    line.sure is clamp of [line.sure + SURE_RATE * beta * (sum of (multiply of [miss, s])), -1.0, 3.0]
+    # what each habit feels about each direction, against its average
+    local mean_feel is matmul_bt of [p, feel]
+    local spread is buffer of [HABITS, WAYS]
+    for k in range of WAYS:
+        local root is sqrt of p[k]
+        for q in range of DASHES:
+            spread[q * WAYS + k] is (feel[q * WAYS + k] - mean_feel[q]) * root
+    local proof is multiply of [matmul_bt of [spread, spread], LESSON_WEIGHT * beta * beta * calm * calm * meant]
+    local pull is multiply of [matmul_bt of [miss, feel], LESSON_WEIGHT * beta * calm * meant]
+    pull[DASHES] is 0.0
+    # a meal in front of you, and a dash to spare: did you take it?
+    local ahead is near * SENSES
+    local bait is (x[ahead + S_PREY] + x[ahead + S_TAIL]) * calm
+    if bait > 0.2 and x[ahead + S_READY] > 0.5:
+        local reach is 4.0 * line.dash * bait
+        local d is reach * line.habits[DASHES]
+        for q in range of SENSES:
+            d is d + 4.0 * x[ahead + q] * line.w[q * 2 + 1]
+        local would is 1.0 / (1.0 + (exp of (0.0 - d)))
+        # a dash is a moment, not dashing goes on: it counts for less
+        local weight is LESSON_WEIGHT * 0.12
+        if dashed == 1:
+            weight is LESSON_WEIGHT
+        pull[DASHES] is weight * reach * (dashed - would)
+        proof[DASHES * HABITS + DASHES] is weight * reach * reach * would * (1.0 - would)
+    _weigh of [line, proof, pull]
+    _own_weights of line
+
+# Add the evidence of one lesson, and move the habits to where it points now.
+define _weigh(line, proof, pull) as:
+    local a is add of [multiply of [line.proof, KEEP], proof]
+    local fade is DOUBT * (1.0 - KEEP)
+    for i in range of HABITS:
+        a[i * HABITS + i] is a[i * HABITS + i] + fade
+        pull[i] is pull[i] - fade * line.habits[i]
+    line.proof is a
+    # solve a * step = pull; a is symmetric and its diagonal is never small
+    local m is buffer of [HABITS, HABITS]
+    buf_copy of [a, 0, m, 0, HABITS * HABITS]
+    for i in range of HABITS:
+        for r in range of (HABITS - i - 1):
+            local k is i + 1 + r
+            local q is m[k * HABITS + i] / m[i * HABITS + i]
+            for c in range of HABITS:
+                m[k * HABITS + c] is m[k * HABITS + c] - q * m[i * HABITS + c]
+            pull[k] is pull[k] - q * pull[i]
+    for r in range of HABITS:
+        local i is HABITS - 1 - r
+        local t is pull[i]
+        for c in range of r:
+            t is t - m[i * HABITS + i + 1 + c] * pull[i + 1 + c]
+        pull[i] is t / m[i * HABITS + i]
+    for i in range of HABITS:
+        line.habits[i] is clamp of [line.habits[i] + pull[i], -1.0, 1.0]
+
+# ---- what can be said about it -----------------------------------------
+# Nothing is read off the numbers. The finished mind is asked: a bloom lies on
+# one side and something else on the other, nearer and nearer. How far off may
+# it be, in steps of a unit, for the mind to choose it, or to turn away?
+define _asked(line, own, sense_no, near_worth) as:
+    local reach is 0
+    for far in range of 10:
+        local x0 is buffer of [WAYS, SENSES]
+        for q in range of 6:
+            _splat of [x0, S_PLANT, 4.0, (q - 2.5) * 0.6, 0.054]
+        local w is near_worth / (near_worth + far + 1.0)
+        local side is -1.0
+        if sense_no == S_HUNTER:
+            # the hunter lies beyond the plants
+            side is 1.0
+            w is pow of [max of [0.0, 1.0 - (far + 1.0) / SEES], 2]
+        _splat of [x0, sense_no, side, 0.0, w]
+        local x is matmul of [_BLUR, x0]
+        for k in range of WAYS:
+            x[k * SENSES + S_BEHIND] is x[((k + 8) % WAYS) * SENSES + S_HUNTER]
+        local s is matmul of [x, line.w]
+        if own:
+            s is add of [s, matmul of [x, line.own]]
+        if s[8 * 2] > s[0]:
+            reach is far + 1
+    return reach
+
+# What you changed: [sense, how far before you, how far now] for each question
+# whose answer moved by more than one step.
+TRAIT_ASKS is [[S_PREY, 1.0], [S_TAIL, 2.0], [S_HUNTER, 0.0]]
+define line_changes(line) as:
+    local out is []
+    for q in TRAIT_ASKS:
+        local was is _asked of [line, false, q[0], q[1]]
+        local now is _asked of [line, true, q[0], q[1]]
+        if (abs of (now - was)) > 1:
+            append of [out, [q[0], was, now]]
+    return out
+
+# The same in words, the largest change first.
+define line_traits(line) as:
+    local found is []
+    for c in (line_changes of line):
+        local more is c[2] > c[1]
+        local text is ""
+        if c[0] == S_PREY:
+            text is "leave grazers alone"
+            if more:
+                text is "hunt grazers"
+        elif c[0] == S_TAIL:
+            text is "leave tired hunters alone"
+            if more:
+                text is "bite tails"
+        else:
+            text is "swim close to hunters"
+            if more:
+                text is "keep far from hunters"
+        append of [found, [0 - (abs of (c[2] - c[1])), text]]
+    if line.habits[DASHES] > 0.25:
+        append of [found, [-2, "dash at food"]]
+    local out is []
+    loop while (len of found) > 0:
+        local top is 0
+        for i in range of (len of found):
+            if found[i][0] < found[top][0]:
+                top is i
+        append of [out, found[top][1]]
+        found is [found[i] for i in range of (len of found) if i != top]
+    return out
+
+# ---- keeping it --------------------------------------------------------
+define line_to_dict(line) as:
+    return {"habits": [v for v in line.habits], "proof": [v for v in line.proof], "sure": line.sure, "lessons": line.lessons}
+
+# Anything that does not fit is a line that has learned nothing yet.
+define line_from_dict(line, kept) as:
+    if (type of kept) != "dict":
+        return line
+    if not (_all_numbers of [kept["habits"], HABITS] and _all_numbers of [kept["proof"], HABITS * HABITS] and _all_numbers of [[kept["sure"], kept["lessons"]], 2]):
+        return line
+    for i in range of HABITS:
+        if kept.proof[i * HABITS + i] < 0.5 * DOUBT:
+            return line
+    for i in range of HABITS:
+        line.habits[i] is clamp of [kept.habits[i], -1.0, 1.0]
+    for i in range of (HABITS * HABITS):
+        line.proof[i] is kept.proof[i]
+    line.sure is clamp of [kept.sure, -1.0, 3.0]
+    line.lessons is kept.lessons
+    _own_weights of line
+    return line
+
+define _all_numbers(xs, count) as:
+    if (type of xs) != "list":
+        return false
+    if (len of xs) != count:
+        return false
+    for v in xs:
+        if (type of v) != "num":
+            return false
+    return true

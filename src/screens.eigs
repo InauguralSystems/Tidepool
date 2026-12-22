@@ -1,0 +1,203 @@
+# lint: allow-file E003 -- fragment: the app, scene, view, hud and widgets are loaded first by the entry point
+# ============================================================
+# Tidepool: the screens around the pool
+# ============================================================
+# Each draws over the living pool. Buttons register themselves as they are
+# drawn (widgets.eigs), so the same code decides what you see and what you can
+# press, at any window size.
+
+PART_TEXT is [["Swim faster.", "Faster than anything that hunts you."], ["Turn to face a lunge, and the mouth breaks on you.", "Faced lunges cost the hunter double."], ["Bite twice as hard.", "Three times as hard."], ["Green feeds you more, and drifts to your mouth.", "Twice the food, from twice as far."], ["Dash further, and for nothing.", "Dash further still."]]
+CAUSE_TEXT is {"snapper": "A snapper lunges in a straight line. Swim across its lane, not away from it.", "angler": "An angler lies still among the green, and lunges at what comes close.", "eel": "An eel lunges twice. Keep your dash for the second.", "leviathan": "The leviathan comes along its lane. Be out of it before it arrives.", "hunger": "Your bar always falls. Green fills it, and what you bite fills it faster."}
+WATER_NAMES is ["the shallows", "the second water", "the third water", "the fourth water", "the deep"]
+
+define clock_text(ticks) as:
+    local s is floor of (ticks / 60)
+    local rest is s % 60
+    if rest < 10:
+        return f"{floor of (s / 60)}:0{rest}"
+    return f"{floor of (s / 60)}:{rest}"
+
+define draw_dim(alpha) as:
+    draw_rect of [0, 0, _cam.w, _cam.h, 2, 8, 16, alpha]
+
+# buttons under one another, their middle at cx
+define _menu(items, cx, y, w, h, gap) as:
+    local at_y is y
+    for it in items:
+        ui_button of [it[0], cx - w / 2, at_y, w, h, it[1], INK_TEAL]
+        at_y is at_y + h + gap
+
+define _sound_label(app) as:
+    if app.sound == 1:
+        return "Sound: on"
+    return "Sound: off"
+
+# the menu stands on the left, so that the pool behind it can be watched
+TITLE_MENU_X is 0.25
+define draw_title(app) as:
+    draw_dim of 50
+    local w is _cam.w
+    local h is _cam.h
+    local k is _ui.scale * (1.0 + 0.012 * (sin of (app.frame * 0.03)))
+    draw_blend_mode of "add"
+    sprite_glow of ["glow_teal", w / 2, h * 0.27, (px of 330), 70]
+    draw_blend_mode of "alpha"
+    sprite of ["title", w / 2, h * 0.27, k, 0, 255]
+    ui_text_mid of [w / 2, h * 0.27 + (px of 96), "Eat. Divide. Outgrow what hunts you.", _ui.body, INK]
+    _menu of [[["swim", "Swim"], ["watch", "Watch the brain swim"], ["sound", _sound_label of app], ["quit", "Leave"]], w * TITLE_MENU_X, h * 0.52, px of 250, px of 38, px of 10]
+    local r is app.record
+    if r.runs > 0:
+        local line is f"{r.runs} runs, deepest: {WATER_NAMES[min of [r.water, WATERS - 1]]}"
+        if r.wins > 0:
+            line is f"{r.runs} runs, {r.wins} won, fastest {clock_text of r.fastest}"
+        ui_text_mid of [w / 2, h - (px of 54), line, _ui.small, INK_DIM]
+    ui_text_mid of [w / 2, h - (px of 30), "WASD or the mouse to swim     SPACE to dash     E to divide     ESC to pause", _ui.small, INK_DIM]
+
+define draw_pause(app) as:
+    draw_dim of 130
+    ui_text_mid of [_cam.w / 2, _cam.h * 0.27, "Paused", _ui.title, INK]
+    _menu of [[["resume", "Go on"], ["again", "New pool"], ["sound", _sound_label of app], ["title", "Title"]], _cam.w / 2, _cam.h * 0.44, px of 220, px of 38, px of 10]
+
+# what a cell wears, for the pictures on the cards
+define _look_of(parts, gape) as:
+    return {"fins": parts[FINS], "spikes": parts[SPIKES], "jaw": parts[JAW], "filter": parts[FILTER], "jet": parts[JET], "gape": gape, "shut": 0, "flash": 0.0, "alpha": 255}
+
+_card_tail is {"t": null}
+define _portrait(x, y, r, ang, parts, frame) as:
+    if _card_tail.t == null:
+        _card_tail.t is tail_new of [1.0, ang, 1.5]
+    _card_tail.t.beat is frame * 0.12
+    _card_tail.t.effort is 0.5
+    draw_swimmer of ["me", x, y, r, ang, _card_tail.t, r, _look_of of [parts, 0.5 + 0.5 * (sin of (frame * 0.08))]]
+
+# "she hunts grazers and bites tails", or "" while there is nothing to say
+define _learned_line(line) as:
+    local t is line_traits of line
+    if (len of t) == 0:
+        return ""
+    if (len of t) == 1:
+        return f"they {t[0]}"
+    return f"they {t[0]} and {t[1]}"
+
+define draw_part_choice(app) as:
+    draw_dim of 120
+    local game is app.game
+    local w is _cam.w
+    local h is _cam.h
+    ui_text_mid of [w / 2, h * 0.10, "You divided", _ui.title, INK]
+    ui_text_mid of [w / 2, h * 0.10 + (px of 52), "What hunted you is half as big now. Grow one thing.", _ui.body, INK_DIM]
+    local learned is _learned_line of app.line
+    if learned != "":
+        ui_text_mid of [w / 2, h * 0.27 + (px of 300) + (px of 26), f"Your daughters have watched you: {learned}.", _ui.body, [150, 170, 255]]
+    local n is len of game.offer
+    local cw is min of [px of 230, floor of ((w - (px of 40)) / n) - (px of 16)]
+    local ch is px of 300
+    local gap is px of 18
+    local x is (w - n * cw - (n - 1) * gap) / 2
+    local y is h * 0.27
+    for i in range of n:
+        local part is game.offer[i]
+        local level is game.me.parts[part]
+        local id is f"part{i}"
+        local on is ui_hot of [id, x, y, cw, ch]
+        local lit is 40
+        if on:
+            lit is 195
+            draw_blend_mode of "add"
+            sprite_box of ["glow_teal", x + cw / 2, y + ch / 2, cw * 1.5, ch * 1.4, 0, 90]
+            draw_blend_mode of "alpha"
+        ui_panel of [x, y, cw, ch, INK_TEAL, lit]
+        local worn is [q for q in game.me.parts]
+        worn[part] is worn[part] + 1
+        _portrait of [x + cw / 2, y + ch * 0.27, px of 40, -1.5708, worn, app.frame]
+        local name is PART_NAMES[part]
+        if level > 0:
+            name is f"{name} II"
+        ui_text_mid of [x + cw / 2, y + ch * 0.62, name, _ui.head, INK]
+        local ty is y + ch * 0.62 + (px of 34)
+        for line in (ui_wrap of [PART_TEXT[part][level], _ui.small, cw - (px of 24)]):
+            ui_text_mid of [x + cw / 2, ty, line, _ui.small, INK_DIM]
+            ty is ty + (px of 18)
+        ui_text_mid of [x + cw / 2, y + ch - (px of 28), f"{i + 1}", _ui.body, INK_TEAL]
+        x is x + cw + gap
+
+define draw_end(app) as:
+    draw_dim of 214
+    local game is app.game
+    local w is _cam.w
+    local h is _cam.h
+    local head is "The pool keeps you"
+    local c is INK_AMBER
+    if game.won == 1:
+        head is "You outgrew the leviathan"
+        c is INK_TEAL
+    if app.who == "brain" and game.won == 0:
+        head is "The pool keeps her"
+    ui_text_mid of [w / 2, h * 0.09, head, _ui.title, c]
+    _portrait of [w / 2, h * 0.28, px of 44, -1.5708, game.me.parts, app.frame]
+    local t is app.tally
+    local line is f"{clock_text of game.tick}    {WATER_NAMES[game.water]}"
+    if game.won == 0:
+        if game.cause == "hunger":
+            line is f"{line}    starved"
+        else:
+            line is f"{line}    eaten by the {game.cause}"
+    ui_text_mid of [w / 2, h * 0.50, line, _ui.head, INK]
+    ui_text_mid of [w / 2, h * 0.50 + (px of 36), f"{t.dodged} lunges dodged    {t.bites} tails bitten    {t.swallowed} hunters swallowed", _ui.body, INK_DIM]
+    if app.best == "water":
+        ui_text_mid of [w / 2, h * 0.50 + (px of 62), "Deeper than you have ever been.", _ui.body, INK_GREEN]
+    elif app.best == "fastest":
+        ui_text_mid of [w / 2, h * 0.50 + (px of 62), "Your fastest yet.", _ui.body, INK_GREEN]
+    if game.won == 0:
+        draw_sentence of [CAUSE_TEXT[game.cause], h * 0.68]
+    local learned is _learned_line of app.line
+    if learned != "":
+        ui_text_mid of [w / 2, h * 0.73, f"Your line has learned from you: {learned}.", _ui.small, [150, 170, 255]]
+    local again is ["again", "Swim again"]
+    if app.who == "brain":
+        again is ["watch", "Watch again"]
+    _menu of [[again, ["title", "Title"]], w / 2, h * 0.77, px of 220, px of 38, px of 10]
+
+# ---- watching ----------------------------------------------------------
+# The minds side by side, youngest first; the one that swims is lit.
+define draw_watch(app) as:
+    local n is (len of app.young) + 1
+    local gap is px of 8
+    local bw is min of [px of 128, floor of ((_cam.w - (px of 24)) / n) - gap]
+    local bh is px of 28
+    local x is (_cam.w - n * bw - (n - 1) * gap) / 2
+    local y is px of 14
+    ui_text_mid of [_cam.w / 2, y + bh + (px of 10), "Green pulls it, red scares it, and the white point is where it goes.", _ui.small, INK_DIM]
+    for i in range of n:
+        local c is INK_DIM
+        if i == app.pick:
+            c is INK_TEAL
+        ui_button of [f"mind{i}", x, y, bw, bh, pick_name of [app, i], c]
+        x is x + bw + gap
+
+# ---- one frame ---------------------------------------------------------
+define app_draw(app) as:
+    unobserved:
+        app.frame is app.frame + 1
+        ui_begin of null
+        cam_update of app.frame
+        view_draw of app.game
+        if app.screen == "play":
+            if app.who == "brain":
+                draw_watch of app
+                if app.game.me.active == 1:
+                    draw_wishes of [app.game.me, app.mind]
+            draw_edges of app.game
+            if app.game.me.active == 1:
+                local text is ""
+                if app.who == "you":
+                    text is guide_text of app.guide
+                draw_hud of [app.game, app.frame, text]
+        elif app.screen == "title":
+            draw_title of app
+        elif app.screen == "part":
+            draw_part_choice of app
+        elif app.screen == "pause":
+            draw_pause of app
+        elif app.screen == "end":
+            draw_end of app

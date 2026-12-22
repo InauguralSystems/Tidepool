@@ -1,77 +1,79 @@
-# Deterministic draw-list fixture for the gfx acceptance oracle (#59).
-load_file of "src/game.eigs"
-load_file of "src/renderer.eigs"
+# What a player really sees: one staged moment, painted by the graphics
+# library, and the colours read back from the window. Run by gfx_oracle.sh
+# with a hidden window. (That screens fit and nothing overlaps is checked
+# without a window, in test_screens.eigs.)
+load_file of "src/all.eigs"
 
-game is new_game of [40.0, 20.0, 42]
+W is 1024
+H is 640
+assert of [gfx_open of [W, H, "Tidepool oracle"], "a window opens"]
+sprites_open of null
+cam_resize of [W, H]
 
-# Put one food and predator in named screen regions. This makes the oracle
-# classify entities rather than accepting unrelated circles elsewhere.
-food is game.food[0]
-food.px is game.px - 5.0
-food.py is game.py
-food.active is 1
-pred is game.predators[0]
-pred.px is game.px + 5.0
-pred.py is game.py
-pred.active is 1
+# You in the middle, a daughter above, a grazer to the left, and to the right
+# a snapper with its mouth open, aiming away from everybody.
+game is new_game of 42
+game.water is 0
+me is game.me
+for p in game.plants:
+    p.active is 0
+for b in game.blooms:
+    b.px is wrap_coord of [me.px + 30.0, WORLD_W]
+    b.py is wrap_coord of [me.py + 22.0, WORLD_H]
+bear_kin of [game, me]
+kin is game.kin[0]
+kin.py is me.py - 5.0
+kin.safe is 0
+grazer is game.grazers[0]
+grazer.px is me.px - 5.0
+grazer.py is me.py
+game.grazers is [grazer]
+snapper is new_hunter of [game, SNAPPER, me.px + 5.0, me.py]
+snapper.ang is 0.0
+snapper.links[0] is [snapper.px - 1.2, snapper.py]
+snapper.windup is 30
+snapper.t is 12
+snapper.state is WINDUP
+game.hunters is [snapper]
+view_reset of game
+view_draw of game
 
-draw_record_begin of null
-render_game of [game, 800, 600]
-ops is draw_ops of null
+# the mean colour of a small square around a place in the pool
+define colour_at(x, y) as:
+    local sx is round of (screen_x of x)
+    local sy is round of (screen_y of y)
+    local s is [0.0, 0.0, 0.0]
+    for i in range of 7:
+        for j in range of 7:
+            local p is gfx_read of [sx + i - 3, sy + j - 3]
+            for q in range of 3:
+                s[q] is s[q] + p[q] / 49.0
+    return s
 
-player is 0
-food_seen is 0
-predator is 0
-score is 0
-dna is 0
-tier is 0
-energy is 0
+failed is []
+define expect(what, c, ok) as:
+    local said is f"{what} ({round of c[0]}, {round of c[1]}, {round of c[2]})"
+    if ok:
+        print of f"  {said}"
+    else:
+        print of f"GFX ORACLE MISMATCH: {said}"
+        append of [failed, what]
 
-for i in range of (len of ops):
-    op is ops[i]
-    if op.op == "circle":
-        x is op.a[0]
-        y is op.a[1]
-        # Player is camera-centred; forced food/predator are left/right.
-        if x > 380 and x < 420 and y > 250 and y < 290:
-            player is player + 1
-        if x > 260 and x < 320 and y > 250 and y < 290:
-            food_seen is food_seen + 1
-        if x > 480 and x < 540 and y > 240 and y < 300:
-            predator is predator + 1
-    elif op.op == "text":
-        if op.a[2] == "Score 0":
-            score is 1
-        elif op.a[2] == "DNA 0":
-            dna is 1
-        elif op.a[2] == "Tier 0":
-            tier is 1
-        elif op.a[2] == "Energy 100":
-            energy is 1
-
-failed is 0
-if player < 1:
-    print of "GFX ORACLE MISMATCH: player circle"
-    failed is 1
-if food_seen < 1:
-    print of "GFX ORACLE MISMATCH: food draw"
-    failed is 1
-if predator < 1:
-    print of "GFX ORACLE MISMATCH: predator draw"
-    failed is 1
-if score == 0:
-    print of "GFX ORACLE MISMATCH: HUD Score"
-    failed is 1
-if dna == 0:
-    print of "GFX ORACLE MISMATCH: HUD DNA"
-    failed is 1
-if tier == 0:
-    print of "GFX ORACLE MISMATCH: HUD Tier"
-    failed is 1
-if energy == 0:
-    print of "GFX ORACLE MISMATCH: HUD Energy"
-    failed is 1
-
-if failed == 1:
+water is colour_at of [me.px, me.py + 5.0]
+# the hind end of each body: the front has a mouth, eyes and organs in it
+c is colour_at of [me.px - me.r * 0.7, me.py]
+expect of ["you are teal", c, c[1] > c[0] + 40 and c[2] > c[0] + 40 and c[1] > c[2] - 15]
+c is colour_at of [kin.px + kin.r * 0.7, kin.py]
+expect of ["your daughter is blue", c, c[2] > c[1] + 15 and c[2] > c[0] + 40]
+c is colour_at of [grazer.px, grazer.py]
+expect of ["food is green", c, c[1] > c[0] + 30 and c[1] > c[2] + 30]
+c is colour_at of [snapper.px - 0.4, snapper.py]
+expect of ["what hunts you is amber", c, c[0] > c[2] + 60 and c[0] > c[1] + 20]
+c is colour_at of [snapper.px + 2.6, snapper.py]
+expect of ["its lane is warm water", c, c[0] > water[0] + 30 and c[0] - water[0] > c[2] - water[2] + 20]
+beside is colour_at of [snapper.px + 2.6, snapper.py + snapper.r + 0.5]
+expect of ["and only as wide as the mouth", beside, (abs of (beside[0] - water[0])) < 25]
+gfx_close of null
+if (len of failed) > 0:
     exit of 1
-print of f"GFX ORACLE PASS: draw-list player={player} food={food_seen} predator={predator} HUD=4"
+print of "GFX ORACLE PASS: every colour means what it should"

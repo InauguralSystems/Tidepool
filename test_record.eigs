@@ -1,0 +1,49 @@
+# test-writes: All record tests passed
+# What is remembered between runs: written whole or not at all, and a damaged
+# file is a fresh start and never a crash.
+load_file of "src/all.eigs"
+
+PATH is "saves/record.json"
+print of "=== Record tests ==="
+
+r is blank_record of null
+r.runs is 41
+r.fastest is 5000
+save_record of [PATH, r]
+again is load_record of PATH
+assert of [again.runs == 41 and again.fastest == 5000, "a record comes back as it was saved"]
+
+# the program stops after the new file is written and before it takes the
+# place of the old one
+atomic_write_interrupt_after_tmp is 1
+r.runs is 99
+assert of [(save_record of [PATH, r]) == 0, "an interrupted save says so"]
+assert of [(load_record of PATH).runs == 41, "and leaves the old record whole"]
+assert of [((json_decode of (read_text of f"{PATH}.tmp")).runs) == 99, "the interruption came after the new one was written"]
+atomic_write_interrupt_after_tmp is 0
+print of "  an interrupted save: ok"
+
+blank is json_encode of (blank_record of null)
+for text in ["", "{", "[]", "7", "null", "{\"runs\": \"many\", \"learned\": 3, \"line\": 0}"]:
+    write_text of [PATH, text]
+    assert of [(json_encode of (load_record of PATH)) == blank, f"{text} is a fresh start"]
+assert of [(json_encode of (load_record of "saves/none.json")) == blank, "so is no file"]
+write_text of [PATH, "{\"runs\": 7, \"wins\": \"x\"}"]
+half is load_record of PATH
+assert of [half.runs == 7 and half.wins == 0, "what can be read is kept"]
+print of "  a damaged record: ok"
+
+g is new_game of 1
+r is blank_record of null
+g.tick is 9000
+g.water is 2
+assert of [(record_run of [r, g]) == "water" and r.runs == 1, "deeper than ever is a best"]
+assert of [(record_run of [r, g]) == "", "as deep as before is not"]
+g.won is 1
+g.water is 4
+assert of [(record_run of [r, g]) == "fastest" and r.wins == 1 and r.fastest == 9000, "so is the first win"]
+g.tick is 9500
+assert of [(record_run of [r, g]) == "" and r.fastest == 9000, "a slower one is not"]
+print of "  bests: ok"
+
+print of "All record tests passed"

@@ -17,7 +17,7 @@ def main(path: str) -> int:
     ink = len(pixels) - dominant_count
 
     # Deliberately broad runner-robust features, not a cross-platform golden:
-    # a correct 800x600 frame has hundreds of colours and extensive non-ocean
+    # a correct 1024x640 frame has hundreds of colours and extensive non-ocean
     # ink. These floors still catch a window that opened but drew nothing.
     if len(colours) < 32:
         print(f"GFX ORACLE MISMATCH: pixel frame has only {len(colours)} colours", file=sys.stderr)

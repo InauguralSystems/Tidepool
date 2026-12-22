@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Structural renderer + real-pixel acceptance oracle. Reuses screenshot.sh's
-# Xvfb lifecycle; this wrapper owns only capability and verdict policy.
+# Real pixels: the colours of a staged moment, then a whole frame of play
+# captured from an X server. Reuses screenshot.sh's Xvfb lifecycle; this
+# wrapper owns only capability and verdict policy.
 set -euo pipefail
 
 EIG="${1:?gfx EigenScript binary}"
@@ -20,15 +21,7 @@ if ! python3 -c 'from PIL import Image' 2>/dev/null; then
     exit 2
 fi
 
-structural="$($EIG tools/gfx_oracle.eigs 2>&1)" || {
-    printf '%s\n' "$structural" >&2
-    exit 1
-}
-printf '%s\n' "$structural"
-SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIG" tools/bolt_pixels.eigs
-SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software EIGS_GFX_FONT=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf "$EIG" tools/jaw_hud_pixels.eigs
-
-SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIG" tools/light_pixels.eigs
+SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIG" tools/gfx_oracle.eigs
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

@@ -6,7 +6,7 @@
 # the README screenshot and to iterate on the renderer without a monitor.
 #
 # Usage: tools/screenshot.sh <eigenscript-binary> <harness.eigs> <out.png>
-#   env: W, H  window size (default 800x600)
+#   env: W, H  window size (default 1024x640)
 #
 # Deps: Xvfb (apt install xvfb), xwd (apt install x11-apps), python3 + PIL.
 set -euo pipefail
@@ -14,8 +14,8 @@ set -euo pipefail
 EIG="${1:?eigenscript binary}"
 HARNESS="${2:?harness .eigs}"
 OUT="${3:?output .png}"
-W="${W:-800}"
-H="${H:-600}"
+W="${W:-1024}"
+H="${H:-640}"
 
 command -v Xvfb >/dev/null || { echo "PREREQ MISSING: display tooling (Xvfb)" >&2; exit 2; }
 command -v xwd  >/dev/null || { echo "PREREQ MISSING: display tooling (xwd)" >&2; exit 2; }
@@ -35,10 +35,10 @@ if ! read -r -t 15 display <"$tmp/display"; then
     exit 1
 fi
 DISP=":$display"
-DISPLAY="$DISP" "$EIG" "$HARNESS" >"$tmp/game.log" 2>&1 &
+DISPLAY="$DISP" SDL_RENDER_SCALE_QUALITY=1 "$EIG" "$HARNESS" >"$tmp/game.log" 2>&1 &
 GPID=$!
 if [[ "$HARNESS" -ef "$here/gameplay_shot.eigs" ]]; then
-    # The default harness must finish 150 game ticks and present its frame.
+    # The default harness plays a while and then presents its frame.
     # A fixed delay can capture the empty window on a busy runner.
     deadline=$((SECONDS + 60))
     until [[ -f "$tmp/game.log" ]] && grep -Fxq TIDEPOOL_FRAME_READY "$tmp/game.log"; do

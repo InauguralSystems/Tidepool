@@ -31,9 +31,9 @@ for f in test_*.eigs; do
         *) echo "  FAIL ${f%.eigs}: no '# test:', '# test-writes:' or '# manual:' line"; bad=1 ;;
     esac
 done
-# The trainer checks itself: a few real updates must bring its loss down.
-add training_smoke copy "Training smoke passed" \
-    "train.eigs --training-check --episodes 1 --seed 80 --ticks 31 --batch 8 --buffer 128"
+# Two real steps of training, with real workers: lives are lived, numbers
+# move, and a mind that the game can read comes out.
+add training_smoke copy "2 steps, 32 lives" "train.eigs --steps 2 --pairs 8 --procs 2 --secs 5 --out mind.txt"
 
 if [ $# -gt 0 ]; then
     for want in "$@"; do
@@ -45,9 +45,7 @@ one() { # index
     local dir=. t0=$EPOCHREALTIME rc=0 copy=
     if [ "${modes[$1]}" = copy ]; then
         copy=$(mktemp -d)
-        cp -r ./*.eigs src eigs.json "$copy"/
-        [ ! -d models ] || cp -r models "$copy"/
-        mkdir -p "$copy/models"
+        cp -r ./*.eigs src assets eigs.json "$copy"/
         dir=$copy
     fi
     # shellcheck disable=SC2086 -- a command and its arguments, on purpose

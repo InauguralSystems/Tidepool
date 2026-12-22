@@ -1,0 +1,104 @@
+# lint: allow-file E003 -- fragment: constants and math_utils are loaded first by the entry point
+# ============================================================
+# Tidepool: a cell, yours or one of your kin
+# ============================================================
+# Whoever steers a cell writes five fields before the tick: the wanted
+# direction (wx, wy), how hard to swim (thr, 0 to 1), and two buttons, dash
+# and divide. Nothing in the rules asks who that was.
+
+define cell_radius(bar) as:
+    return CELL_THIN + CELL_FAT * bar / BAR_FULL
+
+define new_cell(id, x, y, bar) as:
+    return {"id": id, "active": 1, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": 0.0, "bar": bar, "r": cell_radius of bar, "wx": 1.0, "wy": 0.0, "thr": 0.0, "dash": 0, "divide": 0, "dash_wait": 0, "ready": 0, "safe": 0, "bite_wait": 0, "cause": "", "parts": [0, 0, 0, 0, 0], "kin": 0, "swept": 0, "leashed": 0}
+
+# ---- what the parts do -------------------------------------------------
+define cell_speed(c) as:
+    return CELL_SPEED * (1.0 + FIN_GAIN * c.parts[FINS])
+define dash_speed(c) as:
+    return DASH_SPEED + JET_GAIN * c.parts[JET]
+define dash_cost(c) as:
+    if c.parts[JET] > 0:
+        return 0.0
+    return DASH_COST
+define bite_damage(c) as:
+    return 1 + c.parts[JAW]
+define plant_worth(c) as:
+    return PLANT_WORTH + FILTER_GAIN * c.parts[FILTER]
+define plant_pull(c) as:
+    if c.parts[FILTER] > 0:
+        return FILTER_PULL * c.parts[FILTER]
+    return PLANT_PULL
+
+define can_dash(c) as:
+    if c.dash_wait > 0 or c.bar <= (dash_cost of c):
+        return 0
+    return 1
+
+# ---- swimming ----------------------------------------------------------
+define cell_swim(game, c) as:
+    local want is c.ang
+    if c.thr > 0.0:
+        want is atan2 of [c.wy, c.wx]
+        local turn is turn_of of (want - c.ang)
+        local most is CELL_TURN * TICK
+        c.ang is turn_of of (c.ang + (clamp of [turn, 0.0 - most, most]))
+    if c.dash == 1:
+        c.dash is 0
+        if (can_dash of c) == 1:
+            if c.thr > 0.0:
+                c.ang is want
+            local push is dash_speed of c
+            c.vx is c.vx + (cos of c.ang) * push
+            c.vy is c.vy + (sin of c.ang) * push
+            c.dash_wait is DASH_WAIT
+            c.bar is c.bar - (dash_cost of c)
+            tell of [game, "dash", c.px, c.py, c.id]
+    local speed is (cell_speed of c) * c.thr
+    c.vx is c.vx + ((cos of c.ang) * speed - c.vx) * CELL_GRIP * TICK
+    c.vy is c.vy + ((sin of c.ang) * speed - c.vy) * CELL_GRIP * TICK
+    c.px is wrap_coord of [c.px + c.vx * TICK, WORLD_W]
+    c.py is wrap_coord of [c.py + c.vy * TICK, WORLD_H]
+    if c.dash_wait > 0:
+        c.dash_wait is c.dash_wait - 1
+    if c.safe > 0:
+        c.safe is c.safe - 1
+    if c.bite_wait > 0:
+        c.bite_wait is c.bite_wait - 1
+    c.bar is c.bar - BAR_DRAIN * TICK
+    if c.bar < BAR_READY:
+        c.ready is 0
+    c.r is cell_radius of (max of [c.bar, 0.0])
+
+define feed_cell(game, c, amount) as:
+    c.bar is min of [BAR_FULL, c.bar + amount]
+    c.r is cell_radius of c.bar
+    if c.ready == 0 and c.bar >= BAR_FULL:
+        c.ready is 1
+        tell of [game, "full", c.px, c.py, c.id]
+
+# is this point in front of the cell, within the cosine given?
+define cell_faces(c, dx, dy, dist, least) as:
+    if dist < 0.0001:
+        return 1
+    if (dx * (cos of c.ang) + dy * (sin of c.ang)) / dist > least:
+        return 1
+    return 0
+
+# A bite thrown at a cell from (x, y): it costs a quarter of the bar, some of
+# which can be won back by going where the danger is.
+define hurt_cell(game, c, x, y, cost, cause) as:
+    local dx is torus_delta of [x, c.px, WORLD_W]
+    local dy is torus_delta of [y, c.py, WORLD_H]
+    local dist is max of [sqrt of (dx * dx + dy * dy), 0.001]
+    c.vx is dx / dist * THROWN_SPEED
+    c.vy is dy / dist * THROWN_SPEED
+    c.bar is c.bar - cost
+    if c.bar < BAR_READY:
+        c.ready is 0
+    c.safe is SAFE_AFTER_BITE
+    c.r is cell_radius of (max of [c.bar, 0.0])
+    spill_meat of [game, c.px, c.py, 3, OWN_WORTH, 1]
+    tell of [game, "bitten", c.px, c.py, c.id]
+    if c.bar <= 0.0:
+        c.cause is cause

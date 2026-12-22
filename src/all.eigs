@@ -1,0 +1,33 @@
+# ============================================================
+# Tidepool: every part of the game, in the order they build on each other
+# ============================================================
+# One line here is all a program needs: the game, a test, a tool. Loading
+# opens nothing and draws nothing. (net.eigs is a library of its own.)
+
+load_file of "src/constants.eigs"
+load_file of "src/math_utils.eigs"
+load_file of "src/cells.eigs"
+load_file of "src/food.eigs"
+load_file of "src/hunters.eigs"
+load_file of "src/leviathan.eigs"
+load_file of "src/game.eigs"
+load_file of "src/pilots.eigs"
+load_file of "src/mind.eigs"
+load_file of "src/habits.eigs"
+load_file of "src/tally.eigs"
+load_file of "src/lives.eigs"
+load_file of "src/persistence.eigs"
+load_file of "src/record.eigs"
+load_file of "src/pacing.eigs"
+load_file of "src/draw.eigs"
+load_file of "src/sprites.eigs"
+load_file of "src/creatures.eigs"
+load_file of "src/scene.eigs"
+load_file of "src/view.eigs"
+load_file of "src/widgets.eigs"
+load_file of "src/guide.eigs"
+load_file of "src/hud.eigs"
+load_file of "src/app.eigs"
+load_file of "src/screens.eigs"
+load_file of "src/synth.eigs"
+load_file of "src/audio.eigs"

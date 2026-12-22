@@ -1,0 +1,56 @@
+# lint: allow-file E003 -- fragment: constants, math_utils, cells, food and hunters are loaded first by the entry point
+# ============================================================
+# Tidepool: the leviathan, before you are its size
+# ============================================================
+# In the last water it is a hunter like the others (hunters.eigs). In the one
+# before, it crosses the pool: a lane through where you are is drawn, and only
+# after the warning does it come.
+
+define new_sweep(game) as:
+    game.sweeps is game.sweeps + 1
+    game.sweep is {"n": game.sweeps, "px": game.me.px, "py": game.me.py, "ang": rand_range_f of [0.0 - PI, PI], "t": 0, "along": 0.0 - SWEEP_REACH}
+    tell of [game, "sweep_warning", game.me.px, game.me.py, game.sweeps]
+
+# where a point is, measured from the head of the sweep: [ahead, aside]
+define sweep_place(s, x, y) as:
+    local dx is torus_delta of [s.px, x, WORLD_W]
+    local dy is torus_delta of [s.py, y, WORLD_H]
+    local ca is cos of s.ang
+    local sa is sin of s.ang
+    return [dx * ca + dy * sa - s.along, dy * ca - dx * sa]
+
+define sweep_tick(game) as:
+    if game.sweep == null:
+        game.sweep_wait is game.sweep_wait - 1
+        if game.sweep_wait <= 0:
+            new_sweep of game
+        return null
+    local s is game.sweep
+    s.t is s.t + 1
+    if s.t <= SWEEP_WARNING:
+        return null
+    if s.t == SWEEP_WARNING + 1:
+        tell of [game, "sweep", s.px, s.py, s.n]
+    s.along is s.along + SWEEP_SPEED * TICK
+    local half is LEVI_R[SWEEP_WATER]
+    for c in game.cells:
+        local q is sweep_place of [s, c.px, c.py]
+        local reach is half + c.r * HURT_SHARE
+        if c.swept != s.n and q[0] > 0.0 and q[0] * q[0] + q[1] * q[1] < reach * reach:
+            c.swept is s.n
+            if c.safe <= 0:
+                hurt_cell of [game, c, c.px - (cos of s.ang), c.py - (sin of s.ang), SWEEP_COST, "leviathan"]
+    # hunters get out of its way too
+    for h in game.hunters:
+        if h.state != FLEE and h.state != BOLT:
+            local w is sweep_place of [s, h.px, h.py]
+            if w[0] > -2.0 and w[0] * w[0] + w[1] * w[1] < (half + 3.0) * (half + 3.0):
+                h.ang is s.ang + PI * 0.5
+                if w[1] < 0.0:
+                    h.ang is s.ang - PI * 0.5
+                h.ang is turn_of of h.ang
+                h.lunges is h.spec.lunges
+                set_state of [h, BOLT]
+    if s.along > SWEEP_REACH:
+        game.sweep is null
+        game.sweep_wait is random_int of [SWEEP_GAP_MIN, SWEEP_GAP_MAX]

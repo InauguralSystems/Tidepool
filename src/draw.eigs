@@ -18,41 +18,7 @@
 # State lives in a holder dict so the recorders mutate shared dict fields
 # (always visible across modules) rather than reassigning a module global.
 
-_draw is {"rec": 0, "ops": [], "polygons": true, "hud_font": null, "light": null}
-
-# Keep the texture alive through replay. Without a decoder or asset the
-# depth gradient and animated ripples still form a complete background.
-define draw_open_light() as:
-    if _draw.light == null:
-        try:
-            _draw.light is gfx_image_load of "assets/ocean-light.png"  # lint: allow E003 -- optional on older runtimes
-        catch err:
-            if err.kind != "undefined_name" and err.kind != "io":
-                throw of err
-
-define draw_close_light() as:
-    if _draw.light != null:
-        gfx_image_free of _draw.light  # lint: allow E003 -- paired with gfx_image_load
-        _draw.light is null
-
-# One face per window. A recorded text op borrows it until replay finishes.
-define draw_open_hud_font() as:
-    if _draw.hud_font != null:
-        return
-    local path is env_get of "EIGS_GFX_FONT"
-    if not path:
-        path is "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-    try:
-        _draw.hud_font is gfx_font_open of [path, 12]  # lint: allow E003 -- optional on older runtimes
-    catch err:
-        # Older runtime, missing SDL2_ttf, or an unreadable/invalid face.
-        if err.kind != "undefined_name" and err.kind != "io" and err.kind != "value":
-            throw of err
-
-define draw_close_hud_font() as:
-    if _draw.hud_font != null:
-        gfx_font_close of _draw.hud_font  # lint: allow E003 -- paired with gfx_font_open
-        _draw.hud_font is null
+_draw is {"rec": 0, "ops": [], "polygons": true}
 
 # Begin capturing draws into a fresh list (for headless render tests).
 define draw_record_begin() as:
@@ -73,12 +39,18 @@ define draw_op_count() as:
 
 # How many captured ops are of a given primitive (e.g. "circle", "text").
 define draw_count_of(name) as:
-    c is 0
-    ops is _draw.ops
-    for i in range of (len of ops):
-        if ops[i].op == name:
+    local c is 0
+    for o in _draw.ops:
+        if o.op == name:
             c is c + 1
     return c
+
+# Note where something of the game is on screen: ["cell", x, y, r, ...]. It
+# paints nothing. Tests read the notes to check that what is drawn is where,
+# and as big as, the simulation says.
+define draw_mark(args) as:
+    if _draw.rec == 1:
+        append of [_draw.ops, {"op": "mark", "a": args}]
 
 # Recorders ----------------------------------------------------------------
 # Each takes the matching gfx_* argument.
@@ -92,7 +64,7 @@ define draw_image(args) as:
     if _draw.rec == 1:
         append of [_draw.ops, {"op": "image", "a": args}]
     else:
-        gfx_image_draw of args  # lint: allow E003 -- recorded only with an open texture
+        gfx_image_draw of args
 
 define draw_clear(args) as:
     if _draw.rec == 1:
@@ -106,16 +78,53 @@ define draw_circle(args) as:
     else:
         gfx_circle of args
 
-# The outline is drawn separately, so it survives an older SDL or runtime.
+# The boxes that fill a polygon a pixel row at a time: [x, y, width] for each
+# run between two crossings of the row's middle (even-odd rule).
+define polygon_rows(pts) as:
+    local n is len of pts
+    local out is []
+    if n < 3:
+        return out
+    local top is pts[0][1]
+    local bottom is top
+    for p in pts:
+        top is min of [top, p[1]]
+        bottom is max of [bottom, p[1]]
+    local y is ceil of (top - 0.5)
+    loop while y + 0.5 < bottom:
+        local cross is []
+        local a is pts[n - 1]
+        for b in pts:
+            if (a[1] <= y + 0.5) != (b[1] <= y + 0.5):
+                append of [cross, a[0] + (y + 0.5 - a[1]) * (b[0] - a[0]) / (b[1] - a[1])]
+            a is b
+        cross is sort of cross
+        local i is 0
+        loop while i + 1 < (len of cross):
+            local x0 is round of cross[i]
+            local x1 is round of cross[i + 1]
+            if x1 > x0:
+                append of [out, [x0, y, x1 - x0]]
+            i is i + 2
+        y is y + 1
+    return out
+
+# SDL before 2.0.18 cannot fill a polygon. Rows of boxes can: slower, the
+# same shape. The first refusal switches the whole run over.
 define _paint_polygon(args) as:
     if _draw.polygons:
         try:
-            gfx_polygon of args  # lint: allow E003 -- optional on older runtimes
+            gfx_polygon of args
+            return null
         catch err:
-            if err.kind == "undefined_name" or (err.kind == "io" and (contains of [err.message, "SDL_RenderGeometry unavailable"])):
-                _draw.polygons is false
-            else:
+            if err.kind != "io" or not (contains of [err.message, "SDL_RenderGeometry unavailable"]):
                 throw of err
+            _draw.polygons is false
+    local alpha is 255
+    if (len of args) > 4:
+        alpha is args[4]
+    for row in (polygon_rows of (args[0])):
+        gfx_rect of [row[0], row[1], row[2], 1, args[1], args[2], args[3], alpha]
 
 define draw_polygon(args) as:
     if _draw.rec == 1:
@@ -157,12 +166,11 @@ define draw_point(args) as:
 # a frame that was built in record mode (or screenshot it under Xvfb). Not
 # used on the play path, where recorders draw immediately.
 define draw_replay(ops) as:
-    for i in range of (len of ops):
-        o is ops[i]
+    for o in ops:
         if o.op == "clear":
             gfx_clear of o.a
         elif o.op == "image":
-            gfx_image_draw of o.a  # lint: allow E003 -- borrows the recorded texture
+            gfx_image_draw of o.a
         elif o.op == "blend_mode":
             gfx_blend_mode of o.a
         elif o.op == "circle":

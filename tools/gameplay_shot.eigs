@@ -1,30 +1,32 @@
-# Default harness for `make shot`: open a window, play a short autopilot
-# episode so the pool is populated, then render the full game frame (with HUD)
-# and hold it long enough for the screenshot to be captured.
-load_file of "src/game.eigs"
-load_file of "src/renderer.eigs"
+# The picture in the README, and the real frame the graphics oracle inspects:
+# the brain plays until a hunter opens its mouth near by, one frame is drawn,
+# and the window holds it until it has been captured. (`make shot`)
+load_file of "src/all.eigs"
 
-gfx_open of [800, 600, "Tidepool"]
-draw_open_hud_font of null
-draw_open_light of null
-game is new_game of [40.0, 20.0, 42]
-
-i is 0
-loop while i < 150:
-    autopilot_decide of game
-    game_tick of game
-    i is i + 1
-
-# Render exactly tick 150 once, then hold that immutable frame. Capturing a
-# continuously animated frame makes Xvfb timing part of the screenshot.
-render_game of [game, 800, 600]
+SEED is 7
+W is 1024
+H is 640
+gfx_open of [W, H, "Tidepool"]
+sprites_open of null
+app is new_app of [SEED, blank_record of null, load_minds of null]
+app_resize of [W, H]
+app_start of [app, "you"]
+app.who is "brain"
+near is 0
+loop while near == 0 and app.game.over == 0 and app.game.tick < 20000:
+    app_tick of app
+    if app.game.water >= 1:
+        for h in app.game.hunters:
+            if h.state == WINDUP and h.t > 14 and (torus_dist of [h.px, h.py, app.game.me.px, app.game.me.py]) < 5.0:
+                near is 1
+app.who is "you"
+app.guide.now is ""
+app_draw of app
 gfx_present of null
 print of "TIDEPOOL_FRAME_READY"
-i is 0
-loop while i < 250:
+for i in range of 250:
     gfx_poll of null
     gfx_delay of 22
-    i is i + 1
-draw_close_light of null
-draw_close_hud_font of null
+ui_close_fonts of null
+sprites_close of null
 gfx_close of null

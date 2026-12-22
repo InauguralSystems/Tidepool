@@ -1,0 +1,47 @@
+# lint: allow-file E003 -- fragment of tidepool.eigs: the entry point load_file-binds the sibling modules first
+# ============================================================
+# Tidepool: the painted pictures
+# ============================================================
+# Loads assets/sprites/*.png (painted by tools/bake_art.eigs) and draws them
+# turned, scaled and faded. An image costs the runtime under 1 us at any size
+# and angle; a filled polygon costs about 1 us for every pixel row.
+
+SPRITE_NAMES is ["angl0", "angl1", "angl2", "angl3", "bead0", "bead1", "bubble", "deep_levi", "deep_link", "drop_kin", "drop_me", "eddy0", "eddy1", "eel0", "eel1", "eel2", "eel3", "eel_tail", "eyes_open", "eyes_shut", "fry_angl", "fry_bead", "fry_eel", "fry_snap", "fry_tail", "glow_amber", "glow_green", "glow_red", "glow_teal", "glow_violet", "glow_white", "graz0", "graz1", "icon_crown", "icon_dash", "icon_eye", "icon_fang", "icon_kin", "icon_leaf", "icon_mute", "icon_pause", "icon_skull", "icon_sound", "icon_split", "icon_time", "kin_body", "kin_fins0", "kin_fins1", "kin_fins2", "kin_tail", "lane", "leaf0", "leaf1", "leaf2", "levi0", "levi1", "levi2", "levi_link", "me_body", "me_fins0", "me_fins1", "me_fins2", "me_tail", "meat0", "meat1", "part_filter", "part_jaw0", "part_jaw1", "part_jaw2", "part_jet", "part_spikes", "pool", "ring", "ring_hot", "snap0", "snap1", "snap2", "snap3", "snap_tail", "snap_tired", "title", "web"]
+_sprites is {}
+DEGREES is 57.29577951308232
+
+# Width and height from a PNG's own header, for drawing without a window.
+define _png_size(path) as:
+    local b is read_bytes_buf of path
+    return [b[16] * 16777216 + b[17] * 65536 + b[18] * 256 + b[19], b[20] * 16777216 + b[21] * 65536 + b[22] * 256 + b[23]]
+
+define sprites_open() as:
+    for name in SPRITE_NAMES:
+        local path is f"assets/sprites/{name}.png"
+        if _draw.rec == 1:
+            local size is _png_size of path
+            dict_set of [_sprites, name, {"img": name, "w": size[0], "h": size[1]}]
+        else:
+            local img is gfx_image_load of path
+            local size is gfx_image_size of img
+            dict_set of [_sprites, name, {"img": img, "w": size[0], "h": size[1]}]
+
+define sprites_close() as:
+    for name in (keys of _sprites):
+        gfx_image_free of _sprites[name].img
+    _sprites is {}
+
+# A picture centred on x, y, `k` times its baked size, turned by `turn` radians.
+define sprite(name, x, y, k, turn, alpha) as:
+    local s is _sprites[name]
+    local w is max of [1, round of (s.w * k)]
+    local h is max of [1, round of (s.h * k)]
+    draw_image of [s.img, round of (x - w * 0.5), round of (y - h * 0.5), w, h, alpha, turn * DEGREES]
+
+# The same, stretched to exactly w by h pixels.
+define sprite_box(name, x, y, w, h, turn, alpha) as:
+    draw_image of [_sprites[name].img, round of (x - w * 0.5), round of (y - h * 0.5), max of [1, round of w], max of [1, round of h], alpha, turn * DEGREES]
+
+# Light reaching `reach` pixels from x, y. Draw it in "add" mode.
+define sprite_glow(name, x, y, reach, alpha) as:
+    sprite_box of [name, x, y, reach * 2, reach * 2, 0, alpha]

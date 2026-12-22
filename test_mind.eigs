@@ -1,0 +1,164 @@
+# test: All mind tests passed
+# The mind of a cell and what it learns from you: the same whichever way the
+# pool is turned, readable as text, quick to leave a lane, and hard to ruin.
+load_file of "src/all.eigs"
+
+print of "=== Mind tests ==="
+
+# a pool with nothing in it but you
+define empty_pool(seed) as:
+    local g is new_game of seed
+    for p in g.plants:
+        p.active is 0
+    for b in g.blooms:
+        b.left is 0
+    g.grazers is []
+    g.hunters is []
+    g.me.ang is 0.0
+    return g
+
+define plant_at(g, i, dx, dy) as:
+    g.plants[i].active is 1
+    g.plants[i].px is wrap_coord of [g.me.px + dx, WORLD_W]
+    g.plants[i].py is wrap_coord of [g.me.py + dy, WORLD_H]
+
+define hunter_at(g, dx, dy, ang, state, t) as:
+    local h is new_hunter of [g, SNAPPER, wrap_coord of [g.me.px + dx, WORLD_W], wrap_coord of [g.me.py + dy, WORLD_H]]
+    h.ang is ang
+    h.links is [[wrap_coord of [h.px - (cos of ang) * 1.2, WORLD_W], wrap_coord of [h.py - (sin of ang) * 1.2, WORLD_H]]]
+    h.state is state
+    h.t is t
+    h.windup is 30
+    append of [g.hunters, h]
+    return h
+
+define wants(g, w) as:
+    local x is sense of [g, g.me]
+    return matmul of [x, w]
+
+minds is load_minds of null
+shipped is minds[(len of minds) - 1].w
+
+# 1. turn the whole pool by a sixteenth of a circle, and the wishes turn too
+define scene(turned) as:
+    local a is turned * WAY_ARC
+    local g is empty_pool of 7
+    g.me.ang is turn_of of (0.4 + a)
+    g.me.vx is 3.0 * (cos of (0.4 + a))
+    g.me.vy is 3.0 * (sin of (0.4 + a))
+    local at_ is [[2.0, 0.3], [4.0, 1.9], [5.5, -2.2]]
+    for i in range of (len of at_):
+        # plants of the first bloom, which must be near enough to be looked at
+        plant_at of [g, i, at_[i][0] * (cos of (at_[i][1] + a)), at_[i][0] * (sin of (at_[i][1] + a))]
+    g.blooms[0].px is g.me.px + 5.0 * (cos of (1.0 + a))
+    g.blooms[0].py is g.me.py + 5.0 * (sin of (1.0 + a))
+    g.blooms[0].left is 5
+    hunter_at of [g, 4.0 * (cos of (2.6 + a)), 4.0 * (sin of (2.6 + a)), turn_of of (2.6 + a + PI), WINDUP, 12]
+    hunter_at of [g, 6.0 * (cos of (-1.2 + a)), 6.0 * (sin of (-1.2 + a)), 0.7 + a, CHASE, 5]
+    return wants of [g, shipped]
+still is scene of 0
+for turned in [1, 5, 11]:
+    s is scene of turned
+    worst is 0.0
+    for k in range of WAYS:
+        for j in range of 2:
+            worst is max of [worst, abs of (s[((k + turned) % WAYS) * 2 + j] - still[k * 2 + j])]
+    assert of [worst < 0.000001, f"turning the pool by {turned} sixteenths turns the wishes (off by {worst})"]
+print of "  turning the pool turns the wishes: ok"
+
+# 2. a mind is text a person can read, and text that is not a mind is refused
+back is mind_from_text of (mind_to_text of [shipped, 4711])
+assert of [back.lives == 4711, "the number of lives survives the text"]
+for i in range of (SENSES * 2):
+    assert of [(abs of (back.w[i] - shipped[i])) < 0.0000001, "every number survives the text"]
+define refused(text) as:
+    try:
+        mind_from_text of text
+    catch err:
+        return err.kind == "value"
+    return false
+good is mind_to_text of [shipped, 5]
+assert of [refused of "", "an empty file is refused"]
+assert of [refused of (str_replace of [good, " plants", " planets"]), "a wrong name is refused"]
+assert of [refused of (join of [(split of [good, "\n"])[:SENSES - 2], "\n"]), "a short file is refused"]
+assert of [refused of (str_replace of [good, "5 lives\n", ""]), "a file without the first line is refused"]
+print of "  text: ok"
+
+# 3. in the lane of an open mouth, the shipped mind is gone before it lunges
+define bitten_by(seed, away, w) as:
+    local g is empty_pool of seed
+    local a is (seed % 16) * 0.39
+    g.water is 1
+    g.me.bar is 60.0
+    local h is hunter_at of [g, 0.0 - away * (cos of a), 0.0 - away * (sin of a), a, WINDUP, 0]
+    h.windup is h.spec.windup
+    h.lunges is 9
+    local m is new_mind_of of w
+    for i in range of 120:
+        mind_pilot of [g, g.me, m]
+        g.me.divide is 0
+        game_tick of g
+        for e in g.events:
+            if e.what == "bitten":
+                return 1
+    return 0
+nobody is buffer of [SENSES, 2]
+hit is 0
+hit_nobody is 0
+for seed in range of 12:
+    hit is hit + (bitten_by of [seed + 1, 3.0, shipped])
+    hit_nobody is hit_nobody + (bitten_by of [seed + 1, 3.0, nobody])
+assert of [hit <= 3, f"the shipped mind leaves the lane ({hit} of 12 lunges hit)"]
+assert of [hit_nobody >= hit + 4, f"and that takes a mind: one without feelings is hit {hit_nobody} times"]
+print of f"  12 lunges from close by: the shipped mind is hit {hit} times, an empty one {hit_nobody}"
+
+# 4. your line goes where you go
+define lessons(line, count, choose) as:
+    # plants on one side, prey on the other, somewhere new each time
+    for i in range of count:
+        local a is (i * 5) % 16 * WAY_ARC
+        local x0 is buffer of [WAYS, SENSES]
+        for q in range of 4:
+            _splat of [x0, S_PLANT, cos of (a + q * 0.1), sin of (a + q * 0.1), 0.1]
+        _splat of [x0, S_PREY, cos of (a + PI), sin of (a + PI), 0.3]
+        local go is choose of [i, a]
+        lesson of [line, matmul of [_BLUR, x0], cos of go, sin of go, 0]
+hunter is new_line of shipped
+lessons of [hunter, 200, (i, a) => a + PI]
+grazer is new_line of shipped
+lessons of [grazer, 200, (i, a) => a]
+nobody_knows is new_line of shipped
+lessons of [nobody_knows, 200, (i, a) => i * 2.39996]
+assert of [hunter.habits[HUNTS] > grazer.habits[HUNTS] + 0.5, f"a hunter's line hunts more than a grazer's ({hunter.habits[HUNTS]} against {grazer.habits[HUNTS]})"]
+assert of [list_contains of [line_traits of grazer, "leave grazers alone"], "a grazer's line leaves grazers alone, and says so"]
+assert of [not (list_contains of [line_traits of hunter, "leave grazers alone"]), "a hunter's line does not"]
+assert of [nobody_knows.sure < hunter.sure - 0.5, "it is less sure of somebody who goes anywhere"]
+assert of [(abs of nobody_knows.habits[HUNTS]) < 0.35, f"and learns little from them ({nobody_knows.habits[HUNTS]})"]
+assert of [(len of (line_traits of (new_line of shipped))) == 0, "a line that has learned nothing has nothing to say"]
+print of "  it goes where you go: ok"
+
+# 5. in the lane of an open mouth it learns nothing about taste
+before is [v for v in hunter.habits]
+x is buffer of [WAYS, SENSES]
+for k in range of WAYS:
+    x[k * SENSES + S_LANE] is 1.0
+    x[k * SENSES + S_PREY] is k / 16.0
+for i in range of 50:
+    lesson of [hunter, x, 1.0, 0.0, 1]
+for i in range of DASHES:
+    assert of [(abs of (hunter.habits[i] - before[i])) < 0.05, f"habit {i} stays as it was in a lane"]
+print of "  a fright teaches nothing: ok"
+
+# 6. what it knows is kept, and nonsense in the file is a line that knows nothing
+kept is json_decode of (json_encode of (line_to_dict of hunter))
+again is line_from_dict of [new_line of shipped, kept]
+for i in range of HABITS:
+    assert of [(abs of (again.habits[i] - hunter.habits[i])) < 0.0000001, "habits survive the file"]
+for i in range of (SENSES * 2):
+    assert of [(abs of (again.own[i] - hunter.own[i])) < 0.0000001, "and work as they did"]
+for broken in [null, {}, [], {"habits": 5}, {"habits": [1, 2]}, {"habits": ["a", 0, 0, 0, 0], "proof": kept.proof, "sure": 1, "lessons": 5}, {"habits": kept.habits, "proof": [0.0 for q in range of (HABITS * HABITS)], "sure": 1, "lessons": 5}]:
+    fresh is line_from_dict of [new_line of shipped, broken]
+    assert of [fresh.lessons == 0 and (sum of fresh.habits) == 0.0, "a damaged file is a fresh start"]
+print of "  what it knows is kept: ok"
+
+print of "All mind tests passed"

@@ -1,0 +1,234 @@
+# test: All session tests passed
+# A whole session played with key and mouse events, without a window: every
+# button is pressed at the place it was drawn, at more than one window size.
+load_file of "src/all.eigs"
+
+print of "=== Session tests ==="
+draw_record_begin of null
+sprites_open of null
+app is new_app of [11, blank_record of null, load_minds of null]
+app_resize of [1024, 640]
+
+define frame() as:
+    draw_record_begin of null
+    app_draw of app
+define run(ticks) as:
+    for i in range of ticks:
+        app_tick of app
+    frame of null
+define down(key) as:
+    app_event of [app, {"type": "keydown", "key": key}]
+define up(key) as:
+    app_event of [app, {"type": "keyup", "key": key}]
+define tap(key) as:
+    down of key
+    up of key
+define mouse(what, x, y, button) as:
+    app_event of [app, {"type": what, "x": x, "y": y, "button": button}]
+# press a button where it was drawn in the last frame: its label must have been
+# painted inside the rectangle that takes the click
+define click(id) as:
+    for r in _ui.hot:
+        if r.id == id:
+            local labels is [o.a[2] for o in (draw_ops of null) if o.op == "text" and o.a[0] >= r.x and o.a[0] < r.x + r.w and o.a[1] >= r.y and o.a[1] < r.y + r.h]
+            assert of [(len of labels) > 0, f"button '{id}' is drawn where it can be pressed"]
+            local x is r.x + r.w * 0.5
+            local y is r.y + r.h * 0.5
+            mouse of ["mousemove", x, y, 0]
+            assert of [app.screen == "play" or _ui.focus == id, f"pointing at '{id}' lights it"]
+            mouse of ["mousedown", x, y, 1]
+            mouse of ["mouseup", x, y, 1]
+            return null
+    assert of [false, f"a button '{id}' is on the {app.screen} screen"]
+
+# 1. the title: a pool swims by itself, and the menu works by mouse and by key
+run of 30
+assert of [app.screen == "title" and app.game.tick == 30, "behind the title a pool is alive"]
+assert of [app.who == "auto", "and nobody has to press anything"]
+click of "sound"
+assert of [app.sound == 0 and app.record.sound == 0, "a click on Sound turns it off"]
+tap of "m"
+assert of [app.sound == 1, "M turns it on again"]
+tap of "down"
+tap of "up"
+tap of "down"
+assert of [_ui.focus == "quit", f"down walks through the menu ({_ui.focus})"]
+click of "swim"
+assert of [app.screen == "play" and app.who == "you", "a click on Swim starts a run"]
+print of "  title: ok"
+
+# 2. keys: hold to swim, let go to drift, and a held key counts once
+me is app.game.me
+x0 is me.px
+down of "d"
+run of 40
+assert of [(torus_delta of [x0, me.px, WORLD_W]) > 2.0, "D swims to the right"]
+down of "w"
+run of 40
+assert of [me.wx > 0.0 and me.wy < 0.0, "D and W together swim up and to the right"]
+up of "d"
+up of "w"
+run of 1
+assert of [me.thr == 0.0, "let go and it only drifts"]
+dashes is 0
+for i in range of (DASH_WAIT * 3):
+    # a held key goes on sending keydown
+    down of "space"
+    run of 1
+    dashes is dashes + (len of [e for e in app.game.events if e.what == "dash"])
+up of "space"
+assert of [dashes == 1, f"SPACE dashes once however long it is held ({dashes})"]
+print of "  keys: ok"
+
+# 3. the mouse: swim to where it points, and dash with the other button
+run of 60
+frame of null
+cam_jump of [me.px, me.py]
+for way in [[300, 0], [0, 200], [-300, -200]]:
+    mouse of ["mousedown", 512 + way[0], 320 + way[1], 1]
+    run of 1
+    assert of [me.thr > 0.9 and me.wx * way[0] + me.wy * way[1] > 0.0, "hold the left button and it swims there"]
+    mouse of ["mouseup", 512 + way[0], 320 + way[1], 1]
+run of 1
+assert of [me.thr == 0.0, "let go of the button and it only drifts"]
+run of 60
+me.bar is 60.0
+mouse of ["mousedown", 600, 320, 3]
+run of 1
+assert of [me.dash_wait > 0, "the right button dashes"]
+print of "  mouse: ok"
+
+# 4. pause holds everything still
+down of "d"
+tap of "escape"
+assert of [app.screen == "pause", "ESC pauses"]
+tick is app.game.tick
+run of 50
+assert of [app.game.tick == tick, "nothing moves while it is paused"]
+click of "resume"
+run of 5
+assert of [app.screen == "play" and app.game.tick == tick + 5, "Go on goes on"]
+up of "d"
+print of "  pause: ok"
+
+# 5. full: E divides, and the choice of a part can be clicked
+define fill_and_divide() as:
+    app.game.me.bar is 99.9
+    app.game.me.ready is 1
+    tap of "e"
+    local water is app.game.water
+    run of 1
+    assert of [app.game.water == water + 1, "E divides when the bar is full"]
+    assert of [app.screen == "play", "the pool is seen for a moment before the choice"]
+    for i in range of 200:
+        if app.screen == "play":
+            run of 1
+            app.game.me.bar is max of [app.game.me.bar, 50.0]
+    assert of [app.screen == "part", "then the choice comes"]
+tap of "e"
+run of 1
+assert of [app.game.water == 0, "E does nothing while the bar is not full"]
+fill_and_divide of null
+offer is [p for p in app.game.offer]
+click of "part1"
+assert of [app.game.me.parts[offer[1]] == 1 and app.screen == "play", "a click takes the part under it"]
+assert of [app.tally.parts == [offer[1]], "and it is written down"]
+assert of [(len of app.game.kin) == 1, "a daughter swims with you"]
+app_resize of [800, 600]
+fill_and_divide of null
+offer is [p for p in app.game.offer]
+click of "part2"
+assert of [app.game.me.parts[offer[2]] >= 1, "it works at another window size"]
+fill_and_divide of null
+offer is [p for p in app.game.offer]
+tap of "1"
+assert of [app.game.me.parts[offer[0]] >= 1, "and by the number on the card"]
+app_event of [app, {"type": "resize", "w": 1366, "h": 768}]
+frame of null
+assert of [_cam.w == 1366 and _cam.h == 768, "the window can be resized"]
+print of "  dividing: ok"
+
+# 6. it learns from you while you swim, and from nobody else
+before is app.line.lessons
+down of "a"
+run of 120
+up of "a"
+assert of [app.line.lessons >= before + 15, f"your line watches you swim ({app.line.lessons - before} lessons in two seconds)"]
+
+# 7. the end: the card, what is kept, and the next run
+for c in app.game.cells:
+    c.bar is 0.0
+run of 1
+assert of [app.game.over == 1 and app.screen == "play", "a death is seen before the card comes"]
+run of (END_AFTER + 2)
+assert of [app.screen == "end", "then the card comes"]
+assert of [app.save == 1 and app.record.runs == 1 and app.record.water == 3, "the run is remembered"]
+assert of [app.record.line.lessons == app.line.lessons, "and so is what your line learned"]
+tap of "return"
+assert of [app.screen == "play" and app.game.tick == 0 and app.who == "you", "ENTER swims again at once"]
+print of "  the end: ok"
+
+# 8. watching: any of the minds, always in the same pool
+tap of "escape"
+frame of null
+click of "title"
+frame of null
+click of "watch"
+frame of null
+assert of [app.who == "brain" and app.pick == (len of app.young), "Watch begins with your own line"]
+seed is app.game.seed
+click of "mind0"
+frame of null
+assert of [app.pick == 0 and app.game.seed == seed, "a click on a mind restarts the same pool with it"]
+tap of "right"
+assert of [app.pick == 1 and app.game.seed == seed, "so does an arrow key"]
+taught is app.line.lessons
+tap of "space"
+run of 200
+assert of [app.line.lessons == taught, "a mind does not teach itself"]
+assert of [app.game.over == 1 or app.game.me.thr > 0.0, "and it swims"]
+tap of "escape"
+assert of [app.screen == "title", "ESC goes back"]
+tap of "escape"
+assert of [app.quit == 1, "and ESC on the title leaves"]
+print of "  watching: ok"
+
+# 9. somebody who presses everything, everywhere, for five minutes
+app.quit is 0
+KEYS is ["w", "a", "s", "d", "up", "down", "left", "right", "space", "e", "return", "tab", "escape", "p", "m", "1", "2", "3", "q", "f1"]
+dice is {"s": 4242}
+define pick(count) as:
+    dice.s is (dice.s * 48271) % 2147483647
+    return dice.s % count
+seen is {}
+for i in range of 2000:
+    act is pick of 12
+    if act < 4:
+        down of KEYS[pick of (len of KEYS)]
+    elif act < 8:
+        up of KEYS[pick of (len of KEYS)]
+    elif act == 8 and (len of _ui.hot) > 0:
+        click of (_ui.hot[pick of (len of _ui.hot)].id)
+        if app.quit == 0 and (len of _ui.hot) > 0:
+            mouse of ["mousedown", pick of 1400, pick of 800, 1 + (pick of 3)]
+    elif act == 9:
+        mouse of ["mouseup", pick of 1400, pick of 800, 1]
+    elif act == 10 and i % 40 == 0:
+        app_event of [app, {"type": "resize", "w": 300 + (pick of 1700), "h": 240 + (pick of 900)}]
+    if app.game.over == 0 and i % 200 == 0:
+        app.game.me.bar is 99.9
+        app.game.me.ready is 1
+    if app.screen == "play" and i % 300 == 299:
+        for c in app.game.cells:
+            c.bar is 0.0
+    for t in range of 9:
+        app_tick of app
+    if i % 3 == 0:
+        frame of null
+    dict_set of [seen, app.screen, 1]
+    app.quit is 0
+    app.events is []
+assert of [(len of (keys of seen)) == 5, f"all five screens were reached ({keys of seen})"]
+print of "  mashing every key: ok"
+
+print of "All session tests passed"

@@ -1,0 +1,44 @@
+# lint: allow-file E003 -- fragment: the rules are loaded first by the entry point
+# ============================================================
+# Tidepool: what a run came to
+# ============================================================
+# Counts what happened to you, for the card at the end, the playtest report
+# and the training log, so that all three mean the same thing by a number.
+
+define new_tally() as:
+    return {"plants": 0, "grazers": 0, "meat": 0, "dashes": 0, "bitten": 0, "dodged": 0, "bites": 0, "kills": 0, "swallowed": 0, "daughters_lost": 0, "lives": 1, "waters": [0], "parts": []}
+
+# Call it after every tick of the rules.
+define tally_tick(t, game) as:
+    local me is game.me.id
+    for e in game.events:
+        local w is e.what
+        if w == "ate_plant":
+            if e.n == me:
+                t.plants is t.plants + 1
+        elif w == "ate_grazer":
+            if e.n == me:
+                t.grazers is t.grazers + 1
+        elif w == "ate_meat":
+            if e.n == me:
+                t.meat is t.meat + 1
+        elif w == "dash":
+            if e.n == me:
+                t.dashes is t.dashes + 1
+        elif w == "bitten":
+            if e.n == me:
+                t.bitten is t.bitten + 1
+        elif w == "missed":
+            t.dodged is t.dodged + 1
+        elif w == "tail_bitten":
+            t.bites is t.bites + 1
+        elif w == "killed":
+            t.kills is t.kills + 1
+        elif w == "swallowed":
+            t.swallowed is t.swallowed + 1
+        elif w == "kin_died":
+            t.daughters_lost is t.daughters_lost + 1
+        elif w == "became_kin":
+            t.lives is t.lives + 1
+        elif w == "divided":
+            append of [t.waters, game.tick]

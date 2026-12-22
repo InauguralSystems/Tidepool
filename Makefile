@@ -10,7 +10,7 @@
 #   make run      play the game (needs the hosted binary + a display)
 #   make shot     capture a screenshot headless (needs xvfb + python3-PIL)
 #   make art      repaint every picture in assets/sprites (ART="snap title" for a few)
-#   make clean    remove generated models/, saves/, *.log
+#   make clean    remove saves/ and *.log
 
 EIGS_DIR ?= ../EigenScript
 EIG      := $(EIGS_DIR)/src/eigenscript
@@ -40,9 +40,10 @@ test: | $(EIG)
 lint: | $(EIG)
 	@tools/lint.sh "$(EIG)"
 
-# Play the game (graphical; needs a display).
+# Play the game (graphical; needs a display). The variable asks SDL to smooth
+# pictures it turns or scales; a script cannot ask for that (EigenScript#3230).
 run: build
-	"$(EIG)" tidepool.eigs
+	SDL_RENDER_SCALE_QUALITY=1 "$(EIG)" tidepool.eigs
 
 # Headless screenshot via Xvfb + xwd + PIL. Override HARNESS=… OUT=… .
 shot: build
@@ -62,7 +63,7 @@ acceptance: lint test gfx-oracle
 
 clean:
 	rm -f *.log
-	rm -rf models saves
+	rm -rf saves
 
 help:
 	@echo "Tidepool targets (EIGS_DIR=$(EIGS_DIR)):"
@@ -74,4 +75,4 @@ help:
 	@echo "  make art     repaint the pictures in assets/sprites (ART=\"snap title\" for a few)"
 	@echo "  make -f Makefile gfx-oracle  verify renderer structure and a real Xvfb frame"
 	@echo "  make acceptance lint + headless tests + gfx oracle (CI contract)"
-	@echo "  make clean   remove generated models/, saves/, *.log"
+	@echo "  make clean   remove saves/ and *.log"

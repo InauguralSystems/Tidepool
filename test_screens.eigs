@@ -1,0 +1,98 @@
+# test: All screen tests passed
+# Every screen at six window sizes, drawn without a window: all text fits and
+# can be read, every button is inside the window and clear of the others, and
+# no frame needs more draw calls than a slow laptop can make.
+load_file of "src/all.eigs"
+load_file of "tools/gfx_layout.eigs"
+load_file of "tools/gfx_cost.eigs"
+
+MOST_CALLS is 250
+SIZES is [[1366, 768], [1024, 640], [800, 600], [640, 480], [1920, 1080], [480, 720]]
+
+draw_record_begin of null
+sprites_open of null
+seen is {"frames": 0, "problems": [], "calls": 0, "at": ""}
+
+define look(app, name, size) as:
+    draw_record_begin of null
+    app_draw of app
+    draw_record_end of null
+    local where is f"{name} at {size[0]}x{size[1]}"
+    local ops is [[o.op, o.a] for o in (draw_ops of null)]
+    seen.frames is seen.frames + 1
+    for p in (gfx_layout_problems of [ops, size[0], size[1]]):
+        append of [seen.problems, f"{where}: {p}"]
+    local cost is gfx_cost of [ops, size[0], size[1]]
+    if cost.calls > seen.calls:
+        seen.calls is cost.calls
+        seen.at is where
+    local hot is _ui.hot
+    for i in range of (len of hot):
+        local a is hot[i]
+        if a.x < 0 or a.y < 0 or a.x + a.w > size[0] or a.y + a.h > size[1]:
+            append of [seen.problems, f"{where}: button {a.id} leaves the window"]
+        for j in range of i:
+            local b is hot[j]
+            if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h:
+                append of [seen.problems, f"{where}: buttons {a.id} and {b.id} overlap"]
+
+define run(app, ticks) as:
+    for i in range of ticks:
+        app_tick of app
+
+define every_screen(size) as:
+    # the longest numbers and the longest words
+    local rec is blank_record of null
+    rec.runs is 1234
+    rec.wins is 321
+    rec.fastest is 14000
+    local app is new_app of [5, rec, load_minds of null]
+    app_resize of [size[0], size[1]]
+    run of [app, 30]
+    look of [app, "title", size]
+    app_start of [app, "you"]
+    run of [app, 30]
+    for g in GUIDE:
+        app.guide.now is g.id
+        app.game.me.ready is 1
+        look of [app, f"hint {g.id}", size]
+    app.game.me.ready is 0
+    app_goto of [app, "pause"]
+    look of [app, "pause", size]
+    for first in range of 3:
+        for level in [0, 1]:
+            app.game.offer is [first, first + 1, first + 2]
+            app.game.me.parts is [level, level, level, level, level]
+            app_goto of [app, "part"]
+            look of [app, f"part {first} level {level}", size]
+    app.game.offer is []
+    app_press of [app, "watch"]
+    app.young[0].lives is 1234567
+    run of [app, 1]
+    look of [app, "watch", size]
+    app_start of [app, "you"]
+    app.game.water is 4
+    app.game.tick is 47000
+    app.tally.dodged is 888
+    app.tally.bites is 888
+    app.tally.swallowed is 88
+    for who in ["you", "brain"]:
+        app.who is who
+        for won in [0, 1]:
+            for cause in (keys of CAUSE_TEXT):
+                for best in ["", "water", "fastest"]:
+                    app.game.won is won
+                    app.game.cause is cause
+                    app.best is best
+                    app_goto of [app, "end"]
+                    look of [app, f"end {who} won {won} {cause} {best}", size]
+
+print of "=== Screen tests ==="
+for size in SIZES:
+    every_screen of (size)
+for p in seen.problems:
+    print of f"  {p}"
+assert of [(len of seen.problems) == 0, f"{len of seen.problems} problems in {seen.frames} frames"]
+assert of [seen.calls <= MOST_CALLS, f"{seen.at} needs {seen.calls} draw calls"]
+print of f"  {seen.frames} frames, none with a problem; the heaviest is {seen.at} with {seen.calls} draw calls"
+print of "All screen tests passed"

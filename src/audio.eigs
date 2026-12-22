@@ -1,149 +1,145 @@
-# lint: allow-file E003 -- fragment of tidepool.eigs: sibling modules (constants, clamp, palette, ...) are load_file-bound by the entry point before this file runs
+# lint: allow-file E003 -- fragment: synth.eigs and the rules are loaded first by the entry point
 # ============================================================
-# Audio — procedural sound effects and ambient audio
+# Tidepool: playing the sounds
 # ============================================================
-# Ported from sporelike-c/src/audio.c
-# All sounds generated at init using EigenScript audio builtins.
+# The rules say what happened (game.events); this file decides what it sounds
+# like. Sounds are built one a frame while the title is up, and on demand if
+# one is wanted sooner, so starting the game waits for nothing.
 
-AUDIO_RATE is 22050
-AUDIO_CHANNELS is 1
 MUSIC_PATH is "assets/music/tidepool_background.mp3"
-MUSIC_VOLUME is 50
+MUSIC_VOLUME is 34
 
-# Pre-generated sound buffers (populated by audio_game_init)
-_sounds is {}
-_audio_ready is 0
-_ambient_samples is null
-_ambient_channel is 0
-_danger_channel is 0
+_audio is {"on": 0, "bank": {}, "todo": [], "pool": 0, "heart": 0, "muted": 0, "music": 0, "streak": 0, "streak_t": 0, "last": {}}
 
-# Start the looping background music (streamed via the runtime's audio_music_*
-# builtins, separate from the SFX device). Device and asset failures are
-# reported by the builtin's false return. Only its real IO error is handled;
-# programmer errors retain their kind and propagate.
-# `audio_music_play` returns a bool, and since EigenScript v0.48.0 a bool
-# compared with a number raises, so the result is read by truthiness (#92).
+# What each event sounds like, and the fewest ticks between two of the same.
+# "me" sounds only when it happened to you.
+EVENT_SOUND is {"ate_grazer": ["bite", 6, "me"], "ate_meat": ["bite", 6, "me"], "full": ["ready", 60, "me"], "dash": ["dash", 4, "me"], "bitten": ["hurt", 10, "me"], "windup": ["gape", 20, ""], "lunge": ["lunge", 10, ""], "tail_bitten": ["node", 10, ""], "spiked": ["node", 10, ""], "killed": ["bite", 6, ""], "swallowed": ["bite", 6, ""], "beaten": ["evolve", 60, ""], "won": ["win", 200, ""], "sweep_warning": ["deep", 200, ""], "divided": ["evolve", 60, ""], "kin_died": ["no", 30, ""], "died": ["death", 60, ""], "became_kin": ["hatch", 30, ""], "press": ["pick", 2, ""], "focus": ["move", 2, ""]}
+
+# Open the devices. Returns 1 when effects can play. Effects and music are
+# separate outputs. A sound server mixes them in either order (checked on
+# PulseAudio); SDL's dummy driver allows one output only, so effects go
+# first and the headless tests have something to test (#94).
+define audio_begin() as:
+    if _audio.on == 1:
+        return 1
+    if (audio_open of [SND_RATE, 1]) != 0:
+        _audio.on is 1
+        _audio.todo is sound_names of null
+    _audio.music is audio_start_music of null
+    return _audio.on
+
+# A missing file or mixer is a game without music, not an error.
 define audio_start_music() as:
     try:
-        ok is audio_music_play of [MUSIC_PATH, 0 - 1]
-        if ok:
+        if audio_music_play of [MUSIC_PATH, 0 - 1]:
             audio_music_volume of MUSIC_VOLUME
-        return ok
+            return 1
     catch e:
-        if e.kind == "io":
-            print of f"Audio: music IO failed — {e.message}"
-            return 0
-        throw of e
+        if e.kind != "io":
+            throw of e
+    return 0
 
-# Generate a frequency sweep with decay envelope.
-# Uses the audio_sweep builtin for continuous phase sweep.
-define generate_sweep(freq_start, freq_end, duration, volume, waveform) as:
-    samples is audio_sweep of [freq_start, freq_end, duration, volume, waveform]
-    return audio_envelope of [samples, 0.001, duration * 0.9, 0.1, duration * 0.09]
+# Build one more sound. Called once a frame; returns how many are left.
+define audio_step() as:
+    if _audio.on == 0 or (len of _audio.todo) == 0:
+        return 0
+    local name is _audio.todo[0]
+    list_remove_at of [_audio.todo, 0]
+    _audio_get of name
+    if name == "pool" and _audio.pool == 0:
+        _audio.pool is audio_play_loop of [_audio.bank["pool"], 0 - 1]
+        if _audio.muted == 1:
+            audio_volume of [_audio.pool, 0.0]
+    return len of _audio.todo
 
-define audio_game_init() as:
-    dev is audio_open of [AUDIO_RATE, AUDIO_CHANNELS]
-    if dev == 0:
-        print of "Audio: failed to open device"
-        return null
-
-    # Generate all sound effects (matching C audio.c parameters)
-    # eat_plant: sine 200->600Hz, 80ms, vol 0.6
-    dict_set of [_sounds, "eat_plant", generate_sweep of [200, 600, 0.08, 0.6, 0]]
-    # eat_meat: saw 150->60Hz, 120ms, vol 0.7
-    dict_set of [_sounds, "eat_meat", generate_sweep of [150, 60, 0.12, 0.7, 1]]
-    # kill: sine 400->100Hz, 150ms, vol 0.8
-    dict_set of [_sounds, "kill", generate_sweep of [400, 100, 0.15, 0.8, 0]]
-    # death: saw 300->50Hz, 500ms, vol 0.9
-    dict_set of [_sounds, "death", generate_sweep of [300, 50, 0.5, 0.9, 1]]
-    # danger: sine 60->80Hz, 800ms, vol 0.4
-    dict_set of [_sounds, "danger", generate_sweep of [60, 80, 0.8, 0.4, 0]]
-    # mate_call: sine 200->800Hz, 300ms, vol 0.5
-    dict_set of [_sounds, "mate_call", generate_sweep of [200, 800, 0.3, 0.5, 0]]
-    # part_collect: sine 400->1200Hz, 150ms, vol 0.6
-    dict_set of [_sounds, "part_collect", generate_sweep of [400, 1200, 0.15, 0.6, 0]]
-    # poison: saw 80->120Hz, 200ms, vol 0.5
-    dict_set of [_sounds, "poison", generate_sweep of [80, 120, 0.2, 0.5, 1]]
-    # electric: noise 100ms, vol 0.8
-    dict_set of [_sounds, "electric", audio_envelope of [audio_noise of [0.1, 0.8], 0.005, 0.02, 0.6, 0.02]]
-    # jet: saw 500->100Hz, 150ms, vol 0.7
-    dict_set of [_sounds, "jet", generate_sweep of [500, 100, 0.15, 0.7, 1]]
-    # tier_up: sine 300->900Hz, 400ms, vol 0.7
-    dict_set of [_sounds, "tier_up", generate_sweep of [300, 900, 0.4, 0.7, 0]]
-
-    # Ambient: filtered noise loop, 2 seconds, low volume
-    _ambient_samples is audio_gain of [audio_noise of [2.0, 0.3], 0.15]
-    _ambient_channel is audio_play_loop of [_ambient_samples, 0 - 1]
-
-    _audio_ready is 1
-    print of "Audio: initialized"
+define _audio_get(name) as:
+    if not (has_key of [_audio.bank, name]):
+        dict_set of [_audio.bank, name, build_sound of name]
+    return _audio.bank[name]
 
 define audio_play_sound(name) as:
-    if _audio_ready != 1:
+    if _audio.on == 1 and _audio.muted == 0:
+        audio_play of (_audio_get of name)
+
+# What to play for a list of events: names, in order. Kept apart from playing
+# so that a test can listen without a sound card.
+define sounds_for(events, me, tick) as:
+    local out is []
+    for e in events:
+        if e.what == "ate_plant":
+            if e.n == me:
+                # food in quick succession climbs the scale
+                if tick - _audio.streak_t > 90 or tick < _audio.streak_t:
+                    _audio.streak is 0
+                _audio.streak_t is tick
+                append of [out, f"eat{_audio.streak}"]
+                _audio.streak is min of [7, _audio.streak + 1]
+        else:
+            local s is EVENT_SOUND[e.what]
+            if s != null:
+                if s[2] == "" or e.n == me:
+                    local before is _audio.last[s[0]]
+                    if before == null or tick < before or tick - before >= s[1]:
+                        dict_set of [_audio.last, s[0], tick]
+                        append of [out, s[0]]
+    return out
+
+# How close danger is, 0 to 1: the nearest hunter that is after somebody.
+define danger_of(game) as:
+    local worst is 0.0
+    for h in game.hunters:
+        if h.state >= NOTICE and h.state <= LUNGE:
+            local d is torus_dist of [game.me.px, game.me.py, h.px, h.py]
+            local level is 1.0 - (d - 2.0) / 9.0
+            if (is_open of h) == 1:
+                level is level + 0.3
+            worst is max of [worst, level]
+    if game.sweep != null:
+        worst is max of [worst, 0.6]
+    return clamp of [worst, 0.0, 1.0]
+
+# One frame: everything that happened since the last one, and the danger.
+define audio_frame(events, me, frame, danger) as:
+    if _audio.on == 0:
         return null
-    if has_key of [_sounds, name]:
-        audio_play of _sounds[name]
+    for name in (sounds_for of [events, me, frame]):
+        audio_play_sound of name
+    audio_danger of danger
 
-# Check game event flags and play corresponding sounds.
-# Also handles danger proximity audio.
-define audio_game_update(game) as:
-    if _audio_ready != 1:
+# The heartbeat: starts when something means to eat you, louder as it nears.
+define audio_danger(level) as:
+    if _audio.on == 0:
         return null
+    if level > 0.05 and _audio.muted == 0:
+        if _audio.heart == 0:
+            _audio.heart is audio_play_loop of [_audio_get of "heart", 0 - 1]
+        if _audio.heart != 0:
+            audio_volume of [_audio.heart, min of [1.0, 0.25 + level * 0.75]]
+    elif _audio.heart != 0:
+        audio_stop of _audio.heart
+        _audio.heart is 0
 
-    # Event-triggered sounds
-    if game.event_ate_plant == 1:
-        audio_play_sound of "eat_plant"
-    if game.event_ate_meat == 1:
-        audio_play_sound of "eat_meat"
-    if game.event_killed == 1:
-        audio_play_sound of "kill"
-    if game.event_died == 1:
-        audio_play_sound of "death"
-    if game.event_mate_call == 1:
-        audio_play_sound of "mate_call"
-    if game.event_part_collect == 1:
-        audio_play_sound of "part_collect"
-    if game.event_tier_up == 1:
-        audio_play_sound of "tier_up"
-    if game.event_poison == 1:
-        audio_play_sound of "poison"
-    if game.event_electric == 1:
-        audio_play_sound of "electric"
-    if game.event_jet == 1:
-        audio_play_sound of "jet"
+define audio_mute(on) as:
+    _audio.muted is on
+    local music is MUSIC_VOLUME
+    local pool is 1.0
+    if on == 1:
+        audio_danger of 0.0
+        music is 0
+        pool is 0.0
+    if _audio.music == 1:
+        audio_music_volume of music
+    if _audio.pool != 0:
+        audio_volume of [_audio.pool, pool]
 
-    # Danger proximity audio: play danger tone when threat is near
-    danger_volume is 0.0
-    if game.game_over != 1:
-        sense is creature_sense_range of [game.creature, game.sense_level]
-        nearest_dist is 999.0
-        for i in range of (len of game.predators):
-            p is game.predators[i]
-            if p.active == 1:
-                d is torus_dist of [game.px, game.py, p.px, p.py, game.world_w, game.world_h]
-                if d < nearest_dist:
-                    nearest_dist is d
-        if nearest_dist < sense and sense > 0:
-            proximity is 1.0 - nearest_dist / sense
-            danger_volume is proximity * 0.6
-
-    if danger_volume > 0.05:
-        if _danger_channel == 0:
-            _danger_channel is audio_play_loop of [_sounds["danger"], 0 - 1]
-        if _danger_channel != 0:
-            audio_volume of [_danger_channel, danger_volume]
-    else:
-        if _danger_channel != 0:
-            audio_stop of _danger_channel
-            _danger_channel is 0
-
-define audio_game_shutdown() as:
-    if _audio_ready == 1:
-        if _danger_channel != 0:
-            audio_stop of _danger_channel
-        if _ambient_channel != 0:
-            audio_stop of _ambient_channel
-        _danger_channel is 0
-        _ambient_channel is 0
+define audio_end() as:
+    if _audio.music == 1:
+        audio_music_stop of null
+        _audio.music is 0
+    if _audio.on == 1:
+        audio_danger of 0.0
+        if _audio.pool != 0:
+            audio_stop of _audio.pool
+            _audio.pool is 0
         audio_close of null
-        _audio_ready is 0
+        _audio.on is 0

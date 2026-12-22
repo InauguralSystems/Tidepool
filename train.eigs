@@ -1,725 +1,135 @@
 # ============================================================
-# Tidepool DQN Training — pure EigenScript, no Python needed
+# Tidepool: breed a mind
 # ============================================================
+# Evolution strategies: take the best mind so far, make small random changes
+# to all its numbers at once, and try each change forwards and backwards in
+# the same pool. Then move the numbers towards the changes that lived better.
+# Nobody labels a good move; the only teacher is how the lives went.
 #
-# Usage:
-#   eigenscript train.eigs --episodes 1000 --seed 42
-#   eigenscript train.eigs --episodes 5000 --lr 0.001
+#   eigenscript train.eigs --out assets/minds/mind.txt --steps 120 --seed 1
+#
+#   --steps N   how often the numbers are moved          (120)
+#   --pairs N   pairs of lives for each step             (24)
+#   --procs N   programs that live them side by side     (4)
+#   --secs N    how long a life may last                 (60)
+#   --from F    begin with the numbers in this file; else with a guess
+#   --log F     write one line of CSV for each step
+#   --keep D    also save the mind after 0, 1, 3, 10, 30 and 100 steps in D
 
-load_file of "src/game.eigs"
-load_file of "src/persistence.eigs"
-load_file of "src/neural.eigs"
+load_file of "src/all.eigs"
 
-# ============================================================
-# Training hyperparameters
-# ============================================================
+SIGMA is 0.18
+RATE is 0.07
 
-define parse_train_args() as:
-    argv is args of null
-    result is {
-        "episodes": 1000,
-        "seed": -1,
-        "lr": 0.001,
-        "gamma": 0.99,
-        "epsilon_start": 1.0,
-        "epsilon_end": 0.05,
-        "epsilon_decay": 0.9995,
-        "batch_size": 32,
-        "buffer_size": 5000,
-        "target_update": 100,
-        "tick_limit": 1000,
-        "resume": 0,
-        "eps_start_override": -1.0,
-        "training_check": 0
-    }
-    i is 0
+define options(argv) as:
+    local o is {"out": "assets/minds/mind.txt", "steps": 120, "pairs": 24, "procs": 4, "secs": 60, "seed": 1, "from": "", "log": "", "keep": "", "work": ""}
+    local i is 0
     loop while i < (len of argv):
-        if argv[i] == "--episodes":
-            if i + 1 < (len of argv):
-                i is i + 1
-                result.episodes is floor of (num of argv[i])
-        elif argv[i] == "--seed":
-            if i + 1 < (len of argv):
-                i is i + 1
-                result.seed is floor of (num of argv[i])
-        elif argv[i] == "--lr":
-            if i + 1 < (len of argv):
-                i is i + 1
-                result.lr is num of argv[i]
-        elif argv[i] == "--batch":
-            if i + 1 < (len of argv):
-                i is i + 1
-                result.batch_size is floor of (num of argv[i])
-        elif argv[i] == "--buffer":
-            if i + 1 < (len of argv):
-                i is i + 1
-                result.buffer_size is floor of (num of argv[i])
-        elif argv[i] == "--ticks" or argv[i] == "--steps":
-            if i + 1 < (len of argv):
-                i is i + 1
-                result.tick_limit is floor of (num of argv[i])
-        elif argv[i] == "--target-update":
-            if i + 1 < (len of argv):
-                i is i + 1
-                result.target_update is floor of (num of argv[i])
-        elif argv[i] == "--resume":
-            result.resume is 1
-        elif argv[i] == "--training-check":
-            result.training_check is 1
-        elif argv[i] == "--eps-start":
-            if i + 1 < (len of argv):
-                i is i + 1
-                result.eps_start_override is num of argv[i]
-        i is i + 1
-    return result
+        local name is (argv[i])[2:]
+        if not (has_key of [o, name]) or i + 1 >= (len of argv):
+            print of f"train: cannot read {argv[i]}"
+            exit of 2
+        if (type of o[name]) == "str":
+            o[name] is argv[i + 1]
+        else:
+            o[name] is floor of (num of argv[i + 1])
+        i is i + 2
+    return o
 
-hp is parse_train_args of null
-if hp.seed >= 0:
-    seed_random of hp.seed
-
-# When resuming an already-trained checkpoint, don't blow it up with a full
-# epsilon=1.0 random restart — start exploration low (or at --eps-start).
-if hp.resume == 1 and hp.eps_start_override < 0.0:
-    hp.epsilon_start is 0.5
-if hp.eps_start_override >= 0.0:
-    hp.epsilon_start is hp.eps_start_override
-
-# Adaptive epsilon schedule: anneal from epsilon_start to epsilon_end over
-# ~60% of training so the greedy policy is actually exploited and refined in
-# the back third. Overrides the fixed default decay (which barely moved over
-# a few hundred episodes and left the policy mostly random the whole run).
-if hp.episodes > 1:
-    anneal_eps is 0.6 * hp.episodes
-    hp.epsilon_decay is pow of [(hp.epsilon_end / hp.epsilon_start), 1.0 / anneal_eps]
-
-# ============================================================
-# Transpose helper
-# ============================================================
-
-# Weights/activations are shaped flat buffers (row-major). transpose reads the
-# 2-D shape and swaps indices into a new buffer.
-define transpose(m) as:
-    sh is shape of m
-    rows is sh[0]
-    cols is sh[1]
-    result is buffer of [cols, rows]
-    for r in range of rows:
-        base is r * cols
-        for c in range of cols:
-            result[c * rows + r] is m[base + c]
-    return result
-
-# Stack a list of 1-D obs buffers into one [batch x cols] buffer so matmul takes
-# the flat fast path (it needs a single shaped buffer, not a list of vectors).
-define stack_obs(obs_list) as:
-    bs is len of obs_list
-    cols is len of obs_list[0]
-    m is buffer of [bs, cols]
-    for r in range of bs:
-        row is obs_list[r]
-        base is r * cols
-        for c in range of cols:
-            m[base + c] is row[c]
-    return m
-
-# z[r,c] = pre[r,c] + bias[c] — broadcast a 1-D bias over batch rows. The VM
-# guards every '+', so this matches the `add` builtin's num_guard byte-for-byte.
-define add_bias(pre, bias, rows, cols) as:
-    out is buffer of [rows, cols]
-    for r in range of rows:
-        base is r * cols
-        for c in range of cols:
-            out[base + c] is pre[base + c] + bias[c]
+define changed(w, free, step, sign) as:
+    local out is buffer of [SENSES, 2]
+    buf_copy of [w, 0, out, 0, SENSES * 2]
+    for j in range of (len of free):
+        out[free[j]] is out[free[j]] + sign * SIGMA * step[j]
     return out
 
-# ============================================================
-# Replay buffer (circular)
-# ============================================================
+define change_of(seed, count) as:
+    seed_random of seed
+    local rows is random_normal of [1, count, 1.0]
+    return rows[0]
 
-define new_buffer(capacity) as:
-    return {
-        "obs": buffer of (capacity * NEURAL_INPUT_SIZE),
-        "actions": [],
-        "rewards": [],
-        "next_obs": buffer of (capacity * NEURAL_INPUT_SIZE),
-        "dones": [],
-        "capacity": capacity,
-        "pos": 0,
-        "size": 0
-    }
+# One program's share: "seed forwards backwards" for each pair it is given.
+define live_share(o) as:
+    local w is (mind_from_text of (read_text of o.from)).w
+    local free is mind_free of null
+    local lines is []
+    for i in range of o.pairs:
+        local seed is o.seed + i * o.procs
+        local change is change_of of [seed, len of free]
+        local worth is []
+        for sign in [1.0, -1.0]:
+            local m is new_mind_of of (changed of [w, free, change, sign])
+            local r is live of [(game, c) => mind_pilot of [game, c, m], seed, seed % WATERS, o.secs]
+            append of [worth, r.worth]
+        append of [lines, f"{seed} {worth[0]} {worth[1]}"]
+    print of (join of [lines, "\n"])
 
-define buffer_add(buf, obs, action, reward, next_obs, done) as:
-    slot is buf.pos
-    base is slot * NEURAL_INPUT_SIZE
-    for j in range of NEURAL_INPUT_SIZE:
-        buf.obs[base + j] is obs[j]
-        buf.next_obs[base + j] is next_obs[j]
-    if buf.size < buf.capacity:
-        append of [buf.actions, action]
-        append of [buf.rewards, reward]
-        append of [buf.dones, done]
-        buf.size is buf.size + 1
-    else:
-        buf.actions[slot] is action
-        buf.rewards[slot] is reward
-        buf.dones[slot] is done
-    buf.pos is (buf.pos + 1) % buf.capacity
+define hire(command) as:
+    return exec_capture of (command)
 
-define buffer_sample(buf, batch_size) as:
-    # `local` throughout: assignment is outward-mutable (SPEC "Assignment"), so a
-    # bare `obs is []` here rebinds the training loop's own `obs` buffer (#80).
-    local obs is []
-    local actions is []
-    local rewards is []
-    local next_obs is []
-    local dones is []
-    for i in range of batch_size:
-        local idx is random_int of [0, buf.size - 1]
-        local row is buffer of NEURAL_INPUT_SIZE
-        local next_row is buffer of NEURAL_INPUT_SIZE
-        local base is idx * NEURAL_INPUT_SIZE
-        for j in range of NEURAL_INPUT_SIZE:
-            row[j] is buf.obs[base + j]
-            next_row[j] is buf.next_obs[base + j]
-        append of [obs, row]
-        append of [actions, buf.actions[idx]]
-        append of [rewards, buf.rewards[idx]]
-        append of [next_obs, next_row]
-        append of [dones, buf.dones[idx]]
-    return [obs, actions, rewards, next_obs, dones]
+define breed(o) as:
+    local w is first_guess of null
+    local before is 0
+    if o.from != "":
+        local kept is mind_from_text of (read_text of o.from)
+        w is kept.w
+        before is kept.lives
+    local free is mind_free of null
+    local n is len of free
+    local m1 is buffer of n
+    local m2 is buffer of n
+    local me is exe_path of null
+    local passing is f"{o.out}.now"
+    local began is monotonic_ns of null
+    local each is ceil of (o.pairs / o.procs)
+    local diary is ["step,lives,worth,spread,seconds"]
+    local lived is before
+    for step in range of o.steps:
+        if o.keep != "" and list_contains of [[0, 1, 3, 10, 30, 100], step]:
+            atomic_write_text of [f"{o.keep}/mind_{step}.txt", mind_to_text of [w, lived]]
+        atomic_write_text of [passing, mind_to_text of [w, lived]]
+        local hands is []
+        for p in range of o.procs:
+            local first is o.seed * 1000003 + step * each * o.procs + p
+            append of [hands, spawn of [hire, [me, "train.eigs", "--work", "1", "--from", passing, "--seed", f"{first}", "--pairs", f"{each}", "--procs", f"{o.procs}", "--secs", f"{o.secs}"]]]
+        local rows is []
+        for h in hands:
+            local r is thread_join of h
+            if r[0] != 0:
+                print of f"train: a worker failed: {r[1]}"
+                exit of 1
+            for l in (split of [trim of r[1], "\n"]):
+                append of [rows, [num of q for q in (split of [l, " "])]]
+        local count is len of rows
+        lived is lived + 2 * count
+        local average is (sum of [q[1] + q[2] for q in rows]) / (2 * count)
+        local spread is sqrt of ((sum of [(q[1] - q[2]) * (q[1] - q[2]) for q in rows]) / count + 0.000001)
+        local pull is buffer of n
+        for q in rows:
+            local change is change_of of [floor of q[0], n]
+            local by is (q[1] - q[2]) / spread / count
+            for j in range of n:
+                pull[j] is pull[j] + by * change[j]
+        # Adam, uphill
+        local c1 is 1.0 - (pow of [0.9, step + 1])
+        local c2 is 1.0 - (pow of [0.99, step + 1])
+        for j in range of n:
+            m1[j] is 0.9 * m1[j] + 0.1 * pull[j]
+            m2[j] is 0.99 * m2[j] + 0.01 * pull[j] * pull[j]
+            w[free[j]] is w[free[j]] + RATE * (m1[j] / c1) / ((sqrt of (m2[j] / c2)) + 0.00000001)
+        local secs is floor of (((monotonic_ns of null) - began) / 1e9)
+        if o.log != "":
+            append of [diary, f"{step + 1},{lived},{average},{spread},{secs}"]
+            atomic_write_text of [o.log, (join of [diary, "\n"]) + "\n"]
+        if step % 10 == 9 or step == o.steps - 1:
+            print of f"step {step + 1}: {lived} lives, worth {(round of (average * 1000)) / 1000}, {secs} s"
+            atomic_write_text of [o.out, mind_to_text of [w, lived]]
+    remove_file of passing
+    local back is mind_from_text of (read_text of o.out)
+    print of f"{o.steps} steps, {back.lives - before} lives: the mind is in {o.out}"
 
-# ============================================================
-# Forward pass with cache (for backprop)
-# ============================================================
-
-# Forward on an ALREADY-stacked [bs x input] buffer, returning just q (no
-# backprop cache). Used for the next-state value estimates, which don't need a
-# cache — so the same stacked buffer can feed both next-state forwards without
-# rebuilding it (see train_step's Double-DQN block).
-define forward_stacked(policy, x, bs) as:
-    z1 is add_bias of [(matmul of [x, policy.w1]), policy.b1, bs, NEURAL_HIDDEN1]
-    a1 is relu of z1
-    z2 is add_bias of [(matmul of [a1, policy.w2]), policy.b2, bs, NEURAL_HIDDEN2]
-    a2 is relu of z2
-    local q is add_bias of [(matmul of [a2, policy.w3]), policy.b3, bs, NEURAL_ACTIONS]
-    return q
-
-define forward_cached(policy, obs_batch) as:
-    # obs_batch: list of 1-D obs buffers -> a [bs x input] buffer, then the
-    # forward runs all-buffer (matmul/relu fast path, add_bias broadcast).
-    x is stack_obs of obs_batch
-    bs is len of obs_batch
-    z1 is add_bias of [(matmul of [x, policy.w1]), policy.b1, bs, NEURAL_HIDDEN1]
-    a1 is relu of z1
-    z2 is add_bias of [(matmul of [a1, policy.w2]), policy.b2, bs, NEURAL_HIDDEN2]
-    a2 is relu of z2
-    local q is add_bias of [(matmul of [a2, policy.w3]), policy.b3, bs, NEURAL_ACTIONS]
-    return [q, [x, z1, a1, z2, a2]]
-
-# ============================================================
-# Backpropagation — compute gradients and update weights
-# ============================================================
-
-define train_step(online, target, buf, hp) as:
-    if buf.size < hp.batch_size:
-        return [-1.0, 0.0]
-
-    # `local`: these names are also the training loop's own bindings, and
-    # assignment is outward-mutable, so a bare `obs is` here would rebind it (#80).
-    local sample is buffer_sample of [buf, hp.batch_size]
-    local obs is sample[0]
-    local actions is sample[1]
-    local rewards is sample[2]
-    local next_obs is sample[3]
-    local dones is sample[4]
-
-    # Forward on online network
-    result is forward_cached of [online, obs]
-    q_all is result[0]
-    cache is result[1]
-
-    # Double-DQN: select the next action with the ONLINE net, evaluate it with
-    # the TARGET net. Vanilla DQN uses target's own max, which compounds
-    # positive function-approx error through the bootstrap and drove Q far
-    # above realisable returns (~96 vs ~7), collapsing the greedy policy to a
-    # single action. Decoupling selection from evaluation removes that bias.
-    # Stack next_obs ONCE and reuse it for both the target-net evaluation and
-    # the online-net action selection — the next-state forwards need no cache,
-    # so this avoids rebuilding the [bs x input] stacked buffer (and discarding
-    # a cache) a second time on identical data.
-    next_x is stack_obs of next_obs
-    q_next_target is forward_stacked of [target, next_x, hp.batch_size]
-    q_next_online is forward_stacked of [online, next_x, hp.batch_size]
-
-    # Compute TD targets and error gradient
-    bs is hp.batch_size
-    dq is buffer of [bs, NEURAL_ACTIONS]
-    loss is 0.0
-    total_max_q is 0.0
-
-    for i in range of bs:
-        ib is i * NEURAL_ACTIONS
-        # Double-DQN value of next state: argmax over the ONLINE net, value
-        # read from the TARGET net at that action.
-        a_star is 0
-        for a in range of NEURAL_ACTIONS:
-            if q_next_online[ib + a] > q_next_online[ib + a_star]:
-                a_star is a
-        next_q is q_next_target[ib + a_star]
-        total_max_q is total_max_q + next_q
-
-        # TD target
-        td_target is rewards[i] + hp.gamma * next_q * (1.0 - dones[i])
-
-        # TD error for taken action
-        a_taken is actions[i]
-        td_err is q_all[ib + a_taken] - td_target
-
-        # Huber-shaped loss (delta = 1): quadratic for |err| <= 1, linear
-        # beyond, so large TD errors can't dominate the gradient. The gradient
-        # descends the mean loss with a 2/bs scale, so the LOGGED loss uses the
-        # matching un-halved convention (err^2 in the quadratic region,
-        # 2|err|-1 in the linear region) — value and gradient are continuous at
-        # |err| = 1 and the loss curve reflects the objective actually
-        # minimised (previously logged at half scale).
-        abs_err is td_err
-        if abs_err < 0.0:
-            abs_err is 0.0 - abs_err
-        if abs_err <= 1.0:
-            loss is loss + td_err * td_err
-            dq[ib + a_taken] is (2.0 / bs) * td_err
-        else:
-            loss is loss + (2.0 * abs_err - 1.0)
-            grad is 1.0
-            if td_err < 0.0:
-                grad is -1.0
-            dq[ib + a_taken] is (2.0 / bs) * grad
-
-    loss is loss / bs
-
-    # Backprop through layers
-    x is cache[0]
-    z1 is cache[1]
-    a1 is cache[2]
-    z2 is cache[3]
-    a2 is cache[4]
-
-    # Pre-compute transposed weights (avoids recomputing in hot loop)
-    w3t is transpose of online.w3
-    w2t is transpose of online.w2
-
-    # Layer 3: a2 -> q
-    a2t is transpose of a2
-    dw3 is matmul of [a2t, dq]
-    db3 is []
-    for c in range of NEURAL_ACTIONS:
-        s is 0.0
-        for r in range of bs:
-            s is s + dq[r * NEURAL_ACTIONS + c]
-        append of [db3, s]
-    da2 is matmul of [dq, w3t]
-
-    # ReLU backward for layer 2: pass da2 through where z2 > 0, else 0.
-    dz2 is buffer of [bs, NEURAL_HIDDEN2]
-    for i in range of bs:
-        ib is i * NEURAL_HIDDEN2
-        for j in range of NEURAL_HIDDEN2:
-            if z2[ib + j] > 0:
-                dz2[ib + j] is da2[ib + j]
-
-    # Layer 2: a1 -> z2
-    a1t is transpose of a1
-    dw2 is matmul of [a1t, dz2]
-    db2 is []
-    for c in range of NEURAL_HIDDEN2:
-        s is 0.0
-        for r in range of bs:
-            s is s + dz2[r * NEURAL_HIDDEN2 + c]
-        append of [db2, s]
-    da1 is matmul of [dz2, w2t]
-
-    # ReLU backward for layer 1
-    for i in range of bs:
-        ib is i * NEURAL_HIDDEN1
-        for j in range of NEURAL_HIDDEN1:
-            if z1[ib + j] <= 0:
-                da1[ib + j] is 0.0
-
-    # Layer 1: x -> z1
-    xt is transpose of x
-    dw1 is matmul of [xt, da1]
-    db1 is []
-    for c in range of NEURAL_HIDDEN1:
-        s is 0.0
-        for r in range of bs:
-            s is s + da1[r * NEURAL_HIDDEN1 + c]
-        append of [db1, s]
-
-    # SGD update with gradient clipping
-    lr is hp.lr
-
-    # Update w1 — iterate full NEURAL_INPUT_SIZE rows (w1 has stacked-frame + aux rows,
-    # not just one obs-frame's worth)
-    for r in range of NEURAL_INPUT_SIZE:
-        rb is r * NEURAL_HIDDEN1
-        for c in range of NEURAL_HIDDEN1:
-            g is dw1[rb + c]
-            if g > 1.0:
-                g is 1.0
-            elif g < -1.0:
-                g is -1.0
-            online.w1[rb + c] is online.w1[rb + c] - lr * g
-    # Update b1
-    for i in range of NEURAL_HIDDEN1:
-        g is db1[i]
-        if g > 1.0:
-            g is 1.0
-        elif g < -1.0:
-            g is -1.0
-        online.b1[i] is online.b1[i] - lr * g
-
-    # Update w2
-    for r in range of NEURAL_HIDDEN1:
-        rb is r * NEURAL_HIDDEN2
-        for c in range of NEURAL_HIDDEN2:
-            g is dw2[rb + c]
-            if g > 1.0:
-                g is 1.0
-            elif g < -1.0:
-                g is -1.0
-            online.w2[rb + c] is online.w2[rb + c] - lr * g
-    # Update b2
-    for i in range of NEURAL_HIDDEN2:
-        g is db2[i]
-        if g > 1.0:
-            g is 1.0
-        elif g < -1.0:
-            g is -1.0
-        online.b2[i] is online.b2[i] - lr * g
-
-    # Update w3
-    for r in range of NEURAL_HIDDEN2:
-        rb is r * NEURAL_ACTIONS
-        for c in range of NEURAL_ACTIONS:
-            g is dw3[rb + c]
-            if g > 1.0:
-                g is 1.0
-            elif g < -1.0:
-                g is -1.0
-            online.w3[rb + c] is online.w3[rb + c] - lr * g
-    # Update b3
-    for i in range of NEURAL_ACTIONS:
-        g is db3[i]
-        if g > 1.0:
-            g is 1.0
-        elif g < -1.0:
-            g is -1.0
-        online.b3[i] is online.b3[i] - lr * g
-
-    return [loss, total_max_q / bs]
-
-# ============================================================
-# Copy weights from online to target network
-# ============================================================
-
-define copy_weights(src, dst) as:
-    for i in range of (len of src.w1):
-        dst.w1[i] is src.w1[i]
-    for i in range of (len of src.b1):
-        dst.b1[i] is src.b1[i]
-    for i in range of (len of src.w2):
-        dst.w2[i] is src.w2[i]
-    for i in range of (len of src.b2):
-        dst.b2[i] is src.b2[i]
-    for i in range of (len of src.w3):
-        dst.w3[i] is src.w3[i]
-    for i in range of (len of src.b3):
-        dst.b3[i] is src.b3[i]
-
-# ============================================================
-# Reward function
-# ============================================================
-
-# Distance to the nearest active food (torus metric). Used for dense
-# reward shaping so the agent gets a gradient every tick rather than only
-# on the rare food-eaten event.
-define nearest_food_dist(game) as:
-    best is 9999.0
-    for i in range of (len of game.food):
-        if game.food[i].active == 1:
-            d is torus_dist of [game.px, game.py, game.food[i].px, game.food[i].py, game.world_w, game.world_h]
-            if d < best:
-                best is d
-    return best
-
-define compute_reward(game, prev_score, prev_energy, prev_food_dist, cur_food_dist, prev_tier) as:
-    r is 0.0
-    # Food eaten since last tick (sparse, high-value)
-    if game.score > prev_score:
-        r is r + 10.0
-    # Evolve reward: advancing a tier is real progress. The death penalty for
-    # the harsher world a new tier summons supplies the counter-pressure, so
-    # the policy learns *when* to evolve rather than spamming it the instant
-    # it becomes eligible.
-    if game.scale_tier > prev_tier:
-        r is r + 5.0
-    # Energy change (small penalty for losing energy)
-    if game.energy < prev_energy:
-        r is r - 0.1
-    # Death penalty
-    if game.game_over == 1:
-        r is r - 20.0
-    # Small survival bonus
-    r is r + 0.01
-    # Dense shaping: reward closing distance to the nearest food. Clamped so
-    # torus wrap-around jumps (which flip sign of the delta) can't be farmed.
-    delta is prev_food_dist - cur_food_dist
-    if delta > 0.5:
-        delta is 0.5
-    elif delta < -0.5:
-        delta is -0.5
-    r is r + 0.5 * delta
-    return r
-
-# ============================================================
-# Training loop
-# ============================================================
-
-print of f"=== Tidepool DQN Training ==="
-print of f"Episodes: {hp.episodes}, LR: {hp.lr}, Batch: {hp.batch_size}"
-print of f"Buffer: {hp.buffer_size}, Target update: {hp.target_update}"
-print of "---"
-
-online is new_policy of null
-initial_weight is online.w3[0]
-first_check_loss is -1.0
-last_check_loss is -1.0
-if hp.resume == 1:
-    loaded is load_policy of null
-    if loaded != null:
-        online is loaded
-        print of f"Resumed from {POLICY_PATH} (eps_start {hp.epsilon_start})"
-    else:
-        print of "No usable checkpoint found — starting fresh"
-target_net is new_policy of null
-copy_weights of [online, target_net]
-buf is new_buffer of hp.buffer_size
-
-epsilon is hp.epsilon_start
-step_count is 0
-best_avg_score is -9999.0
-ep_offset is 0
-recent_scores is []
-recent_lengths is []
-recent_tiers is []
-
-# Per-block telemetry: mean loss and mean target-Q over each 50-ep window.
-# Both are reset after each block so the CSV row reflects only that window.
-loss_sum is 0.0
-q_sum is 0.0
-train_step_count is 0
-total_train_steps is 0
-
-LOG_PATH is "models/train_log.csv"
-STATE_PATH is "models/train_state.txt"
-mkdir of "models"
-# Resume-aware logging: on --resume, continue the prior run's episode count
-# and best-score bar and APPEND to the learning curve instead of clobbering it
-# (so a chained multi-run effort reads as one continuous curve). On a fresh
-# run, start the curve with a header.
-log_buf is "ep,avg_score,avg_len,mean_tier,loss,mean_q,epsilon\n"
-if hp.resume == 1 and (file_exists of STATE_PATH):
-    st is split of [read_text of STATE_PATH, "\n"]
-    ep_offset is floor of (num of st[0])
-    best_avg_score is num of st[1]
-    if (file_exists of LOG_PATH):
-        log_buf is read_text of LOG_PATH
-    print of f"Resumed training state: ep_offset={ep_offset}, best_avg_score={best_avg_score}"
+o is options of (args of null)
+if o.work != "":
+    live_share of o
 else:
-    write_text of [LOG_PATH, log_buf]
-
-for ep in range of hp.episodes:
-    game is new_game of [40.0, 20.0, random_int of [1, 99999]]
-    obs_stack is new_observation_stack of null
-    raw_obs is build_observation of game
-    push_observation of [obs_stack, raw_obs]
-    obs is build_stacked_observation of [obs_stack, game]
-    ep_return is 0.0
-    ep_length is 0
-    prev_score is 0
-    prev_energy is game.energy
-    prev_food_dist is nearest_food_dist of game
-    prev_tier is game.scale_tier
-
-    for tick in range of hp.tick_limit:
-        # Epsilon-greedy action selection
-        if (random of null) < epsilon:
-            action is random_int of [0, NEURAL_ACTIONS - 1]
-        else:
-            q is policy_forward of [online, obs]
-            action is argmax of q
-
-        # Apply action to game
-        game.thrusting is 0
-        game.braking is 0
-        game.turning is 0
-        if action == 1:
-            game.thrusting is 1
-        elif action == 2:
-            game.turning is -1
-            game.thrusting is 1
-        elif action == 3:
-            game.turning is 1
-            game.thrusting is 1
-        elif action == 4:
-            game.braking is 1
-        elif action == 5:
-            # Deliberate evolve (no-op unless game.evolve_ready)
-            game_action of [game, ACTION_EVOLVE]
-
-        # Also buy mutations (still auto-piloted, not learned)
-        buy is autopilot_buy_mutation of game
-        if buy > 0:
-            game_action of [game, buy]
-
-        game_tick of game
-
-        # Build next observation and reward
-        next_raw_obs is build_observation of game
-        push_observation of [obs_stack, next_raw_obs]
-        next_obs is build_stacked_observation of [obs_stack, game]
-        cur_food_dist is nearest_food_dist of game
-        reward is compute_reward of [game, prev_score, prev_energy, prev_food_dist, cur_food_dist, prev_tier]
-        done is game.game_over
-        prev_score is game.score
-        prev_energy is game.energy
-        prev_food_dist is cur_food_dist
-        prev_tier is game.scale_tier
-
-        # Store transition
-        buffer_add of [buf, obs, action, reward, next_obs, done]
-        obs is next_obs
-        ep_return is ep_return + reward
-        ep_length is ep_length + 1
-        step_count is step_count + 1
-
-        # Train every step. The earlier every-4th-step throttle (a perf hedge
-        # for interpreted EigenScript) starved the network of updates and is a
-        # prime suspect for the flat learning curve; a denser update schedule
-        # plus the larger batch (32) gives a far stronger, less noisy gradient.
-        # Trade-off: wall-clock per episode rises substantially (4x more
-        # train_step calls, each over a 4x-larger batch) — lower --batch or run
-        # fewer episodes if throughput matters on slow hardware.
-        if buf.size >= hp.batch_size:
-            step_out is train_step of [online, target_net, buf, hp]
-            if step_out[0] >= 0.0:
-                loss_sum is loss_sum + step_out[0]
-                if first_check_loss < 0.0:
-                    first_check_loss is step_out[0]
-                last_check_loss is step_out[0]
-                q_sum is q_sum + step_out[1]
-                train_step_count is train_step_count + 1
-                total_train_steps is total_train_steps + 1
-
-        # Update target network periodically
-        if step_count % hp.target_update == 0:
-            copy_weights of [online, target_net]
-
-        if done == 1:
-            break
-
-    # Decay epsilon
-    epsilon is epsilon * hp.epsilon_decay
-    if epsilon < hp.epsilon_end:
-        epsilon is hp.epsilon_end
-
-    # Track stats. game.scale_tier at episode end == number of evolves this
-    # episode (tier only rises, one per evolve), so mean tier is the headline
-    # signal for whether the policy is learning to use the evolve action.
-    append of [recent_scores, game.score]
-    append of [recent_lengths, ep_length]
-    append of [recent_tiers, game.scale_tier]
-
-    # Print every 50 episodes
-    if (ep + 1) % 50 == 0:
-        avg_score is 0.0
-        avg_len is 0.0
-        avg_tier is 0.0
-        for i in range of (len of recent_scores):
-            avg_score is avg_score + recent_scores[i]
-            avg_len is avg_len + recent_lengths[i]
-            avg_tier is avg_tier + recent_tiers[i]
-        n is len of recent_scores
-        if n > 0:
-            avg_score is avg_score / n
-            avg_len is avg_len / n
-            avg_tier is avg_tier / n
-
-        mean_loss is 0.0
-        mean_q is 0.0
-        if train_step_count > 0:
-            mean_loss is loss_sum / train_step_count
-            mean_q is q_sum / train_step_count
-        loss_sum is 0.0
-        q_sum is 0.0
-        train_step_count is 0
-
-        gep is ep_offset + ep + 1
-        print of f"Ep {gep} | score {avg_score} | len {avg_len} | tier {avg_tier} | loss {mean_loss} | Q {mean_q} | eps {epsilon} | buf {buf.size}"
-
-        log_buf is f"{log_buf}{gep},{avg_score},{avg_len},{avg_tier},{mean_loss},{mean_q},{epsilon}\n"
-        write_text of [LOG_PATH, log_buf]
-
-        # Save best
-        if avg_score > best_avg_score:
-            best_avg_score is avg_score
-            online.loaded is 1
-            save_policy of online
-            print of f"  -> new best avg score {best_avg_score}, saved"
-
-        # Persist resumable training state (global episode + best bar),
-        # crash-safe via tmp+rename, so --resume continues correctly.
-        stxt is f"{gep}\n{best_avg_score}\n"
-        atomic_write_text of [STATE_PATH, stxt]
-
-        # Reset the block accumulators now that this 50-episode window is
-        # logged, so the next row averages exactly the next 50 episodes.
-        # (Resetting on a len>50 guard instead used to silently drop the
-        # episode that tripped it — every 50th episode — from the curve.)
-        recent_scores is []
-        recent_lengths is []
-        recent_tiers is []
-
-# Keep the BEST checkpoint as the saved policy. The previous unconditional
-# final save overwrote it with the last-episode policy, which DQN often
-# degrades late in training (catastrophic forgetting) — so the saved model
-# could be far worse than the best one the run actually found. Only fall back
-# to saving the final policy if no checkpoint was ever saved (very short runs
-# that never hit a 50-episode print).
-if best_avg_score <= -9999.0:
-    online.loaded is 1
-    save_policy of online
-    print of "(no checkpoint beat the initial bar; saved final policy)"
-print of "---"
-print of f"Training complete. Best avg score: {best_avg_score}"
-print of f"Best policy saved to {POLICY_PATH}"
-
-# CI smoke contract: real optimizer work, finite loss, changed parameters, and
-# an improving fixed-seed run. Keep this after training so it checks production.
-if hp.training_check == 1:
-    check_ok is 1
-    if total_train_steps < 3:
-        print of f"FAIL: optimizer steps {total_train_steps} < 3"
-        check_ok is 0
-    if last_check_loss != last_check_loss or last_check_loss > 1000000000.0:
-        print of f"FAIL: non-finite loss {last_check_loss}"
-        check_ok is 0
-    if online.w3[0] == initial_weight:
-        print of "FAIL: weights did not change"
-        check_ok is 0
-    if last_check_loss >= first_check_loss:
-        print of f"FAIL: loss did not decrease ({first_check_loss} -> {last_check_loss})"
-        check_ok is 0
-    if check_ok == 0:
-        exit of 1
-    print of f"Training smoke passed: steps={total_train_steps} loss={first_check_loss}->{last_check_loss}"
+    breed of o

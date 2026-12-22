@@ -1,0 +1,67 @@
+# lint: allow-file E003 -- fragment: the rules, pilots and mind are loaded first by the entry point
+# ============================================================
+# Tidepool: one life, and what it was worth
+# ============================================================
+# The trainer and the evaluation put a cell alone into a pool, let a pilot fly
+# it for a while, and ask what that life was worth. Both use this file, so a
+# number in one means the same in the other.
+
+# jump to a water by dividing, without having played there
+define begin_in(game, water) as:
+    loop while game.water < water:
+        divide_cell of [game, game.me]
+        game.me.parts[random_int of [0, PARTS - 1]] is 1
+        game.offer is []
+    _alone of game
+    game.me.bar is rand_range_f of [35.0, 65.0]
+    game.me.ready is 0
+
+define _alone(game) as:
+    game.kin is []
+    game.cells is [game.me]
+
+# Fly one cell for so many seconds. `fly` is called each tick with the game and
+# the cell, and writes what it wants into the cell.
+#
+# What a life is worth is mostly time spent alive, and more with a full bar. A
+# cell alive at the end is paid for what it still holds and for every water it
+# has risen; the dead hold nothing. So it never pays to die rich.
+define live(fly, seed, water, seconds) as:
+    local game is new_game of seed
+    begin_in of [game, water]
+    local limit is seconds * 60
+    local held is 0.0
+    local full_boss is BOSS_HP
+    local s is {"alive": 0, "held": 0.0, "rose": 0, "won": 0, "bitten": 0, "bites": 0, "ticks": 0, "worth": 0.0, "cause": ""}
+    loop while game.tick < limit and game.over == 0:
+        fly of [game, game.me]
+        game_tick of game
+        if (len of game.offer) > 0:
+            choose_part of game
+            _alone of game
+        for e in game.events:
+            if e.what == "bitten":
+                s.bitten is s.bitten + 1
+            elif e.what == "tail_bitten":
+                s.bites is s.bites + 1
+        if game.over == 0:
+            held is held + 1.0 + game.me.bar / BAR_FULL
+    s.ticks is game.tick
+    s.rose is game.water - water
+    s.won is game.won
+    s.cause is game.cause
+    if game.won == 1:
+        # a win is worth a full bar for the rest of the time
+        held is held + 2.0 * (limit - game.tick)
+    s.held is held / limit
+    s.worth is s.held
+    if game.over == 0 or game.won == 1:
+        s.alive is 1
+        s.worth is s.worth + 1.0 + game.me.bar / BAR_FULL + s.rose
+    if game.won == 1:
+        s.worth is s.worth + 2.0
+    elif game.water == BOSS_WATER:
+        for h in game.hunters:
+            if h.kind == LEVIATHAN:
+                s.worth is s.worth + 1.0 - h.hp / full_boss
+    return s

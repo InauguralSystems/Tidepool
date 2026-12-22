@@ -280,6 +280,18 @@ define paint_bead(hot) as:
         outline of [c, d, 0.02, 0.08, [255, 184, 96], 0.9]
     return c
 
+# What has been outgrown turns green, because green is food: the same hunter
+# with red and green exchanged, and round eyes.
+define outgrown(c, eye_x, eye_y) as:
+    local was is c.red
+    c.red is multiply of [c.green, 0.82]
+    c.green is was
+    if eye_x > 0.0:
+        for s in [-1.0, 1.0]:
+            lay_shape of [c, d_disc of [c, eye_x, eye_y * s, 0.27], [246, 255, 240], 1.0]
+            lay_shape of [c, d_disc of [c, eye_x + 0.09, eye_y * s, 0.14], [12, 30, 20], 1.0]
+    return c
+
 # ---- grazers and food --------------------------------------------------
 define paint_graz(sway) as:
     local c is wide of [68, 68, 18]
@@ -438,6 +450,25 @@ define paint_lane() as:
     local fade is v_01 of (subtract of [1.0, multiply of [along, along]])
     lay of [c, multiply of [multiply of [body, fade], 0.42], [255, 120, 30]]
     lay of [c, multiply of [multiply of [v_01 of (multiply of [subtract of [0.10, v_abs of (add of [across, -0.90])], 16.0]), fade], 0.95], [255, 206, 110]]
+    return c
+
+# An eddy: three arms of light winding out from a bloom, for water that turns.
+# way is 1 or -1. Pictures cannot be mirrored when they are drawn, so there is
+# one for each way.
+define paint_eddy(way) as:
+    local c is wide of [256, 256, 124]
+    local light is buffer of c.n
+    for i in range of c.n:
+        local x is c.x[i]
+        local y is c.y[i] * way
+        local r is sqrt of (x * x + y * y)
+        if r > 0.05 and r < 1.0:
+            local a is (atan2 of [y, x]) + 2.6 * r + 0.10 * (sin of (r * 17.0))
+            local arm is 0.5 + 0.5 * (cos of (3.0 * a))
+            local fine is 0.5 + 0.5 * (cos of (7.0 * a + r * 5.0))
+            local rim is (min of [1.0, r * 2.2]) * (1.0 - r) * (1.0 - r) * 2.4
+            light[i] is rim * ((pow of [arm, 9]) * 0.85 + (pow of [fine, 12]) * 0.28)
+    lay of [c, v_01 of light, [120, 255, 205]]
     return c
 
 # ---- the water ---------------------------------------------------------
@@ -659,7 +690,7 @@ define icon_seed(c) as:
 ICONS is [["dash", icon_dash], ["split", icon_split], ["kin", icon_kin], ["eye", icon_eye], ["pause", icon_pause], ["sound", icon_sound], ["mute", icon_mute], ["crown", icon_crown], ["skull", icon_skull], ["leaf", icon_leaf], ["fang", icon_fang], ["time", icon_seed]]
 
 # ---- what to bake ------------------------------------------------------
-JOBS is [["me_body", () => paint_body of ME], ["me_tail", () => paint_tube of [ME, null]], ["me_fins0", () => paint_fins of [ME, 0.0]], ["me_fins1", () => paint_fins of [ME, 0.5]], ["me_fins2", () => paint_fins of [ME, 1.0]], ["kin_body", () => paint_body of KIN], ["kin_tail", () => paint_tube of [KIN, null]], ["kin_fins0", () => paint_fins of [KIN, 0.0]], ["kin_fins1", () => paint_fins of [KIN, 0.5]], ["kin_fins2", () => paint_fins of [KIN, 1.0]], ["part_spikes", () => paint_spikes of null], ["part_jaw0", () => paint_jaw of 0.0], ["part_jaw1", () => paint_jaw of 0.5], ["part_jaw2", () => paint_jaw of 1.0], ["part_jet", () => paint_jet of null], ["part_filter", () => paint_filter of null], ["eyes_open", () => paint_eyes of 0], ["eyes_shut", () => paint_eyes of 1], ["snap0", () => paint_snap of [0.0, 0, 9, 0]], ["snap1", () => paint_snap of [0.38, 0, 9, 0]], ["snap2", () => paint_snap of [0.72, 1, 9, 0]], ["snap3", () => paint_snap of [1.0, 1, 9, 0]], ["snap_tired", () => paint_snap of [0.34, 0, 9, 1]], ["snap_tail", () => paint_tube of [{"rim": SNAP.rim, "dark": SNAP.dark, "bright": SNAP.bright}, null]], ["angl0", () => paint_angl of [0.0, 0]], ["angl1", () => paint_angl of [0.38, 0]], ["angl2", () => paint_angl of [0.72, 1]], ["angl3", () => paint_angl of [1.0, 1]], ["eel0", () => paint_eel of [0.0, 0]], ["eel1", () => paint_eel of [0.38, 0]], ["eel2", () => paint_eel of [0.72, 1]], ["eel3", () => paint_eel of [1.0, 1]], ["eel_tail", () => paint_tube of [{"rim": EEL.rim, "dark": EEL.dark, "bright": EEL.bright}, [70, 30, 2]]], ["bead0", () => paint_bead of 0], ["bead1", () => paint_bead of 1], ["graz0", () => paint_graz of -0.16], ["graz1", () => paint_graz of 0.16], ["leaf0", () => paint_leaf of 0], ["leaf1", () => paint_leaf of 1], ["leaf2", () => paint_leaf of 2], ["meat0", () => paint_meat of 0.0], ["meat1", () => paint_meat of 1.4], ["drop_me", () => paint_drop of ME], ["drop_kin", () => paint_drop of KIN], ["levi0", () => paint_levi of 0], ["levi1", () => paint_levi of 1], ["levi2", () => paint_levi of 2], ["levi_link", () => paint_link of null], ["deep_levi", () => sink of [paint_levi of 1, DEEP, 0.62]], ["deep_link", () => sink of [paint_link of null, DEEP, 0.72]], ["glow_teal", () => paint_glow of [90, 255, 230]], ["glow_green", () => paint_glow of [110, 255, 120]], ["glow_amber", () => paint_glow of [255, 170, 60]], ["glow_red", () => paint_glow of [255, 70, 50]], ["glow_violet", () => paint_glow of [150, 90, 255]], ["glow_white", () => paint_glow of [255, 255, 255]], ["ring", () => paint_ring of [200, 255, 248]], ["ring_hot", () => paint_ring of [255, 190, 90]], ["bubble", () => paint_bubble of null], ["lane", () => paint_lane of null], ["title", () => paint_title of null]]
+JOBS is [["me_body", () => paint_body of ME], ["me_tail", () => paint_tube of [ME, null]], ["me_fins0", () => paint_fins of [ME, 0.0]], ["me_fins1", () => paint_fins of [ME, 0.5]], ["me_fins2", () => paint_fins of [ME, 1.0]], ["kin_body", () => paint_body of KIN], ["kin_tail", () => paint_tube of [KIN, null]], ["kin_fins0", () => paint_fins of [KIN, 0.0]], ["kin_fins1", () => paint_fins of [KIN, 0.5]], ["kin_fins2", () => paint_fins of [KIN, 1.0]], ["part_spikes", () => paint_spikes of null], ["part_jaw0", () => paint_jaw of 0.0], ["part_jaw1", () => paint_jaw of 0.5], ["part_jaw2", () => paint_jaw of 1.0], ["part_jet", () => paint_jet of null], ["part_filter", () => paint_filter of null], ["eyes_open", () => paint_eyes of 0], ["eyes_shut", () => paint_eyes of 1], ["snap0", () => paint_snap of [0.0, 0, 9, 0]], ["snap1", () => paint_snap of [0.38, 0, 9, 0]], ["snap2", () => paint_snap of [0.72, 1, 9, 0]], ["snap3", () => paint_snap of [1.0, 1, 9, 0]], ["snap_tired", () => paint_snap of [0.34, 0, 9, 1]], ["snap_tail", () => paint_tube of [{"rim": SNAP.rim, "dark": SNAP.dark, "bright": SNAP.bright}, null]], ["angl0", () => paint_angl of [0.0, 0]], ["angl1", () => paint_angl of [0.38, 0]], ["angl2", () => paint_angl of [0.72, 1]], ["angl3", () => paint_angl of [1.0, 1]], ["eel0", () => paint_eel of [0.0, 0]], ["eel1", () => paint_eel of [0.38, 0]], ["eel2", () => paint_eel of [0.72, 1]], ["eel3", () => paint_eel of [1.0, 1]], ["eel_tail", () => paint_tube of [{"rim": EEL.rim, "dark": EEL.dark, "bright": EEL.bright}, [70, 30, 2]]], ["fry_snap", () => outgrown of [paint_snap of [0.0, 0, 9, 0], 0.36, 0.52]], ["fry_angl", () => outgrown of [paint_angl of [0.0, 0], 0.10, 0.62]], ["fry_eel", () => outgrown of [paint_eel of [0.0, 0], 0.20, 0.44]], ["fry_tail", () => outgrown of [paint_tube of [{"rim": SNAP.rim, "dark": SNAP.dark, "bright": SNAP.bright}, null], 0.0, 0.0]], ["fry_bead", () => outgrown of [paint_bead of 0, 0.0, 0.0]], ["bead0", () => paint_bead of 0], ["bead1", () => paint_bead of 1], ["graz0", () => paint_graz of -0.16], ["graz1", () => paint_graz of 0.16], ["leaf0", () => paint_leaf of 0], ["leaf1", () => paint_leaf of 1], ["leaf2", () => paint_leaf of 2], ["meat0", () => paint_meat of 0.0], ["meat1", () => paint_meat of 1.4], ["drop_me", () => paint_drop of ME], ["drop_kin", () => paint_drop of KIN], ["levi0", () => paint_levi of 0], ["levi1", () => paint_levi of 1], ["levi2", () => paint_levi of 2], ["levi_link", () => paint_link of null], ["deep_levi", () => sink of [paint_levi of 1, DEEP, 0.62]], ["deep_link", () => sink of [paint_link of null, DEEP, 0.72]], ["glow_teal", () => paint_glow of [90, 255, 230]], ["glow_green", () => paint_glow of [110, 255, 120]], ["glow_amber", () => paint_glow of [255, 170, 60]], ["glow_red", () => paint_glow of [255, 70, 50]], ["glow_violet", () => paint_glow of [150, 90, 255]], ["glow_white", () => paint_glow of [255, 255, 255]], ["ring", () => paint_ring of [200, 255, 248]], ["ring_hot", () => paint_ring of [255, 190, 90]], ["bubble", () => paint_bubble of null], ["lane", () => paint_lane of null], ["eddy0", () => paint_eddy of 1], ["eddy1", () => paint_eddy of -1], ["title", () => paint_title of null]]
 WATER is [["web", () => paint_web of [512, 5]], ["pool", () => paint_pool of null]]
 
 define wanted(name, picks) as:

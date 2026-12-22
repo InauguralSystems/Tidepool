@@ -1,0 +1,428 @@
+# lint: allow-file E003 -- fragment: constants, math_utils, cells and food are loaded first by the entry point
+# ============================================================
+# Tidepool: what hunts you
+# ============================================================
+# Every hunter, the leviathan included, speaks the same sentence: it notices
+# you, chases, opens its mouth along a lane, lunges down that lane, and is
+# then tired with a soft spot on its tail. Only a lunge bites. The kinds
+# differ in the numbers below and in where they wait.
+
+# speed, turn rate and grip of the water for each state, PATROL to FLEE
+HUNTER_TURNS is [1.2, 2.0, 2.6, 2.6, 3.64, 0.0, 0.8, 0.0, 0.0, 3.0]
+HUNTER_GRIPS is [3.0, 3.0, 4.0, 4.0, 4.0, 4.0, 3.0, 4.0, 8.0, 4.0]
+BOSS_SPEEDS is [4.0, 4.0, 1.0, 5.4, 1.5, 17.0, 1.0, 1.0, 12.0, 4.8]
+BOSS_TURNS is [1.0, 1.0, 1.6, 1.7, 2.2, 0.0, 0.0, 0.0, 0.0, 2.4]
+BOSS_GRIPS is [3.0, 3.0, 3.0, 3.0, 4.0, 4.0, 3.0, 3.0, 8.0, 4.0]
+
+# the numbers one kind has in one water
+define hunter_spec(kind, water) as:
+    if kind == LEVIATHAN:
+        return {"speeds": BOSS_SPEEDS, "turns": BOSS_TURNS, "grips": BOSS_GRIPS, "notice": BOSS_NOTICE, "windup": BOSS_WINDUP, "lunge": BOSS_LUNGE_TICKS, "tired": BOSS_TIRED, "feed": BOSS_TIRED, "bolt": BOSS_BOLT, "range": BOSS_RANGE, "facing": 0.3, "lead": 0.0, "lunges": BOSS_LUNGES, "sight": BOSS_SIGHT, "lose": 999.0, "cost": BOSS_COST, "tail": BOSS_BEAD_R, "drops": 2, "chase": 1000000}
+    local chase is CHASE_SPEED[water]
+    local s is {"speeds": [2.4, 4.6, 0.5, chase, chase * 0.75, LUNGE_SPEED, 0.8, 0.3, 11.0, 4.4], "turns": HUNTER_TURNS, "grips": HUNTER_GRIPS, "notice": NOTICE_TICKS, "windup": WINDUP_TICKS[water], "lunge": LUNGE_TICKS, "tired": TIRED_TICKS[water], "feed": FEED_TICKS, "bolt": BOLT_TICKS, "range": LUNGE_RANGE, "facing": LUNGE_FACING, "lead": AIM_LEAD[water], "lunges": LUNGES[water], "sight": SIGHT, "lose": LOSE_SIGHT, "cost": BITE_COST, "tail": HUNTER_R * TAIL_SPOT, "drops": 1, "chase": CHASE_TICKS}
+    if kind == ANGLER:
+        s.speeds[PATROL] is 0.0
+        s.speeds[WINDUP] is 0.0
+        s.windup is ANGLER_WINDUP
+        s.sight is ANGLER_RANGE
+    return s
+
+define new_hunter(game, kind, x, y) as:
+    local r is HUNTER_R
+    local hp is HUNTER_HP[game.water]
+    local count is 1
+    local gap is HUNTER_R * TAIL_BACK
+    if kind == LEVIATHAN:
+        hp is BOSS_HP
+        r is boss_radius of hp
+        count is BOSS_HP
+        gap is BOSS_GAP
+    local ang is rand_range_f of [0.0 - PI, PI]
+    local links is []
+    for i in range of count:
+        append of [links, [wrap_coord of [x - (cos of ang) * gap * (i + 1), WORLD_W], wrap_coord of [y - (sin of ang) * gap * (i + 1), WORLD_H]]]
+    game.next_id is game.next_id + 1
+    return {"id": game.next_id, "active": 1, "kind": kind, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": ang, "r": r, "hp": hp, "state": PATROL, "t": 0, "windup": 0, "lock": LOCK_TICKS, "openings": 0, "again": 0, "lunges": 0, "chased": 0, "rest": 0, "hit": 0, "sway": 0.0, "wander": ang, "stalking": 0, "prey": null, "lane_x": 0.0, "lane_y": 0.0, "links": links, "spec": hunter_spec of [kind, game.water]}
+
+define boss_radius(hp) as:
+    return 1.0 + 0.175 * hp
+
+# ---- moving ------------------------------------------------------------
+# turn towards an angle at so many radians a second, and swim that way
+define swim_towards(e, want, turn, speed, grip) as:
+    local ang is e.ang
+    local off is turn_of of (want - ang)
+    local most is turn * TICK
+    if off > most:
+        off is most
+    elif off < 0.0 - most:
+        off is 0.0 - most
+    ang is ang + off
+    if ang > PI:
+        ang is ang - TAU
+    elif ang < 0.0 - PI:
+        ang is ang + TAU
+    e.ang is ang
+    local k is grip * TICK
+    local vx is e.vx
+    local vy is e.vy
+    e.vx is vx + ((cos of ang) * speed - vx) * k
+    e.vy is vy + ((sin of ang) * speed - vy) * k
+
+# move, and let every link of the tail follow the one before it
+define drag_links(h) as:
+    local w is WORLD_W
+    local t is WORLD_H
+    local x is wrap_coord of [h.px + h.vx * TICK, w]
+    local y is wrap_coord of [h.py + h.vy * TICK, t]
+    h.px is x
+    h.py is y
+    local gap is h.r * TAIL_BACK
+    local loose is h.kind == LEVIATHAN
+    for q in h.links:
+        local dx is x - q[0]
+        if dx > w * 0.5:
+            dx is dx - w
+        elif dx < w * -0.5:
+            dx is dx + w
+        local dy is y - q[1]
+        if dy > t * 0.5:
+            dy is dy - t
+        elif dy < t * -0.5:
+            dy is dy + t
+        local d is sqrt of (dx * dx + dy * dy)
+        if d > 0.0001 and (d > gap or not loose):
+            x is wrap_coord of [x - dx / d * gap, w]
+            y is wrap_coord of [y - dy / d * gap, t]
+            q[0] is x
+            q[1] is y
+        else:
+            x is q[0]
+            y is q[1]
+        gap is BOSS_GAP
+
+# ---- what everyone can see ---------------------------------------------
+define is_open(h) as:
+    if h.state == WINDUP or h.state == LUNGE:
+        return 1
+    return 0
+
+# One open mouth at a time, whoever owns it: this is asked at the very moment
+# a mouth would open, so two can never open in the same tick.
+define any_open(game) as:
+    for h in game.hunters:
+        if (is_open of h) == 1:
+            return 1
+    return 0
+
+define is_hunting(h) as:
+    if h.state >= NOTICE and h.state <= BOLT and h.kind != ANGLER:
+        return 1
+    return 0
+
+# small enough to be swallowed whole by this cell
+define is_outgrown(h, c) as:
+    if h.r <= c.r * SWALLOW:
+        return 1
+    return 0
+
+# ---- the mind ----------------------------------------------------------
+define set_state(h, s) as:
+    h.state is s
+    h.t is 0
+
+# the hunt is over: everything gets a rest before the next one
+define end_hunt(game, h) as:
+    set_state of [h, PATROL]
+    h.stalking is 0
+    h.prey is null
+    if h.kind == ANGLER:
+        h.rest is ANGLER_REST
+        return null
+    game.calm is max of [game.calm, CALM_TICKS[game.water]]
+
+define nearest_cell(game, x, y) as:
+    local best is null
+    local near is 1e9
+    for c in game.cells:
+        local dx is torus_delta of [x, c.px, WORLD_W]
+        local dy is torus_delta of [y, c.py, WORLD_H]
+        local far is dx * dx + dy * dy
+        if far < near:
+            near is far
+            best is c
+    return best
+
+define open_mouth(game, h, ticks, lock) as:
+    set_state of [h, WINDUP]
+    h.windup is ticks
+    h.lock is lock
+    game.mouths is game.mouths + 1
+    h.openings is game.mouths
+    tell of [game, "windup", h.px, h.py, h.id]
+
+define after_rest(game, h) as:
+    if h.lunges >= h.spec.lunges or h.kind == ANGLER:
+        end_hunt of [game, h]
+    else:
+        set_state of [h, CHASE]
+
+# nobody to hunt just now: from bloom to bloom
+define _hunter_roams(game, h) as:
+    if h.t % 90 == 1:
+        local b is game.blooms[random_int of [0, BLOOMS - 1]]
+        h.wander is atan2 of [torus_delta of [h.py, b.py, WORLD_H], torus_delta of [h.px, b.px, WORLD_W]]
+    local s is h.spec
+    swim_towards of [h, h.wander, s.turns[PATROL], s.speeds[PATROL], s.grips[PATROL]]
+    drag_links of h
+
+define hunter_think(game, h) as:
+    h.t is h.t + 1
+    local s is h.spec
+    local st is h.state
+    if h.rest > 0:
+        h.rest is h.rest - 1
+    if st == PATROL and h.stalking == 0 and (h.kind == SNAPPER or h.kind == EEL):
+        h.prey is null
+        _hunter_roams of [game, h]
+        return null
+    if h.prey != null:
+        if h.prey.active == 0:
+            h.prey is null
+    local c is h.prey
+    if c == null:
+        c is nearest_cell of [game, h.px, h.py]
+        h.prey is c
+    local dx is torus_delta of [h.px, c.px, WORLD_W]
+    local dy is torus_delta of [h.py, c.py, WORLD_H]
+    local dist is sqrt of (dx * dx + dy * dy)
+    local want is atan2 of [dy, dx]
+    if st == PATROL:
+        if h.kind == ANGLER:
+            if h.rest <= 0 and dist < s.sight and (any_open of game) == 0:
+                h.ang is want
+                h.lunges is 0
+                h.again is 0
+                open_mouth of [game, h, s.windup, LOCK_TICKS]
+            want is h.ang
+        elif h.stalking == 1:
+            set_state of [h, STALK]
+        else:
+            h.prey is null
+    elif st == STALK:
+        if h.stalking == 0:
+            set_state of [h, PATROL]
+        elif dist < s.sight:
+            h.lunges is 0
+            h.chased is 0
+            h.again is 0
+            set_state of [h, NOTICE]
+            tell of [game, "notice", h.px, h.py, h.id]
+    elif st == NOTICE:
+        if h.t >= s.notice:
+            set_state of [h, CHASE]
+    elif st == CHASE:
+        h.chased is h.chased + 1
+        local off is turn_of of (want - h.ang)
+        if dist < s.range and off < s.facing and off > 0.0 - s.facing and (any_open of game) == 0:
+            open_mouth of [game, h, s.windup, LOCK_TICKS]
+        elif dist > s.lose or h.chased > s.chase:
+            end_hunt of [game, h]
+    elif st == WINDUP:
+        if h.t > h.windup - h.lock:
+            want is h.ang
+            if h.t == h.windup - h.lock + 1:
+                tell of [game, "lock", h.px, h.py, h.id]
+        elif h.again == 0 and s.lead > 0.0:
+            # aim where the prey will be, a share of the way
+            local soon is dist / LUNGE_SPEED * s.lead
+            want is atan2 of [dy + c.vy * soon, dx + c.vx * soon]
+        if h.t >= h.windup:
+            set_state of [h, LUNGE]
+            h.lane_x is cos of h.ang
+            h.lane_y is sin of h.ang
+            h.hit is 0
+            h.lunges is h.lunges + 1
+            tell of [game, "lunge", h.px, h.py, h.id]
+    elif st == LUNGE:
+        if h.t >= s.lunge:
+            if h.kind == EEL and h.again == 0:
+                h.again is 1
+                open_mouth of [game, h, EEL_SECOND_WINDUP, EEL_SECOND_LOCK]
+            else:
+                h.again is 0
+                set_state of [h, TIRED]
+                if h.hit == 0:
+                    tell of [game, "missed", h.px, h.py, h.id]
+    elif st == TIRED:
+        if h.t >= s.tired:
+            after_rest of [game, h]
+    elif st == FEED:
+        if h.t >= s.feed:
+            if game.water == 0:
+                h.lunges is s.lunges
+            after_rest of [game, h]
+    elif st == BOLT:
+        want is h.ang
+        if h.t >= s.bolt:
+            if h.kind == ANGLER:
+                end_hunt of [game, h]
+            else:
+                set_state of [h, CHASE]
+    elif st == FLEE:
+        if h.t % 18 == 0:
+            h.sway is rand_range_f of [-0.5, 0.5]
+        want is want + PI + h.sway
+    # the state may just have changed, so move by the one it is in now
+    st is h.state
+    if st == LUNGE:
+        h.vx is h.lane_x * s.speeds[LUNGE]
+        h.vy is h.lane_y * s.speeds[LUNGE]
+    else:
+        local turn is s.turns[st]
+        if st == WINDUP and h.again == 1:
+            turn is EEL_SECOND_TURN
+        swim_towards of [h, want, turn, s.speeds[st], s.grips[st]]
+    drag_links of h
+
+# ---- touching ----------------------------------------------------------
+define kill_hunter(game, h) as:
+    h.active is 0
+    spill_meat of [game, h.px, h.py, 3, MEAT_WORTH, 0]
+    game.calm is max of [game.calm, CALM_TICKS[game.water]]
+    game.spawn_wait is max of [game.spawn_wait, REPLACE_AFTER]
+    tell of [game, "killed", h.px, h.py, h.kind]
+
+# take hit points off a hunter; the leviathan loses a bead for each
+define wound_hunter(game, h, damage) as:
+    h.hp is max of [0, h.hp - damage]
+    if h.kind == LEVIATHAN:
+        loop while (len of h.links) > (max of [1, h.hp]):
+            h.links is h.links[:(len of h.links) - 1]
+        h.r is boss_radius of h.hp
+        if h.hp == 0:
+            h.r is 0.5
+            set_state of [h, FLEE]
+            tell of [game, "beaten", h.px, h.py, h.id]
+        return null
+    if h.hp == 0:
+        kill_hunter of [game, h]
+
+define hunter_touch(game, h, c) as:
+    local dx is torus_delta of [h.px, c.px, WORLD_W]
+    local dy is torus_delta of [h.py, c.py, WORLD_H]
+    local dist is sqrt of (dx * dx + dy * dy)
+    if dist > h.r + 2.0 and h.state != TIRED:
+        return null
+    if h.state == FLEE:
+        if dist >= c.r * MOUTH_SHARE + h.r:
+            return null
+        if h.kind == LEVIATHAN:
+            # the last mouthful is yours, not your sister's
+            if c.id == game.me.id:
+                h.active is 0
+                game.over is 1
+                game.won is 1
+                tell of [game, "won", h.px, h.py, c.id]
+        elif (is_outgrown of [h, c]) == 1:
+            h.active is 0
+            feed_cell of [game, c, OUTGROWN_WORTH]
+            tell of [game, "swallowed", h.px, h.py, h.kind]
+        return null
+    local reach is h.r + c.r * HURT_SHARE
+    if dist < reach:
+        local ahead is 1.0
+        if dist > 0.0001:
+            ahead is (dx * (cos of h.ang) + dy * (sin of h.ang)) / dist
+        if h.state == LUNGE and ahead > MOUTH_COS:
+            if c.safe <= 0:
+                h.hit is 1
+                if c.parts[SPIKES] > 0 and (cell_faces of [c, 0.0 - dx, 0.0 - dy, dist, MOUTH_COS]) == 1:
+                    # it breaks its teeth on you
+                    set_state of [h, TIRED]
+                    hurt_cell of [game, c, h.px, h.py, h.spec.cost * SPIKE_SHARE, KIND_NAMES[h.kind]]
+                    tell of [game, "spiked", h.px, h.py, h.id]
+                    wound_hunter of [game, h, c.parts[SPIKES]]
+                else:
+                    set_state of [h, FEED]
+                    hurt_cell of [game, c, h.px, h.py, h.spec.cost, KIND_NAMES[h.kind]]
+        elif dist > 0.0001:
+            c.px is wrap_coord of [h.px + dx / dist * reach, WORLD_W]
+            c.py is wrap_coord of [h.py + dy / dist * reach, WORLD_H]
+    if h.state != TIRED or c.bite_wait > 0 or h.active == 0:
+        return null
+    # a tired hunter's tail is soft
+    local tail is h.links[(len of h.links) - 1]
+    local tx is torus_delta of [c.px, tail[0], WORLD_W]
+    local ty is torus_delta of [c.py, tail[1], WORLD_H]
+    local far is sqrt of (tx * tx + ty * ty)
+    if far < h.spec.tail + c.r * TAIL_REACH and (cell_faces of [c, tx, ty, far, 0.26]) == 1:
+        c.bite_wait is 30
+        set_state of [h, BOLT]
+        spill_meat of [game, tail[0], tail[1], h.spec.drops, MEAT_WORTH, 0]
+        tell of [game, "tail_bitten", tail[0], tail[1], h.id]
+        wound_hunter of [game, h, bite_damage of c]
+
+define hunter_tick(game, h) as:
+    # one it could have hunted has outgrown it
+    if h.state != FLEE and (is_outgrown of [h, game.me]) == 1:
+        set_state of [h, FLEE]
+    hunter_think of [game, h]
+    for c in game.cells:
+        if h.active == 1 and c.active == 1:
+            hunter_touch of [game, h, c]
+    if h.state == FLEE and h.kind != LEVIATHAN and h.active == 1:
+        if (torus_dist of [game.me.px, game.me.py, h.px, h.py]) > 20.0:
+            h.active is 0
+
+# ---- the director ------------------------------------------------------
+# Decides when the next hunt starts and who comes. While `calm` runs, nobody
+# hunts: graze, be hunted, breathe.
+define direct_hunters(game) as:
+    local hunting is 0
+    local coming is 0
+    for h in game.hunters:
+        if h.kind == LEVIATHAN:
+            # it comes on its own account, beside one other hunter
+            if game.calm <= 0 and h.state == PATROL:
+                h.stalking is 1
+        elif h.state == STALK:
+            coming is 1
+            if game.calm > 0:
+                h.stalking is 0
+        else:
+            hunting is hunting + (is_hunting of h)
+    # they come one after the other, never two together
+    if game.calm > 0 or coming == 1 or hunting >= HUNTING_AT_ONCE[game.water]:
+        return null
+    local best is null
+    local near is 1e9
+    for h in game.hunters:
+        if h.state == PATROL and h.kind != ANGLER and h.kind != LEVIATHAN and h.rest <= 0:
+            local c is nearest_cell of [game, h.px, h.py]
+            local d is torus_dist of [c.px, c.py, h.px, h.py]
+            if d < near:
+                near is d
+                best is h
+    if best != null:
+        best.stalking is 1
+        best.prey is null
+
+define spawn_hunters(game) as:
+    if game.spawn_wait > 0:
+        game.spawn_wait is game.spawn_wait - 1
+        return null
+    local want is HUNTERS_IN[game.water]
+    local have is [0, 0, 0, 0]
+    for h in game.hunters:
+        if h.state != FLEE:
+            have[h.kind - 1] is have[h.kind - 1] + 1
+    for k in range of 3:
+        if have[k] < want[k] and game.spawn_wait <= 0:
+            local q is null
+            if k + 1 == ANGLER:
+                q is far_bloom_point of [game, 2.5]
+            if q == null:
+                q is far_point of game
+            append of [game.hunters, new_hunter of [game, k + 1, q[0], q[1]]]
+            game.spawn_wait is SPAWN_GAP

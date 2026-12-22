@@ -1,0 +1,175 @@
+# lint: allow-file E003 -- fragment of tidepool.eigs: the entry point load_file-binds the sibling modules first
+# ============================================================
+# Tidepool: how each creature is put together from its pictures
+# ============================================================
+# Every function takes screen pixels and plain values, so any screen can use
+# them: play, the title, the part cards. Nothing here reads the simulation.
+
+# baked radius of each family of pictures, in pixels
+SWIM_BAKED is 34.0
+HUNT_BAKED is 40.0
+GRAZ_BAKED is 18.0
+LEVI_BAKED is 84.0
+LINK_BAKED is 62.0
+TUBE_HALF is 15.0
+TUBE_HIGH is 44.0
+
+# ---- tails -------------------------------------------------------------
+# A tail is a chain that trails behind the body: it remembers where the body
+# was, so a turn runs down it. Points are offsets from the body's centre, in
+# whatever unit the caller moves in.
+TAIL_POINTS is 11
+define tail_new(r, ang, long) as:
+    local t is {"x": buffer of TAIL_POINTS, "y": buffer of TAIL_POINTS, "beat": 0.0, "effort": 0.0}
+    for i in range of TAIL_POINTS:
+        local s is 0.0 - r * (0.95 + long * i / (TAIL_POINTS - 1))
+        t.x[i] is (cos of ang) * s
+        t.y[i] is (sin of ang) * s
+    return t
+
+# One step: the body moved by dx, dy and now faces ang.
+define tail_step(t, dx, dy, ang, r, long, effort) as:
+    t.effort is t.effort + (effort - t.effort) * 0.12
+    t.beat is t.beat + 0.10 + 0.24 * t.effort
+    local xs is t.x
+    local ys is t.y
+    local step is r * long / (TAIL_POINTS - 1)
+    local ux is 0.0 - (cos of ang)
+    local uy is 0.0 - (sin of ang)
+    xs[0] is ux * r * 0.95
+    ys[0] is uy * r * 0.95
+    for k in range of (TAIL_POINTS - 1):
+        local i is k + 1
+        local ex is xs[i] - dx - xs[k]
+        local ey is ys[i] - dy - ys[k]
+        local l is max of [1.0e-6, sqrt of (ex * ex + ey * ey)]
+        # partly along the last piece: stiff near the body, loose at the tip
+        local stiff is 0.42 * (1.0 - k / TAIL_POINTS)
+        ex is ex / l * (1.0 - stiff) + ux * stiff
+        ey is ey / l * (1.0 - stiff) + uy * stiff
+        l is max of [1.0e-6, sqrt of (ex * ex + ey * ey)]
+        ux is ex / l
+        uy is ey / l
+        xs[i] is xs[k] + ux * step
+        ys[i] is ys[k] + uy * step
+
+# Draw it: `scale` turns the chain's unit into pixels, r is the body in pixels.
+define draw_tail(name, x, y, r, t, scale, thick, alpha) as:
+    local xs is t.x
+    local ys is t.y
+    local n is TAIL_POINTS
+    local px is buffer of n
+    local py is buffer of n
+    local swing is r * (0.10 + 0.24 * t.effort)
+    for i in range of n:
+        local a is max of [0, i - 1]
+        local b is min of [n - 1, i + 1]
+        local tx is xs[b] - xs[a]
+        local ty is ys[b] - ys[a]
+        local l is max of [1.0e-6, sqrt of (tx * tx + ty * ty)]
+        local q is i / (n - 1)
+        local w is swing * q * (sin of (t.beat - q * 4.4))
+        px[i] is x + xs[i] * scale - ty / l * w
+        py[i] is y + ys[i] * scale + tx / l * w
+    local i is n - 2
+    loop while i >= 0:
+        local dx is px[i] - px[i + 1]
+        local dy is py[i] - py[i + 1]
+        local q is (i + 0.5) / (n - 1)
+        local half is r * thick * (0.90 * (pow of [1.0 - q, 0.8]) + 0.13)
+        sprite_box of [name, (px[i] + px[i + 1]) * 0.5, (py[i] + py[i + 1]) * 0.5, (sqrt of (dx * dx + dy * dy)) * 1.55 + 2, max of [2.0, half * TUBE_HIGH / TUBE_HALF], atan2 of [dy, dx], alpha]
+        i is i - 1
+
+# ---- the swimmer and its kin -------------------------------------------
+# who is "me" or "kin"; look holds what it wears and what it is doing:
+#   fins spikes jaw filter jet   0 or more: has the part, drawn that strong
+#   gape 0..1, shut 1 with eyes closed, flash 0..1 lit white, alpha 0..255
+define draw_swimmer(who, x, y, r, ang, t, scale, look) as:
+    local k is r / SWIM_BAKED
+    local alpha is look.alpha
+    draw_tail of [f"{who}_tail", x, y, r, t, scale, 0.25, alpha]
+    if look.fins > 0:
+        local beat is 1.0 + (sin of (t.beat * 0.5)) * (0.5 + 0.5 * t.effort)
+        sprite of [f"{who}_fins{(min of [2, floor of (beat * 1.5)])}", x, y, k, ang, alpha]
+    if look.jet > 0:
+        sprite of ["part_jet", x, y, k, ang, alpha]
+    sprite of [f"{who}_body", x, y, k, ang, alpha]
+    if look.spikes > 0:
+        sprite of ["part_spikes", x, y, k, ang, alpha]
+    if look.filter > 0:
+        sprite of ["part_filter", x, y, k, ang, alpha]
+    if look.jaw > 0:
+        sprite of [f"part_jaw{(min of [2, floor of (look.gape * 3)])}", x, y, k, ang, alpha]
+    if look.shut == 1:
+        sprite of ["eyes_shut", x, y, k, ang, alpha]
+    else:
+        sprite of ["eyes_open", x, y, k, ang, alpha]
+    if look.flash > 0.0:
+        draw_blend_mode of "add"
+        sprite of [f"{who}_body", x, y, k, ang, floor of (255 * look.flash)]
+        sprite of [f"{who}_body", x, y, k, ang, floor of (255 * look.flash)]
+        draw_blend_mode of "alpha"
+
+# ---- hunters -----------------------------------------------------------
+# family "snap", "angl" or "eel"; gape 0..1, past a half the throat is lit;
+# tired 1 while it rests, with the soft spot on its tail alight
+# the stalk from a hunter to its soft spot: four pieces, thinner to the end
+define _draw_stalk(tube, x, y, r, ang, tail_x, tail_y, alpha) as:
+    local ax is x - (cos of ang) * r * 0.75
+    local ay is y - (sin of ang) * r * 0.75
+    local dx is ax - tail_x
+    local dy is ay - tail_y
+    local turn is atan2 of [dy, dx]
+    local long is (sqrt of (dx * dx + dy * dy)) * 0.25 * 1.6 + 2
+    for i in range of 4:
+        local q is (3.5 - i) / 4.0
+        local half is r * (0.16 + 0.30 * (1.0 - q))
+        sprite_box of [tube, ax - dx * q, ay - dy * q, long, half * TUBE_HIGH / TUBE_HALF, turn, alpha]
+
+define draw_hunter(family, x, y, r, ang, tail_x, tail_y, gape, tired, flash, alpha) as:
+    local k is r / HUNT_BAKED
+    local tube is "snap_tail"
+    if family == "eel":
+        tube is "eel_tail"
+    _draw_stalk of [tube, x, y, r, ang, tail_x, tail_y, alpha]
+    if tired == 1:
+        sprite of ["bead1", tail_x, tail_y, r * 0.42 / 14.0, 0, alpha]
+    else:
+        sprite of ["bead0", tail_x, tail_y, r * 0.30 / 14.0, 0, alpha]
+    local pic is f"{family}{(min of [3, floor of (gape * 3.99)])}"
+    if tired == 1 and family == "snap":
+        pic is "snap_tired"
+    sprite of [pic, x, y, k, ang, alpha]
+    if flash > 0.0:
+        draw_blend_mode of "add"
+        sprite of [pic, x, y, k, ang, floor of (255 * flash)]
+        draw_blend_mode of "alpha"
+
+# The same creature once you have outgrown it: green, because it is food.
+define draw_outgrown(family, x, y, r, ang, tail_x, tail_y, alpha) as:
+    _draw_stalk of ["fry_tail", x, y, r, ang, tail_x, tail_y, alpha]
+    sprite of ["fry_bead", tail_x, tail_y, r * 0.30 / 14.0, 0, alpha]
+    sprite of [f"fry_{family}", x, y, r / HUNT_BAKED, ang, alpha]
+
+define draw_grazer(x, y, r, ang, tick, alpha) as:
+    sprite of [f"graz{(floor of (tick / 9)) % 2}", x, y, r / GRAZ_BAKED, ang, alpha]
+
+# ---- the leviathan -----------------------------------------------------
+# links runs from the head backwards: [[x, y, r], ...] in pixels. awake 0..2.
+define draw_leviathan(x, y, r, ang, links, awake, alpha) as:
+    local i is (len of links) - 1
+    loop while i >= 0:
+        local p is links[i]
+        local ahead_x is x
+        local ahead_y is y
+        if i > 0:
+            ahead_x is links[i - 1][0]
+            ahead_y is links[i - 1][1]
+        sprite of ["levi_link", p[0], p[1], p[2] / LINK_BAKED, atan2 of [ahead_y - p[1], ahead_x - p[0]], alpha]
+        i is i - 1
+    sprite of [f"levi{awake}", x, y, r / LEVI_BAKED, ang, alpha]
+
+# ---- marks in the water ------------------------------------------------
+# the lane a lunge will take, from x, y towards ang
+define draw_lane(x, y, ang, long, half, alpha) as:
+    sprite_box of ["lane", x + (cos of ang) * long * 0.5, y + (sin of ang) * long * 0.5, long, half * 2.0 * 64 / 60, ang, alpha]

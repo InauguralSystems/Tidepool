@@ -1,0 +1,83 @@
+# lint: allow-file E003 -- fragment: the rules are loaded first by the entry point
+# ============================================================
+# Tidepool: what to tell a new player, and when
+# ============================================================
+# One sentence at a time, at the moment it is useful, until it has been used
+# or shown long enough. What has been learned is kept between runs.
+
+# The order is the priority: the first one that applies is shown.
+#   how long  ticks a hint may be shown in all before it counts as learned
+GUIDE is [{"id": "sweep", "text": "The leviathan is coming. Get out of its lane.", "ticks": 1200}, {"id": "lunge", "text": "That mouth lunges down its lane. SPACE dashes aside.", "ticks": 420}, {"id": "tail", "text": "It is tired. Bite the glowing tail.", "ticks": 600}, {"id": "outgrown", "text": "You have outgrown it. Now it is food.", "ticks": 300}, {"id": "divide", "text": "You are full. E divides you, and halves everything that hunts you.", "ticks": 900}, {"id": "boss", "text": "You are its size now. When it tires, bite its tail.", "ticks": 600}, {"id": "hunger", "text": "You are starving. Find green.", "ticks": 600}, {"id": "swim", "text": "WASD swims, or hold the left mouse button. Eat the green.", "ticks": 720}, {"id": "kin", "text": "Your daughter swims as you do. If you die, you go on as her.", "ticks": 300}]
+
+define new_guide(learned) as:
+    return {"used": {}, "learned": learned, "now": ""}
+
+define guide_learned(guide, id) as:
+    if not (list_contains of [guide.learned, id]):
+        append of [guide.learned, id]
+
+# does this hint fit what is happening?
+define _guide_applies(game, id) as:
+    local me is game.me
+    if id == "sweep":
+        return game.sweep != null
+    if id == "swim":
+        return game.water == 0 and me.ready == 0
+    if id == "divide":
+        return (may_divide of [game, me]) == 1
+    if id == "hunger":
+        return me.bar < 15.0
+    if id == "kin":
+        return (len of game.kin) > 0
+    for h in game.hunters:
+        local near is (torus_dist of [me.px, me.py, h.px, h.py]) < 9.0
+        if near and id == "lunge" and (is_open of h) == 1:
+            return true
+        if near and id == "tail" and h.state == TIRED:
+            return true
+        if near and id == "outgrown" and h.state == FLEE and h.kind != LEVIATHAN:
+            return true
+        if id == "boss" and h.kind == LEVIATHAN:
+            return true
+    return false
+
+# what happened this tick teaches some of them
+define _guide_listens(guide, game) as:
+    for e in game.events:
+        if e.what == "dash" and e.n == game.me.id and guide.now == "lunge":
+            guide_learned of [guide, "lunge"]
+        elif e.what == "tail_bitten":
+            guide_learned of [guide, "tail"]
+        elif e.what == "swallowed":
+            guide_learned of [guide, "outgrown"]
+        elif e.what == "divided":
+            guide_learned of [guide, "divide"]
+        elif e.what == "ate_plant" and guide.now == "swim":
+            local n is guide.used["ate"]
+            if n == null:
+                n is 0
+            dict_set of [guide.used, "ate", n + 1]
+            if n + 1 >= 5:
+                guide_learned of [guide, "swim"]
+
+# Once a tick. guide.now is the id of the hint to show, "" for none.
+define guide_tick(guide, game) as:
+    _guide_listens of [guide, game]
+    guide.now is ""
+    for g in GUIDE:
+        if not (list_contains of [guide.learned, g.id]):
+            if _guide_applies of [game, g.id]:
+                local n is guide.used[g.id]
+                if n == null:
+                    n is 0
+                dict_set of [guide.used, g.id, n + 1]
+                if n + 1 >= g.ticks:
+                    guide_learned of [guide, g.id]
+                guide.now is g.id
+                return null
+
+define guide_text(guide) as:
+    for g in GUIDE:
+        if g.id == guide.now:
+            return g.text
+    return ""

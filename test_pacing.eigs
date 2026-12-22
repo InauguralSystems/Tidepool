@@ -1,9 +1,9 @@
 # test: All pacing tests passed
-# Fixed-timestep catch-up arithmetic (#13) — sim_catchup in src/game.eigs.
+# Fixed-timestep catch-up arithmetic (#13) — sim_catchup in src/pacing.eigs.
 # The main loop's pacing depends on these invariants: one step per frame at
 # 60 fps, catch-up on slow frames, stall clamp + substep cap + debt drop.
 
-load_file of "src/game.eigs"
+load_file of "src/pacing.eigs"
 
 STEP is 1000.0 / 60.0
 fails is 0
@@ -64,3 +64,4 @@ if fails == 0:
     print of "All pacing tests passed"
 else:
     print of f"{fails} pacing tests FAILED"
+    exit of 1
