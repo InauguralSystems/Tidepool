@@ -106,10 +106,10 @@ define snd_lay(dur, parts) as:
             out[off + i] is out[off + i] + s[i] * g
     return out
 
-# Bring a sound to a loudness: the root mean square of its loudest twentieth
-# of a second after a gentle high-pass, because the ear (and a laptop speaker)
-# hardly hears the lowest notes. Never past full scale.
-define snd_level(s, loud) as:
+# How loud a sound is: the root mean square of its loudest twentieth of a
+# second after a gentle high-pass, because the ear (and a laptop speaker)
+# hardly hears the lowest notes. Returns that and the highest peak.
+define snd_loudness(s) as:
     local n is len of s
     local win is floor of (SND_RATE / 20)
     local best is 0.0
@@ -130,9 +130,14 @@ define snd_level(s, loud) as:
         if acc > best:
             best is acc
         i is i + win
-    if best <= 0.0 or peak <= 0.0:
+    return [sqrt of (best / win), peak]
+
+# Bring a sound to a loudness, but never past full scale.
+define snd_level(s, loud) as:
+    local now is snd_loudness of s
+    if now[0] <= 0.0 or now[1] <= 0.0:
         return s
-    return multiply of [s, (min of [loud / (sqrt of (best / win)), 0.95 / peak])]
+    return multiply of [s, (min of [loud / now[0], 0.95 / now[1]])]
 
 # Lean on a sound until its peaks round off. Low notes gain overtones that a
 # small speaker can play, so a growl stays a growl on a laptop.

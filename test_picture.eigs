@@ -1,0 +1,153 @@
+# test: All picture tests passed
+# What you see is what the rules do: from the moment an aim stops, the lane in
+# the water ends where the lunge will end, a ring lies where the sting will be,
+# and a run that is watched is the run it would have been unseen.
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+
+print of "=== Picture tests ==="
+draw_record_begin of null
+sprites_open of null
+cam_resize of [1024, 640]
+
+# where a picture was drawn: [middle x, middle y, width, height, angle]
+define drawn(name) as:
+    local out is []
+    for o in (draw_ops of null):
+        if o.op == "image" and o.a[0] == name:
+            append of [out, [o.a[1] + o.a[3] * 0.5, o.a[2] + o.a[4] * 0.5, o.a[3], o.a[4], o.a[6] / DEGREES]]
+    return out
+define draw_now(g) as:
+    draw_record_begin of null
+    view_draw of g
+define far_off(ax, ay, bx, by) as:
+    return (sqrt of ((ax - bx) * (ax - bx) + (ay - by) * (ay - by))) / _cam.k
+define tick_unhurt(g) as:
+    g.me.safe is 1000
+    game_tick of g
+
+# ---- lanes -------------------------------------------------------------
+# Every kind, from three distances, in the middle of its own chase: what is
+# drawn as the aim stops against where the mouth then goes.
+define check_lane(g, h) as:
+    local name is f"{KIND_NAMES[h.kind]}, lunge {h.again + 1}"
+    loop while h.state == WINDUP and h.t <= h.windup - h.lock:
+        tick_unhurt of g
+    draw_now of g
+    local lanes is drawn of "lane"
+    assert of [(len of lanes) == 1, f"{name}: an open mouth shows one lane"]
+    local lane is lanes[0]
+    local ex is (cos of lane[4]) * lane[2] * 0.5
+    local ey is (sin of lane[4]) * lane[2] * 0.5
+    # the picture has a margin of two pixels in 64
+    local wide is lane[3] * 60 / 64 / _cam.k
+    assert of [(abs of (wide - h.r * 2)) < 0.06, f"{name}: the lane is as wide as its mouth ({wide}, not {h.r * 2})"]
+    local x is 0.0
+    local y is 0.0
+    local head is 99.0
+    loop while h.state == WINDUP or h.state == LUNGE:
+        x is (screen_x of h.px) + (cos of h.ang) * h.r * _cam.k
+        y is (screen_y of h.py) + (sin of h.ang) * h.r * _cam.k
+        # how far beside the lane it ever is while it bites
+        if h.state == LUNGE:
+            local aside is ((screen_y of h.py) - lane[1]) * (cos of lane[4]) - ((screen_x of h.px) - lane[0]) * (sin of lane[4])
+            assert of [(abs of aside) / _cam.k < 0.1, f"{name}: it stays inside its lane"]
+        local again is h.again
+        tick_unhurt of g
+        if h.again != again:
+            break
+    assert of [(far_off of [lane[0] + ex, lane[1] + ey, x, y]) < 0.25, f"{name}: the lunge ends where the lane does ({far_off of [lane[0] + ex, lane[1] + ey, x, y]} units off)"]
+
+seen is 0
+for q in LUNGES_OF:
+    for dist in [3.0, 5.0, 8.0]:
+        g is empty_pool of (BOSS_WATER)
+        if q[0] != LEVIATHAN:
+            g.water is BOSS_WATER - 1
+        h is hunter_at of [g, q[0], dist, 0.6, PI, CHASE]
+        if q[0] == LEVIATHAN:
+            h.spec is LEVI_WAYS[q[1]]
+        for i in range of 20:
+            swim_towards of [h, PI, 2.0, h.spec.speeds[CHASE], 4.0]
+        h.lunges is 0
+        view_reset of g
+        open_mouth of [g, h, h.spec.windup, h.spec.lock]
+        check_lane of [g, h]
+        seen is seen + 1
+        if h.again == 1:
+            check_lane of [g, h]
+            seen is seen + 1
+assert of [seen == 3 * ((len of LUNGES_OF) + 2), f"every lunge, and the second of the two that have one ({seen})"]
+print of f"  {seen} lanes: ok"
+
+# ---- rings -------------------------------------------------------------
+g is empty_pool of 2
+h is hunter_at of [g, JELLY, 4.0, 0.0, PI, PATROL]
+for i in range of 40:
+    swim_towards of [h, PI, 2.0, h.spec.speeds[PATROL], 4.0]
+view_reset of g
+open_mouth of [g, h, h.spec.windup, h.spec.lock]
+tick_unhurt of g
+draw_now of g
+rings is drawn of "sting"
+assert of [(len of rings) == 1, "jelly: an open mouth shows one ring"]
+# its bright edge is painted STING_BAKED pixels from the middle
+assert of [(abs of (rings[0][2] / _sprites["sting"].w * STING_BAKED / _cam.k - h.spec.ring)) < 0.05, "jelly: the ring is as wide as the sting"]
+loop while h.state != LUNGE:
+    tick_unhurt of g
+assert of [(far_off of [rings[0][0], rings[0][1], screen_x of h.px, screen_y of h.py]) < 0.1, "jelly: and lies where it will sting"]
+print of "  rings: ok"
+
+# ---- nobody looking changes nothing ------------------------------------
+# The same pool twice: once as the program runs it, with the camera, the
+# particles, the story and a picture every tick, and once with the rules alone.
+define mark(g) as:
+    local line is f"{g.tick} {g.water} {g.me.px} {g.me.py} {g.me.bar} {g.calm} {len of g.meat}"
+    for h in g.hunters:
+        line is line + f" {h.px} {h.ang} {h.state}"
+    for k in g.kin:
+        line is line + f" {k.px} {k.bar}"
+    return line
+app is new_app of [72, blank_record of null, load_minds of null]
+app_resize of [1024, 640]
+app.pick is len of app.young
+app_start of [app, "brain"]
+marks is []
+unobserved:
+    for i in range of 5000:
+        held is app.stop > 0
+        app_tick of app
+        app.events is []
+        if i % 7 == 0:
+            draw_record_begin of null
+            app_draw of app
+        if not held and app.game.over == 0:
+            append of [marks, mark of app.game]
+g is new_game of [app.seed, 0]
+line is new_line of ((load_minds of null)[-1].w)
+mind is mind_of_line of line
+minds is {}
+soon is 0
+same is 0
+unobserved:
+    for i in range of (len of marks):
+        mind_pilot of [g, g.me, mind]
+        fly_daughters of [g, line, minds]
+        game_tick of g
+        if (mark of g) != marks[i]:
+            break
+        same is same + 1
+        for e in g.events:
+            if e.what == "divided":
+                soon is PART_AFTER
+        if soon > 0:
+            soon is soon - 1
+            if soon == 0:
+                loop while (choose_part of g) >= 0:
+                    _took is 1
+                g.offer is []
+assert of [same == (len of marks) and same > 2000, f"a watched run is the run itself ({same} of {len of marks} ticks alike)"]
+assert of [g.water > 0, "and it went on through a division"]
+print of f"  {same} ticks watched and unwatched, in {g.water + 1} waters: ok"
+
+print of "All picture tests passed"

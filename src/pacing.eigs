@@ -1,23 +1,29 @@
 # ============================================================
 # Tidepool: how many ticks to run for the time that has passed
 # ============================================================
-# Pure pacing arithmetic for the main loop's catch-up accumulator: given
-# the accumulator and the real elapsed ms since the last frame, return
-# [substeps_to_run, new_accumulator]. Elapsed is clamped (a stall must not
-# replay as a tick burst), substeps are capped (rendering must get a turn
-# on hardware that can't keep up), and when the cap is hit the remaining
-# debt is DROPPED — the sim slows rather than spiraling.
-define sim_catchup(accum, elapsed, step_ms, max_steps, stall_clamp) as:
-    local e is elapsed
-    if e < 0.0:
-        e is 0.0
-    if e > stall_clamp:
-        e is stall_clamp
-    local a is accum + e
-    local steps is 0
-    loop while a >= step_ms and steps < max_steps:
-        a is a - step_ms
+# Pure pacing arithmetic for the main loop. Given what is left over from the
+# frames before and the real elapsed ms since the last one, return
+# [steps to run, what is left over now].
+#
+# A frame gets as many steps as it was long, to the nearest step, and what it
+# was short or long by is remembered. Only when that has grown to three
+# quarters of a step is it made up for. So a screen that shows 60 pictures a
+# second moves the pool by exactly one step each time, however much the clock
+# jitters: no steps in one frame and two in the next is a stutter.
+#
+# Elapsed is clamped (a stall must not replay as a burst), steps are capped
+# (drawing must get a turn on hardware that cannot keep up), and when the cap
+# is hit the debt is dropped: the pool slows down rather than spiraling.
+define sim_catchup(left_over, elapsed, step_ms, max_steps, stall_clamp) as:
+    local e is max of [0.0, min of [elapsed, stall_clamp]]
+    local steps is round of (e / step_ms)
+    local rest is left_over + e - steps * step_ms
+    if rest > 0.75 * step_ms:
         steps is steps + 1
-    if a >= step_ms:
-        a is 0.0
-    return [steps, a]
+        rest is rest - step_ms
+    elif rest < -0.75 * step_ms and steps > 0:
+        steps is steps - 1
+        rest is rest + step_ms
+    if steps > max_steps:
+        return [max_steps, 0.0]
+    return [steps, rest]

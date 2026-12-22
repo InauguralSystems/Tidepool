@@ -1,0 +1,123 @@
+# lint: allow-file E003 -- fragment: src/all.eigs is loaded first by whoever uses this
+# lint: allow-file W001 -- read by the tests and the tools
+# Set up one moment of the game by hand: an empty pool, a hunter in it at a
+# chosen place in a chosen state, some food, and somebody who does or does not
+# get out of the way. For the tests and for tools/dodge_window.eigs.
+
+# A pool with nothing in it but you, in which nothing comes by itself.
+define empty_pool(water, depth is 0, seed is 5) as:
+    local g is new_game of [seed, depth]
+    g.water is water
+    for p in g.plants:
+        p.active is 0
+    g.grazers is []
+    g.hunters is []
+    g.shown is 1
+    g.calm is 100000
+    g.spawn_wait is 100000
+    g.sweep_wait is 100000
+    # far from every eddy
+    for b in g.blooms:
+        b.left is 0
+        b.px is wrap_coord of [g.me.px + 30.0, WORLD_W]
+        b.py is wrap_coord of [g.me.py + 22.0, WORLD_H]
+    g.me.ang is 0.0
+    return g
+
+# Where things are put is measured from you.
+define plant_at(g, i, dx, dy) as:
+    g.plants[i].active is 1
+    g.plants[i].px is wrap_coord of [g.me.px + dx, WORLD_W]
+    g.plants[i].py is wrap_coord of [g.me.py + dy, WORLD_H]
+
+define hunter_at(g, kind, dx, dy, ang, state) as:
+    local h is new_hunter of [g, kind, wrap_coord of [g.me.px + dx, WORLD_W], wrap_coord of [g.me.py + dy, WORLD_H]]
+    h.ang is ang
+    # its tail behind it
+    for i in range of (len of h.links):
+        h.links[i] is [wrap_coord of [h.px - (cos of ang) * 1.2 * (i + 1), WORLD_W], wrap_coord of [h.py - (sin of ang) * 1.2 * (i + 1), WORLD_H]]
+    h.state is state
+    h.lunges is 9
+    append of [g.hunters, h]
+    return h
+
+# Let time pass until something happens. Returns after how many ticks, or 0.
+define tick_until(g, ticks, what) as:
+    for t in range of ticks:
+        game_tick of g
+        for e in g.events:
+            if e.what == what:
+                return t + 1
+    return 0
+
+# ---- a lunge -----------------------------------------------------------
+# Every lunge there is: a kind, and for the leviathan which of its three ways.
+LUNGES_OF is [[SNAPPER, 0], [LANCER, 0], [ANGLER, 0], [EEL, 0], [SHARK, 0], [LEVIATHAN, 0], [LEVIATHAN, 1], [LEVIATHAN, 2]]
+
+# four distances at which it may open its mouth
+define distances(kind, way) as:
+    local s is HUNTER_SPECS[kind]
+    local nearest is s.r + 0.9
+    if kind == LEVIATHAN:
+        s is LEVI_WAYS[way]
+        nearest is (boss_radius of BOSS_HP) + 1.8
+    local from_ is max of [s.range * (1 - s.lurks), s.sight * s.lurks]
+    # but not from inside its own body
+    return [max of [from_ * share, nearest] for share in [0.5, 0.7, 0.85, 1.0]]
+
+# out of its lane by the nearer side
+define out_of_lane(me, h) as:
+    local aside is (torus_delta of [h.py, me.py, WORLD_H]) * (cos of h.ang) - (torus_delta of [h.px, me.px, WORLD_W]) * (sin of h.ang)
+    local side is 1.0
+    if aside < 0.0:
+        side is -1.0
+    steer of [me, 0.0 - (sin of h.ang) * side, (cos of h.ang) * side, 1.0]
+
+# A hunter opens its mouth at a full cell, the easiest to hit, which stands
+# still (moving 0), swims across (1) or swims away (2). The cell swims out of
+# the lane, dashes `late` ticks after the aim has stopped, and then goes for
+# the soft tail. With NEVER it does nothing at all.
+# Returns [bitten, whether it got to the tail in time].
+NEVER is 1000
+define lunged(kind, way, dist, moving, late, depth) as:
+    local g is empty_pool of [2, depth, 2]
+    local me is g.me
+    local h is hunter_at of [g, kind, 0.0 - dist, 0.0, 0.0, PATROL]
+    if kind == LEVIATHAN:
+        h.spec is LEVI_WAYS[way]
+    start_hunt of [h, me, 0]
+    h.lunges is 90
+    open_mouth of [g, h, h.spec.windup, h.spec.lock]
+    steer of [me, [0.0, 0.0, 1.0][moving], [0.0, 1.0, 0.0][moving], min of [1.0, moving]]
+    me.vx is me.wx * me.thr * CELL_SPEED
+    me.vy is me.wy * me.thr * CELL_SPEED
+    local mouth is 0
+    local dashed is 0
+    for t in range of 420:
+        me.bar is 99.0
+        if h.state == WINDUP and late < NEVER:
+            local now is h.t >= h.windup - h.lock + late
+            if h.openings != mouth:
+                dashed is 0
+            if h.openings != mouth or (now and dashed == 0):
+                out_of_lane of [me, h]
+            mouth is h.openings
+            if now and dashed == 0 and (can_dash of me) == 1:
+                me.dash is 1
+                dashed is 1
+        elif h.state == TIRED:
+            local tail is h.links[(len of h.links) - 1]
+            local tx is torus_delta of [me.px, tail[0], WORLD_W]
+            local ty is torus_delta of [me.py, tail[1], WORLD_H]
+            steer of [me, tx, ty, 1.0]
+            if tx * tx + ty * ty > 9.0:
+                me.dash is 1
+        game_tick of g
+        for e in g.events:
+            if e.what == "bitten":
+                return [1, 0]
+            if e.what == "tail_bitten":
+                return [0, 1]
+        if h.state == CHASE:
+            return [0, 0]
+    return [0, 0]

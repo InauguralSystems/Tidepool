@@ -31,26 +31,39 @@ make run      # play the game (needs the graphical binary + a display)
 ```
 
 Use the EigenScript revision pinned in `.devcontainer/Dockerfile`'s `EIGS_REF`
-to match CI. The renderer needs additive blending and alpha for lines and points.
+to match CI.
 
 ## Before you open a PR
 
 - `make lint` is clean and `make test` passes (CI enforces both).
-- Add or update a test in `test_regressions.eigs` for any game-logic change —
-  the renderer is headless-testable via the draw-list layer, so visual changes
-  can be asserted too (see the "headless render" section there).
+- A change of the rules comes with a test in `test_rules.eigs` that fails
+  without it. Whole screens can be tested too, without a window
+  (`test_screens.eigs`), and so can a whole session with keys and mouse
+  (`test_app.eigs`). A new test file enrols itself with a `# test:` line at its
+  top.
+- Not sure your test can fail? Add the fault to a list in `tools/faults/` and
+  run `make faults`.
+- `docs/DESIGN.md` says what the game promises its player. If your change breaks
+  one of the promises in section 10, change that file first and say why.
 - Keep the prevailing style: `snake_case`, 4-space indent, `UPPER_CASE`
-  constants in `src/constants.eigs`, sectioned files with header comments.
-- Read [CLAUDE.md](CLAUDE.md) — it documents the architecture, the design
-  priority order (AI > physics > gameplay > graphics), performance rules for
-  the `game_tick` hot path, and known gotchas.
+  constants, sectioned files with header comments, plain words.
+- Read [CLAUDE.md](CLAUDE.md) — it documents the architecture, the tools for
+  judging a change, the design priority order (AI > physics > gameplay >
+  graphics), performance rules for the `game_tick` hot path, and known gotchas.
+
+## Is it better?
+
+You can see a change without a monitor (`make moments`) and play it hundreds of
+times without hands: `make playtest` lets scripted players of different skill
+play whole runs, and `tools/compare_runs.eigs` says whether two sets of runs
+really differ. Say what you expect before you measure it.
 
 ## Gameplay vs. the AI
 
-Physics and gameplay changes alter the environment the neural policy learned
-in, so they invalidate a trained model. Sequence such work as **land the change
-→ retrain → evaluate**, so each step has a clean before/after. Don't bundle an
-unrelated environment change into an AI PR.
+Physics and gameplay changes alter the environment the mind learned in. Sequence
+such work as **land the change → evaluate (`eval_policy.eigs`) → retrain if it no
+longer passes → evaluate on fresh pools**, so each step has a clean
+before/after. Don't bundle an unrelated environment change into an AI PR.
 
 ## Found a language limitation?
 
@@ -60,5 +73,6 @@ to improve the language rather than work around it. Record it in
 
 ## Reporting bugs
 
-Open an issue with the steps to reproduce, the seed if relevant, and whether
-it's headless or graphical. For security concerns see [SECURITY.md](SECURITY.md).
+Open an issue with the steps to reproduce, the number of the pool if relevant
+(`eigenscript tidepool.eigs --seed N` swims in it again), and whether it's
+headless or graphical. For security concerns see [SECURITY.md](SECURITY.md).

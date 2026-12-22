@@ -183,7 +183,8 @@ define view_draw(game) as:
             local alpha is 90 + floor of (110 * h.t / h.windup)
             if h.t > h.windup - h.lock:
                 alpha is 255
-            draw_lane of [screen_x of h.px, screen_y of h.py, h.ang, (lunge_reach of h) * k + half, half, alpha]
+            local lane is lane_of of h
+            draw_lane of [screen_x of (h.px + lane[0]), screen_y of (h.py + lane[1]), h.ang, lane[2] * k, half, alpha]
     for q in game.clouds:
         # thick at first, and gone when it is used up
         local x is screen_x of q.px

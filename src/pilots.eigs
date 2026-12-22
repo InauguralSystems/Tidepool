@@ -179,15 +179,19 @@ define _script_wishes(game, c, mind) as:
                 if (roll of mind) > k.sees:
                     mind.delay is 999
             if since >= mind.delay:
+                # where it is, seen from where its lane begins
+                local lane is lane_of of th
+                local lx is dx - lane[0]
+                local ly is dy - lane[1]
                 if th.spec.ring > 0.0:
                     if (_leave_ring of [c, k, th, dx, dy, dist]) == 1:
                         return null
                 elif k.meets == 1 and c.parts[SPIKES] > 0:
                     steer of [c, 0.0 - dx, 0.0 - dy, 0.3]
                     return null
-                elif (leave_lane of [c, dx, dy, th.ang, th.r + 2.6]) == 1:
-                    local aside is dy * (cos of th.ang) - dx * (sin of th.ang)
-                    if k.dash == 1 and aside < th.r + 0.8 and aside > 0.0 - th.r - 0.8 and dist < (lunge_reach of th) + 2.0 and (can_dash of c) == 1:
+                elif (leave_lane of [c, lx, ly, th.ang, th.r + 2.6]) == 1:
+                    local aside is ly * (cos of th.ang) - lx * (sin of th.ang)
+                    if k.dash == 1 and aside < th.r + 0.8 and aside > 0.0 - th.r - 0.8 and dist < lane[2] + 1.0 and (can_dash of c) == 1:
                         c.dash is 1
                     return null
         elif th.state == TIRED and k.hunt == 1:

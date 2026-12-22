@@ -12,6 +12,7 @@
 #   --pairs N   pairs of lives for each step             (24)
 #   --procs N   programs that live them side by side     (4)
 #   --secs N    how long a life may last                 (60)
+#               (twice as long in the last water)
 #   --from F    begin with the numbers in this file; else with a guess
 #   --log F     write one line of CSV for each step
 #   --keep D    also save the mind after 0, 1, 3, 10, 30 and 100 steps in D
@@ -20,6 +21,9 @@ load_file of "src/all.eigs"
 
 SIGMA is 0.18
 RATE is 0.07
+# Nobody beats the leviathan in a minute, and a mind that never lives to see it
+# beaten learns to dodge it and eat.
+LAST_WATER_LONGER is 2
 
 define options(argv) as:
     local o is {"out": "assets/minds/mind.txt", "steps": 120, "pairs": 24, "procs": 4, "secs": 60, "seed": 1, "from": "", "log": "", "keep": "", "work": ""}
@@ -56,10 +60,14 @@ define live_share(o) as:
     for i in range of o.pairs:
         local seed is o.seed + i * o.procs
         local change is change_of of [seed, len of free]
+        local water is seed % WATERS
+        local secs is o.secs
+        if water == BOSS_WATER:
+            secs is secs * LAST_WATER_LONGER
         local worth is []
         for sign in [1.0, -1.0]:
             local m is new_mind_of of (changed of [w, free, change, sign])
-            local r is live of [(game, c) => mind_pilot of [game, c, m], seed, seed % WATERS, o.secs, (floor of (seed / WATERS)) % DEPTHS_LIVED]
+            local r is live of [(game, c) => mind_pilot of [game, c, m], seed, water, secs, (floor of (seed / WATERS)) % DEPTHS_LIVED]
             append of [worth, r.worth]
         append of [lines, f"{seed} {worth[0]} {worth[1]}"]
     print of (join of [lines, "\n"])

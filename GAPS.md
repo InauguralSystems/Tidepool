@@ -6,15 +6,51 @@ historical adoption ledger.
 
 ## Open
 
-None. Performance work that remains in Tidepool is application optimization,
-not a missing EigenScript capability.
+Each has an upstream issue with a small program that shows it. What the game
+does meanwhile is written down here, so it can be taken out again.
+
+### GAP-009: A scaled picture has hard pixel edges
+
+[EigenScript#3230](https://github.com/InauguralSystems/EigenScript/issues/3230).
+`gfx_image_draw` scales and turns at almost no cost, but with the nearest
+pixel, and a script cannot ask for more. SDL reads `SDL_RENDER_SCALE_QUALITY`
+from the environment, so `make run`, `tools/screenshot.sh` and
+`tools/moments.sh` set it to 1. Whoever starts the program by hand has to.
+
+### GAP-010: A script cannot make a picture with transparent pixels
+
+[EigenScript#3231](https://github.com/InauguralSystems/EigenScript/issues/3231).
+There is no way from a buffer of bytes to an image with alpha, so
+`tools/bake_art.eigs` writes PNG files (`tools/gfx_png.eigs`) and the game
+loads them.
+
+### GAP-011: The name of a function can make the whole program slow
+
+[EigenScript#3232](https://github.com/InauguralSystems/EigenScript/issues/3232).
+A function called `observe`, `classify`, `eval` or `state_at` switches off the
+fast path everywhere; the pool then runs about 16 times slower. None of ours is
+called that.
+
+### GAP-012: Filled polygons cost by the row
+
+[EigenScript#3233](https://github.com/InauguralSystems/EigenScript/issues/3233).
+`gfx_polygon` takes about 1 us for every pixel row, nearly all of it exact
+arithmetic, and an image under 1 us at any size. So creatures are pictures.
+
+### GAP-013: An assignment to a loaded file's name can be lost
+
+[EigenScript#3234](https://github.com/InauguralSystems/EigenScript/issues/3234).
+A function that assigns to a name which a `load_file`d file defined writes to
+nowhere, without a word, unless its own file assigns that name too. Everything
+that changes while the game runs is kept in dictionaries (`_cam`, `_view`,
+`_ui`).
 
 ## Resolved
 
 ### GAP-001: Frequency sweep
 
 Resolved by EigenScript's `audio_sweep` builtin (shipped by 2026-06-11).
-Tidepool's `generate_sweep` now adds only its game-specific decay envelope.
+Tidepool has not needed it since its sounds are made in `src/synth.eigs`.
 
 ### GAP-002: Infinite audio loop
 
@@ -25,16 +61,16 @@ returned channel id.
 ### GAP-003: Per-channel volume control
 
 Resolved by [EigenScript PR #375](https://github.com/InauguralSystems/EigenScript/pull/375)
-(2026-07-03). Tidepool retains a danger-loop channel, adjusts it with
-`audio_volume`, and stops it with `audio_stop` when danger clears.
+(2026-07-03). Tidepool keeps the channel of the heartbeat, makes it louder the
+nearer an open mouth is with `audio_volume`, and stops it with `audio_stop`.
 
 ### GAP-004: Inner-loop function-call performance
 
 Resolved upstream by the bytecode/copy-and-patch JIT in EigenScript v0.12.0
 and the `nearest_in_range` / `nearest_in_range_all` builtins. The modernization
 audit measured one representative `torus_dist_sq` call as 63,798 fewer
-Cachegrind instructions than its manual inline form. Remaining inline sites
-are Tidepool performance choices to measure independently, not language gaps.
+Cachegrind instructions than its manual inline form. The hunters find their
+prey with `nearest_in_range`.
 
 ### GAP-005: Non-blocking channel receive
 
@@ -45,7 +81,8 @@ workaround.
 ### GAP-006: Spawn arguments
 
 Resolved by EigenScript commit `5a857d0`. `spawn of [fn, args...]` passes
-positional arguments; Tidepool has no remaining `spawn` workaround.
+positional arguments; the trainer, the evaluation and the playtests share out
+their pools with it.
 
 ### GAP-007: Streamed music playback
 

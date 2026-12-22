@@ -1,0 +1,60 @@
+# Every sound of the game as a WAV file, to listen to or to look at.
+#
+#   eigenscript tools/sounds.eigs FOLDER [name ...]
+#
+# The sounds have no files of their own: src/synth.eigs builds them when the
+# game starts. This also prints how long each is, how loud its loudest moment
+# is (the measure that src/synth.eigs brings each to) and how long it took to
+# build.
+load_file of "src/synth.eigs"
+
+define _le(out, v, bytes) as:
+    for i in range of bytes:
+        append of [out, (v >> (8 * i)) & 255]
+
+define wav_bytes(s, rate) as:
+    local n is len of s
+    local out is [82, 73, 70, 70]
+    _le of [out, 36 + n * 2, 4]
+    for b in [87, 65, 86, 69, 102, 109, 116, 32]:
+        append of [out, b]
+    _le of [out, 16, 4]
+    # plain samples, one channel, 16 bits
+    _le of [out, 1, 2]
+    _le of [out, 1, 2]
+    _le of [out, rate, 4]
+    _le of [out, rate * 2, 4]
+    _le of [out, 2, 2]
+    _le of [out, 16, 2]
+    for b in [100, 97, 116, 97]:
+        append of [out, b]
+    _le of [out, n * 2, 4]
+    for i in range of n:
+        local v is floor of (s[i] * 32767.0 + 0.5)
+        if v < 0:
+            v is v + 65536
+        append of [out, v & 255]
+        append of [out, (v >> 8) & 255]
+    return out
+
+argv is args of null
+if (len of argv) == 0:
+    print of "usage: sounds.eigs FOLDER [name ...]"
+    exit of 2
+folder is argv[0]
+wanted is argv[1:]
+if (len of wanted) == 0:
+    wanted is sound_names of null
+if (exec_capture of (["mkdir", "-p", folder]))[0] != 0:
+    print of f"sounds: cannot make {folder}"
+    exit of 2
+for name in wanted:
+    if not (list_contains of [sound_names of null, name]):
+        print of f"sounds: none is called {name}; there are {join of [sound_names of null, ", "]}"
+        exit of 2
+    t0 is monotonic_ns of null
+    s is build_sound of name
+    ms is round of (((monotonic_ns of null) - t0) / 1000000)
+    write_bytes of [f"{folder}/{name}.wav", wav_bytes of [s, SND_RATE]]
+    print of f"{name}: {(round of (100 * (len of s) / SND_RATE)) / 100} s, loudness {(round of (1000 * (snd_loudness of s)[0])) / 1000}, {ms} ms"
+print of f"{len of wanted} sounds in {folder}"

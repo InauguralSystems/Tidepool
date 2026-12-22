@@ -1,86 +1,69 @@
 ---
 paths:
-  - "src/neural.eigs"
+  - "src/mind.eigs"
+  - "src/habits.eigs"
+  - "src/lives.eigs"
   - "train.eigs"
   - "eval_policy.eigs"
-  - "test_obs_stack.eigs"
-  - "models/**"
+  - "test_mind.eigs"
+  - "tools/lessons.eigs"
+  - "assets/minds/**"
 ---
 
-# Neural policy, DQN trainer, and evaluation
+# The mind: senses, breeding it, judging it
 
-- **Neural policy** (`src/neural.eigs`): obs is 107 features (player
-  state, nearest food/threat/meat, a 9×9 egocentric grid, global
-  summary), stacked over 4 frames + 5 aux = **433 inputs** →
-  MLP(64→32→**6 actions**). Actions: 0=none,1=thrust,2=left,3=right,
-  4=brake,**5=evolve**. The 5th aux feature is the evolve-eligibility flag
-  (`game.evolve_ready`), so the policy can perceive when evolving is
-  available and learn to time it. Movement + the evolve decision are
-  learned; **mutation-buying stays auto-piloted** (`autopilot_buy_mutation`
-  is still called for the policy each step). **Weights/obs are shaped flat
-  buffers** (`buffer of [r, c]`), so matmul/add/relu run on the flat `double[]`
-  with no per-call nested-list flatten (requires EigenScript #275); the forward
-  source is unchanged, byte-identical to the old nested-list form.
-- **DQN trainer** (`train.eigs`): epsilon-greedy with an *adaptive*
-  schedule (anneals start→end over ~60% of the run so the greedy policy
-  is actually exploited), target network, circular replay buffer, manual
-  backprop with gradient clipping. Reward in `compute_reward`: +10 per
-  food, **+5 per tier advanced (evolve)**, −20 on death, +0.01 survival,
-  plus **dense shaping** (±0.5 for closing/opening distance to the nearest
-  food) — without the shaping the signal is too sparse to learn from. The
-  death penalty for the harsher world a new tier summons is the
-  counter-pressure that makes *when* to evolve a real decision. Trains on a
-  denser 40×20 world (`tick_limit` 1000 so an episode can contain
-  eat→evolve→harder-world cycles).
-- **Checkpointing / resume (hardened for off-box runs):** `save_policy`
-  writes atomically (tmp + `rename`) so a crash can never corrupt
-  `models/policy.txt`, and serializes in O(n) via `join` (~0.2s vs the old
-  O(n²) ~36s). The saved policy is the *best* avg-score checkpoint, not the
-  final (DQN degrades late). `--resume` reloads the best weights **and**
-  `models/train_state.txt` (global episode + best-score bar), continues the
-  episode numbering, and **appends** to the learning curve instead of
-  clobbering it — so a chained multi-run effort reads as one curve. (The
-  replay buffer is not checkpointed; it refills. Pre-6-action policies are
-  incompatible — retrain from scratch.)
-- **Learning curve:** `models/train_log.csv` logs per 50-ep block
-  `ep,avg_score,avg_len,mean_tier,loss,mean_q,epsilon`. **`mean_tier` is the
-  headline signal** — tier only rises (one step per evolve), so mean tier ==
-  mean evolves/episode; watch it to see whether the policy is actually
-  learning to use the evolve action.
-- **Eval:** `eval_policy.eigs` reports score as **mean ± 95% CI** (over
-  `--seeds` seeds) for trained vs the autopilot (a strong baseline that
-  evolves eagerly when eligible) vs random, on the 40×20 world, so a gap can
-  be read as real or within noise. Also reports survival rate and avg tier.
+- **What it is** (`src/mind.eigs`): ten times a second a cell looks in sixteen
+  directions, senses the same few things in each (`S_*`, `SENSE_NAMES`), and
+  gives every direction one score for swimming there and one for dashing there.
+  It goes to the best. One layer, the same weights for all directions: a table
+  of `SENSES` rows and two columns. Turning the pool turns its wishes with it
+  (`test_mind.eigs`).
+- **It senses what a player sees**, and the lane comes from the same `lane_of`
+  the picture is drawn from. A new danger needs a sense here and a picture in
+  `src/view.eigs`, or one of them is blind to it.
+- **How it is bred** (`train.eigs`): evolution strategies. Change all free
+  numbers (`mind_free`) at random, let the change and its mirror image live in
+  the same pool, move towards what lived better. No replay buffer, no gradient
+  through the game, no reward shaping. Workers are programs of their own; the
+  numbers of a pool are above 1,000,000.
+- **What a life is worth** (`src/lives.eigs`) is one definition for the trainer
+  and the evaluation. The dead hold nothing, so it never pays to die rich
+  (#88). Change it and every earlier number is void: say so where you publish
+  one.
+- **How it is judged** (`eval_policy.eigs`): one cell alone, in all five waters
+  and the first `DEPTHS_LIVED` pools, against a script from `SKILLS` in the
+  same pools; the gain in percent with a 95% interval. The program exits 1 if a
+  mind does not pass. Judge on pools below 1,000,000 that nobody chose a number
+  on, and give more than one training seed.
+- **What a line learns from you** (`src/habits.eigs`) lies on top: five habits,
+  moved while you swim. They are silent in the lane of an open mouth, so no
+  teacher can take away what keeps a daughter alive (`test_mind.eigs`).
+- **What ships** is `assets/minds/`: `mind.txt` and three younger ones that the
+  "Watch" screen swaps in. They are text: how many lives it took, then a line
+  for each sense. Results are in `docs/MEASURED.md`, never in a comment.
 
-## Commands (flags aren't guessable from the Makefile)
+## Commands
 
 ```bash
-EIG=/path/to/EigenScript/src/eigenscript   # or: make build, then ../EigenScript/src/eigenscript
+EIG=../EigenScript/src/eigenscript
 
-# Train the DQN policy (writes models/policy.txt):
-$EIG train.eigs --episodes 800 --seed 42
-
-# Continue from the saved policy (chain toward convergence — real
-# convergence needs many thousands of episodes, not hundreds):
-$EIG train.eigs --episodes 800 --resume --eps-start 0.4
-
-# Evaluate trained vs hand-coded autopilot vs random (same 40x20 world the
-# trainer uses, so the comparison is apples-to-apples):
-$EIG eval_policy.eigs --seeds 20 --ticks 1000
+$EIG train.eigs --steps 120 --seed 1 --out mind.txt --log curve.csv --keep DIR
+$EIG train.eigs --from mind.txt --steps 40          # go on from a mind
+$EIG eval_policy.eigs --minds a.txt,b.txt,c.txt     # judge several at once
+$EIG eval_policy.eigs --minds a.txt --against expert --pools 100
+$EIG tools/lessons.eigs                             # does a line learn from its player?
+make faults FAULTS=mind                             # can the tests of the mind fail?
 ```
 
-## Gotchas
+## When you change something
 
-- **Judge policies on the 40×20 world, not the default game world.** Score
-  density depends on world size: on the big 60×30 world even the autopilot
-  eats <1 food per episode and deaths are rare, so it's a poor training/eval
-  signal. On 40×20 autopilot (~3.8) clearly beats random (~1.3) and deaths
-  happen — that's the signal the AI learns from.
-- DQN training is noisy and slow on interpreted EigenScript (~3 s/episode on
-  this host). 800 episodes is a proof-of-life snapshot, not convergence;
-  expect to chain `--resume` runs across many thousands.
-- **Ephemeral container**: anything not committed (including trained
-  `models/policy.txt`) is lost when it's reclaimed. To persist a long
-  training effort, commit milestone policies with `git add -f`.
-- When physics/gameplay change, the policy must be retrained — those edits
-  alter the environment it learned in.
+- **A rule changed**: the mind lives in another world now. Land the rule, run
+  `eval_policy.eigs`, breed again if it no longer passes, evaluate on fresh
+  pools, and only then publish a number.
+- **A sense was added or removed**: old minds do not load (the reader compares
+  the names), so breed all of them again.
+- Looking for why it plays badly, count first what it was offered and what it
+  took (`tools/what_if.eigs`, `tools/playtest.eigs`): a life too short to
+  contain a win cannot teach winning, whatever the learning does.
+- The deep Q-network that was here before is in the history at `53410e7`. The
+  baseline of #79 is pinned to that commit and does not use this trainer.

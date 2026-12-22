@@ -175,6 +175,28 @@ define is_hunting(h) as:
 define lunge_reach(h) as:
     return h.spec.speeds[LUNGE] * h.spec.lunge * TICK
 
+# Where it will be when its lunge begins, measured from where it is now. It
+# keeps swimming until then, and an older speed dies away on the way.
+define _lunges_from(h) as:
+    local ticks is h.windup - h.t - 1
+    if h.state != WINDUP or ticks <= 0:
+        return [0.0, 0.0]
+    local s is h.spec
+    local keeps is 1.0 - s.grips[WINDUP] * TICK
+    local slide is keeps * (1.0 - (pow of [keeps, ticks])) / (1.0 - keeps)
+    local wx is (cos of h.ang) * s.speeds[WINDUP]
+    local wy is (sin of h.ang) * s.speeds[WINDUP]
+    return [(wx * ticks + (h.vx - wx) * slide) * TICK, (wy * ticks + (h.vy - wy) * slide) * TICK]
+
+# The lane of its open mouth: where it begins, beside the hunter, and how far
+# it is from there to the tip of the mouth when the lunge is over.
+define lane_of(h) as:
+    local go is _lunges_from of h
+    local fx is cos of h.ang
+    local fy is sin of h.ang
+    local along is go[0] * fx + go[1] * fy
+    return [go[0] - along * fx, go[1] - along * fy, along + (lunge_reach of h) + h.r]
+
 # ---- the states --------------------------------------------------------
 define set_state(h, s) as:
     h.state is s

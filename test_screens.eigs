@@ -54,7 +54,7 @@ define long_record() as:
 
 # one app for all moments: staging one begins a new run in it
 define every_moment(size) as:
-    local app is new_app of [20, blank_record of null, load_minds of null]
+    local app is new_app of [22, blank_record of null, load_minds of null]
     app_resize of [size[0], size[1]]
     for m in MOMENTS:
         app.record is blank_record of null
@@ -63,7 +63,7 @@ define every_moment(size) as:
         look of [app, m[0], size]
 
 define every_card(size) as:
-    local app is new_app of [5, long_record of null, load_minds of null]
+    local app is new_app of [7, long_record of null, load_minds of null]
     app_resize of [size[0], size[1]]
     app_goto of [app, "title"]
     look of [app, "title with a long record", size]

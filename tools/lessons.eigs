@@ -1,0 +1,131 @@
+# Does your line learn from you?
+#
+#   eigenscript tools/lessons.eigs
+#
+#   --minds F      the trained mind the lines begin with   (assets/minds/mind.txt)
+#   --secs N       how long each teacher plays, in seconds                    (60)
+#   --times N      how often all of it is repeated with other pools           (12)
+#   --first N      number of the first pool                               (510001)
+#   --procs N      programs side by side                                       (4)
+#
+# Four scripted players of different temperament each teach a line that knows
+# nothing yet. Then every one of them plays pools that no line has seen, and
+# ten times a second all lines are asked which way they would have gone. The
+# table says how often that was the player's way, or the sixteenth beside it:
+# for a line that was taught nothing, and for the lines of all four.
+#
+# A line passes for its teacher if it agrees with it at least 10 points more
+# often than the untaught one, at the lower end of a 95% interval. With a
+# teacher who plays like the trained mind already there is little to learn.
+load_file of "src/all.eigs"
+load_file of "tools/run_stats.eigs"
+
+TEACHERS is ["gentle", "fierce", "reckless", "steady"]
+
+define options(argv) as:
+    local o is {"minds": "assets/minds/mind.txt", "secs": 60, "times": 12, "first": 510001, "procs": 4, "work": -1}
+    local i is 0
+    loop while i < (len of argv):
+        local name is (argv[i])[2:]
+        if not (has_key of [o, name]) or i + 1 >= (len of argv):
+            print of f"lessons: cannot read {argv[i]}; the options are at the top of tools/lessons.eigs"
+            exit of 2
+        if (type of o[name]) == "str":
+            o[name] is argv[i + 1]
+        else:
+            o[name] is floor of (num of argv[i + 1])
+        i is i + 2
+    return o
+
+# Let a script play, alone, and call `asked` with what it sees and where it
+# goes, ten times a second.
+define plays(skill, seed, water, seconds, asked) as:
+    local g is new_game of seed
+    begin_in of [g, water]
+    local p is new_pilot of [skill, seed]
+    local dashed is 0
+    loop while g.tick < seconds * 60 and g.over == 0:
+        script_pilot of [g, g.me, p]
+        if g.me.dash == 1:
+            dashed is 1
+        if g.tick % THINK_EVERY == 0:
+            asked of [sense of [g, g.me], g.me.wx, g.me.wy, dashed]
+            dashed is 0
+        game_tick of g
+        if (len of g.offer) > 0:
+            choose_part of g
+            g.offer is []
+            _alone of g
+
+# would this line have gone the same way, to a sixteenth?
+define same_way(line, x, wx, wy) as:
+    local s is matmul of [x, line.w]
+    s is add of [s, multiply of [matmul of [x, line.own], calm_of of x]]
+    local best is 0
+    for k in range of WAYS:
+        if s[k * 2] > s[best * 2]:
+            best is k
+    local near is (floor of ((atan2 of [wy, wx]) / WAY_ARC + 0.5)) % WAYS
+    local off is (best - near + WAYS) % WAYS
+    if off <= 1 or off == WAYS - 1:
+        return 1
+    return 0
+
+# One repetition: "player share-untaught share-of-line-0 ..." for each player.
+define once(w, seed, seconds) as:
+    local lines is [new_line of w]
+    for q in range of (len of TEACHERS):
+        local line is new_line of w
+        # a third of the time in each of the first three waters
+        for water in range of 3:
+            plays of [SKILLS[TEACHERS[q]], seed + 10 * q + water, water, seconds / 3.0, (x, wx, wy, dashed) => lesson of [line, x, wx, wy, dashed]]
+        append of [lines, line]
+    local out is []
+    for q in range of (len of TEACHERS):
+        local n is [0]
+        local same is [0 for line in lines]
+        define asked(x, wx, wy, _dashed) as:
+            n[0] is n[0] + 1
+            for i in range of (len of lines):
+                same[i] is same[i] + (same_way of [lines[i], x, wx, wy])
+        for water in range of 3:
+            plays of [SKILLS[TEACHERS[q]], seed + 50 + 10 * q + water, water, 20, asked]
+        append of [out, f"{q} {join of [[f"{v / (max of [1, n[0]])}" for v in same], " "]}"]
+    return out
+
+define hire(command) as:
+    return exec_capture of (command)
+
+o is options of (args of null)
+if o.work >= 0:
+    w is (mind_from_text of (read_text of o.minds)).w
+    lines is []
+    for i in range of o.times:
+        if i % o.procs == o.work:
+            for l in (once of [w, o.first + 100 * i, o.secs]):
+                append of [lines, l]
+    print of (join of [lines, "\n"])
+else:
+    seed_random of 1
+    hands is []
+    for p in range of o.procs:
+        append of [hands, spawn of [hire, [exe_path of null, "tools/lessons.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--minds", o.minds, "--secs", f"{o.secs}", "--times", f"{o.times}", "--first", f"{o.first}"]]]
+    rows is []
+    for h in hands:
+        r is thread_join of h
+        if r[0] != 0:
+            print of f"lessons: a worker failed: {r[1]}"
+            exit of 1
+        for l in (split of [trim of r[1], "\n"]):
+            if l != "":
+                append of [rows, [num of v for v in (split of [l, " "])]]
+    print of f"how often a line would go the way the player goes, after {o.secs} s of lessons"
+    print of ((_pad of ["player", 10, false]) + (_pad of ["untaught", 10, true]) + (join of [[_pad of [f"{t}'s", 12, true] for t in TEACHERS], ""]) + "   its own line gains")
+    for q in range of (len of TEACHERS):
+        mine is [r for r in rows if r[0] == q]
+        text is _pad of [TEACHERS[q], 10, false]
+        for k in range of ((len of TEACHERS) + 1):
+            text is text + (_pad of [f"{round of (100 * (sum of [r[k + 1] for r in mine]) / (len of mine))}%", [10, 12][min of [k, 1]], true])
+        gains is [100 * (r[q + 2] - r[1]) for r in mine]
+        ci is mean_interval of (gains)
+        print of (text + f"   {round of ((sum of gains) / (len of gains))} points ({round of ci[0]} .. {round of ci[1]})")

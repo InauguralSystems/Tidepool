@@ -2,35 +2,9 @@
 # The mind of a cell and what it learns from you: the same whichever way the
 # pool is turned, readable as text, quick to leave a lane, and hard to ruin.
 load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
 
 print of "=== Mind tests ==="
-
-# a pool with nothing in it but you
-define empty_pool(seed) as:
-    local g is new_game of seed
-    for p in g.plants:
-        p.active is 0
-    for b in g.blooms:
-        b.left is 0
-    g.grazers is []
-    g.hunters is []
-    g.me.ang is 0.0
-    return g
-
-define plant_at(g, i, dx, dy) as:
-    g.plants[i].active is 1
-    g.plants[i].px is wrap_coord of [g.me.px + dx, WORLD_W]
-    g.plants[i].py is wrap_coord of [g.me.py + dy, WORLD_H]
-
-define hunter_at(g, dx, dy, ang, state, t) as:
-    local h is new_hunter of [g, SNAPPER, wrap_coord of [g.me.px + dx, WORLD_W], wrap_coord of [g.me.py + dy, WORLD_H]]
-    h.ang is ang
-    h.links is [[wrap_coord of [h.px - (cos of ang) * 1.2, WORLD_W], wrap_coord of [h.py - (sin of ang) * 1.2, WORLD_H]]]
-    h.state is state
-    h.t is t
-    h.windup is 30
-    append of [g.hunters, h]
-    return h
 
 define wants(g, w) as:
     local x is sense of [g, g.me]
@@ -42,7 +16,7 @@ shipped is minds[(len of minds) - 1].w
 # 1. turn the whole pool by a sixteenth of a circle, and the wishes turn too
 define scene(turned) as:
     local a is turned * WAY_ARC
-    local g is empty_pool of 7
+    local g is empty_pool of [0, 0, 7]
     g.me.ang is turn_of of (0.4 + a)
     g.me.vx is 3.0 * (cos of (0.4 + a))
     g.me.vy is 3.0 * (sin of (0.4 + a))
@@ -53,8 +27,10 @@ define scene(turned) as:
     g.blooms[0].px is g.me.px + 5.0 * (cos of (1.0 + a))
     g.blooms[0].py is g.me.py + 5.0 * (sin of (1.0 + a))
     g.blooms[0].left is 5
-    hunter_at of [g, 4.0 * (cos of (2.6 + a)), 4.0 * (sin of (2.6 + a)), turn_of of (2.6 + a + PI), WINDUP, 12]
-    hunter_at of [g, 6.0 * (cos of (-1.2 + a)), 6.0 * (sin of (-1.2 + a)), 0.7 + a, CHASE, 5]
+    local h is hunter_at of [g, SNAPPER, 4.0 * (cos of (2.6 + a)), 4.0 * (sin of (2.6 + a)), turn_of of (2.6 + a + PI), WINDUP]
+    h.t is 12
+    h.windup is 30
+    hunter_at of [g, SNAPPER, 6.0 * (cos of (-1.2 + a)), 6.0 * (sin of (-1.2 + a)), 0.7 + a, CHASE]
     return wants of [g, shipped]
 still is scene of 0
 for turned in [1, 5, 11]:
@@ -87,15 +63,11 @@ print of "  text: ok"
 # 3. every kind of hunter opens its mouth at a cell: the shipped mind is out of
 # the way before it lunges, and one that lies still (mind null) never is
 define bitten_by(seed, kind, mind, bait) as:
-    local g is empty_pool of seed
-    g.water is 1
-    g.spawn_wait is 100000
+    local g is empty_pool of [1, 0, seed]
     local s is HUNTER_SPECS[kind]
     local a is (seed % 16) * 0.39
     local away is (max of [s.range * (1 - s.lurks), s.sight * s.lurks]) * (0.6 + 0.1 * (seed % 5))
-    local h is hunter_at of [g, 0.0 - away * (cos of a), 0.0 - away * (sin of a), a, CHASE, 0]
-    h.kind is kind
-    h.spec is s
+    local h is hunter_at of [g, kind, 0.0 - away * (cos of a), 0.0 - away * (sin of a), a, CHASE]
     for i in range of bait:
         # a meal between the two, and round the cell
         plant_at of [g, STRAYS_FROM + i, 0.0 - (cos of a) * (i % 4) * 0.7 + 0.3 * (cos of i), 0.0 - (sin of a) * (i % 4) * 0.7 + 0.3 * (sin of i)]

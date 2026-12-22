@@ -68,8 +68,14 @@ define draw_title(app) as:
         ui_text_mid of [w / 2, h - (px of 50), line, _ui.small, INK_DIM]
     ui_text_mid of [w / 2, h - (px of 30), "WASD or the mouse to swim     SPACE to dash     E to divide     ESC to pause", _ui.small, INK_DIM]
 
+# Which pool this is, small in the corner: --seed swims in it again.
+define _pool_number(app) as:
+    local text is f"#{app.game.seed}"
+    ui_text of [_cam.w - (gfx_text_width of [text, _ui.small]) - (px of 14), _cam.h - (px of 26), text, _ui.small, INK_DIM]
+
 define draw_pause(app) as:
     draw_dim of 130
+    _pool_number of app
     ui_text_mid of [_cam.w / 2, _cam.h * 0.14, "Paused", _ui.title, INK]
     ui_text_mid of [_cam.w / 2, _cam.h * 0.14 + (px of 52), f"{pool_name of app.game.depth}, {WATER_NAMES[app.game.water]}", _ui.body, INK_DIM]
     # what you have grown
@@ -165,6 +171,7 @@ DIET_TEXT is {"grazer": "She lived on green.", "hunter": "She lived on meat.", "
 
 define draw_end(app) as:
     draw_dim of 214
+    _pool_number of app
     local game is app.game
     local w is _cam.w
     local h is _cam.h

@@ -3,7 +3,7 @@
 # and the window holds it until it has been captured. (`make shot`)
 load_file of "src/all.eigs"
 
-SEED is 7
+SEED is 9
 W is 1024
 H is 640
 gfx_open of [W, H, "Tidepool"]

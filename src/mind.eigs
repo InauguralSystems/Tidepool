@@ -191,13 +191,14 @@ define sense(game, c) as:
             _sense_ring of [x, S_LANE, ax, ay, ring, _swims of [c, t], 1.0]
             _sense_ring of [x, S_DASHED, ax, ay, ring, _dashes of [c, t], 1.0]
         elif h.state == WINDUP or h.state == LUNGE:
-            local ax is torus_delta of [h.px, c.px, WORLD_W]
-            local ay is torus_delta of [h.py, c.py, WORLD_H]
+            local lane is lane_of of h
+            local ax is (torus_delta of [h.px, c.px, WORLD_W]) - lane[0]
+            local ay is (torus_delta of [h.py, c.py, WORLD_H]) - lane[1]
             local fx is cos of h.ang
             local fy is sin of h.ang
             local left is 0.0
             local weight is 1.0
-            local long is h.spec.speeds[LUNGE] * h.spec.lunge * TICK
+            local long is lane[2] - h.r
             if h.state == WINDUP:
                 left is (h.windup - h.t) * TICK
                 if h.t <= h.windup - h.lock:
@@ -205,7 +206,11 @@ define sense(game, c) as:
                     weight is 0.5
             else:
                 long is long * (1.0 - h.t / h.spec.lunge)
-            local t is left + (max of [0.0, ax * fx + ay * fy - h.r]) / h.spec.speeds[LUNGE]
+            # it strikes from the end of what it still swims
+            local on is long - (lunge_reach of h)
+            if h.state == LUNGE:
+                on is 0.0
+            local t is left + (max of [0.0, ax * fx + ay * fy - on - h.r]) / h.spec.speeds[LUNGE]
             t is clamp of [t, 0.1, 0.6]
             local half is h.r + c.r * HURT_SHARE + 0.15
             _sense_lane of [x, S_LANE, ax, ay, fx, fy, half, long + half, _swims of [c, t], weight]

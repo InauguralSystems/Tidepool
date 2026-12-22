@@ -1,0 +1,91 @@
+# test: All audio tests passed
+# The sounds, without a sound card: none clicks, clips or hums, what can kill
+# you is the loudest, and only what concerns you is heard.
+load_file of "src/all.eigs"
+
+print of "=== Audio tests ==="
+
+# building sounds must not change a run
+seed_random of 5
+expected is random_int of [0, 1000000000]
+seed_random of 5
+bank is {}
+for name in (sound_names of null):
+    bank[name] is build_sound of name
+assert of [(random_int of [0, 1000000000]) == expected, "building the sounds takes nothing from the dice of the game"]
+
+LOOPS is ["pool", "heart"]
+loud is {}
+for name in (sound_names of null):
+    s is bank[name]
+    n is len of s
+    m is snd_loudness of s
+    loud[name] is m[0]
+    assert of [n >= 0.04 * SND_RATE and n <= 4.1 * SND_RATE, f"{name} is neither a click nor a tune ({n} samples)"]
+    assert of [m[1] <= 0.951 and m[0] > 0.01, f"{name} can be heard and does not clip (loudness {m[0]}, peak {m[1]})"]
+    assert of [(abs of ((sum of s) / n)) < 0.01, f"{name} swings about nothing ({(sum of s) / n})"]
+    # the jump at either end, or for a loop from its end back to its start
+    jump is max of [abs of s[0], abs of s[n - 1]]
+    if list_contains of [LOOPS, name]:
+        jump is abs of (s[0] - s[n - 1])
+    assert of [jump < 0.03, f"{name} does not crack ({jump})"]
+for warning in ["gape", "lunge", "hurt"]:
+    for other in ["eat0", "eat7", "bite", "taste", "pick", "move", "tick", "dash", "ready", "node", "pool"]:
+        assert of [loud[warning] > loud[other], f"{warning} is louder than {other}"]
+for food in ["eat0", "eat7", "bite"]:
+    for other in ["pick", "move", "tick"]:
+        assert of [loud[food] > loud[other], f"{food} is louder than {other}, which is only a button"]
+print of "  the sounds: ok"
+
+# ---- who hears what ----------------------------------------------------
+# every sound is played by something, and everything asks for one that exists
+used is ["pool", "heart", "zap"]
+for i in range of 8:
+    append of [used, f"eat{i}"]
+for what in (keys of EVENT_SOUND):
+    name is EVENT_SOUND[what][0]
+    assert of [has_key of [bank, name], f"'{what}' asks for a sound that exists ({name})"]
+    append of [used, name]
+assert of [(len of [q for q in (sound_names of null) if not (list_contains of [used, q])]) == 0, "no sound is there for nothing"]
+
+g is new_game of 3
+me is g.me
+define heard(events, tick) as:
+    return sounds_for of [events, g, tick]
+define event(what, dx, n, by, kind) as:
+    return {"what": what, "x": wrap_coord of [me.px + dx, WORLD_W], "y": me.py, "n": n, "who": by, "kind": kind}
+# plants in quick succession climb the scale, and it starts again after a pause
+climbs is []
+for i in range of 9:
+    append of [climbs, (heard of [[event of ["ate_plant", 0.0, me.id, me.id, 0]], 100 + i * 20])[0]]
+assert of [climbs[0] == "eat0" and climbs[7] == "eat7" and climbs[8] == "eat7", f"a streak of food climbs the scale ({climbs})"]
+assert of [(heard of [[event of ["ate_plant", 0.0, me.id, me.id, 0]], 1000])[0] == "eat0", "and begins again after a pause"]
+# your daughter's meals are silent, and so is what is far away
+assert of [(len of (heard of [[event of ["ate_plant", 0.0, 77, 77, 0], event of ["ate_grazer", 0.0, 77, 77, 0], event of ["bitten", 3.0, 77, 5, 1], event of ["dash", 0.0, 77, 77, 0]], 2000])) == 0, "what your daughter does makes no sound"]
+assert of [(len of (heard of [[event of ["windup", 24.0, 12, 12, SNAPPER], event of ["killed", 24.0, 1, 77, 0]], 3000])) == 0, "nothing far away does"]
+assert of [(heard of [[event of ["windup", 6.0, 12, 12, SNAPPER]], 4000])[0] == "gape", "an open mouth near by does"]
+assert of [(heard of [[event of ["lunge", 6.0, 12, 12, JELLY]], 4000])[0] == "zap" and (heard of [[event of ["lunge", 6.0, 12, 12, EEL]], 4000])[0] == "lunge", "a sting does not sound like a lunge"]
+# the same sound twice at once is one sound
+assert of [(len of (heard of [[event of ["killed", 1.0, 1, me.id, 0], event of ["killed", 2.0, 2, me.id, 0]], 5000])) == 1, "two of the same in a moment are one"]
+print of "  who hears what: ok"
+
+# ---- the heartbeat -----------------------------------------------------
+g.hunters is []
+me.bar is 90.0
+assert of [(danger_of of g) == 0.0, "alone and well fed: no heartbeat"]
+h is new_hunter of [g, SNAPPER, wrap_coord of [me.px + 9.0, WORLD_W], me.py]
+append of [g.hunters, h]
+levels is []
+for d in [9.0, 6.0, 3.0]:
+    h.px is wrap_coord of [me.px + d, WORLD_W]
+    h.state is CHASE
+    append of [levels, danger_of of g]
+assert of [levels[0] < levels[1] and levels[1] < levels[2] and levels[2] <= 1.0, f"it beats louder the nearer the hunter ({levels})"]
+h.small is 1
+assert of [(danger_of of g) == 0.0, "but not for one that is after a grazer"]
+g.hunters is []
+me.bar is BITE_COST
+assert of [(danger_of of g) > 0.05, "and when the next bite would be the last"]
+print of "  the heartbeat: ok"
+
+print of "All audio tests passed"

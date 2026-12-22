@@ -17,10 +17,11 @@ PART_AFTER is 50
 END_AFTER is 100
 
 # minds are the snapshots of the trained mind (load_minds); every cell of your
-# line is born with the last of them.
+# line is born with the last of them. The first pool you swim in is number
+# `seed`; the one behind the title is the one before it.
 define new_app(seed, record, minds) as:
     local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
-    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed, "game": null, "who": "auto", "line": line, "young": minds, "pick": 0, "mind": null, "minds": {}, "dashed": 0, "keys": {}, "mouse": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "over": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 2, "game": null, "who": "auto", "line": line, "young": minds, "pick": 0, "mind": null, "minds": {}, "dashed": 0, "keys": {}, "mouse": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "over": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
     app_start of [app, "auto"]
     app_goto of [app, "title"]
     return app

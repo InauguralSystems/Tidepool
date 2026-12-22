@@ -5,12 +5,19 @@
 # right binary regardless of the current directory — no manual EIG=… paths.
 #
 #   make build   build the hosted EigenScript binary (tests/lint)
-#   make test     run the headless checks (TESTS="test_game" for a few)
+#   make test     run the headless checks (TESTS="test_rules" for a few)
 #   make lint     parse-check every .eigs source
 #   make run      play the game (needs the hosted binary + a display)
 #   make shot     capture a screenshot headless (needs xvfb + python3-PIL)
 #   make art      repaint every picture in assets/sprites (ART="snap title" for a few)
-#   make clean    remove saves/ and *.log
+#   make clean    remove saves/, *.log and what the tools below left
+#
+# To judge a change (what each prints is explained at the top of its tool):
+#   make moments  a picture of each moment of the game (MOMENTS="ring cards" for a few)
+#   make playtest scripted players play whole runs (PLAY="--pilot casual --depth 3")
+#   make cost     how long a frame takes on this machine (COST="--window 1366x768")
+#   make sounds   every sound as a WAV file, to listen to
+#   make faults   can the tests fail? Plants a fault at a time (FAULTS="rules mind")
 
 EIGS_DIR ?= ../EigenScript
 EIG      := $(EIGS_DIR)/src/eigenscript
@@ -19,7 +26,12 @@ EIG      := $(EIGS_DIR)/src/eigenscript
 HARNESS ?= tools/gameplay_shot.eigs
 OUT     ?= docs/screenshot.png
 
-.PHONY: all build test lint run shot art gfx-oracle acceptance clean help
+MOMENTS ?=
+PLAY    ?= --pilot steady --runs 40
+COST    ?=
+FAULTS  ?= $(basename $(notdir $(wildcard tools/faults/*.py)))
+
+.PHONY: all build test lint run shot art gfx-oracle acceptance clean help moments playtest cost sounds faults
 .DEFAULT_GOAL := help
 
 # Always (re)build the hosted EigenScript binary.
@@ -54,6 +66,23 @@ art: | $(EIG)
 	@mkdir -p assets/sprites
 	"$(EIG)" tools/bake_art.eigs $(ART)
 
+moments: | $(EIG)
+	tools/moments.sh "$(EIG)" moments.png $(MOMENTS)
+
+playtest: | $(EIG)
+	"$(EIG)" tools/playtest.eigs $(PLAY)
+
+cost: | $(EIG)
+	"$(EIG)" tools/cost.eigs $(COST)
+
+sounds: | $(EIG)
+	"$(EIG)" tools/sounds.eigs sounds
+
+# Goes through every list, then fails if one of them did.
+faults: | $(EIG)
+	@bad=0; for f in $(FAULTS); do \
+	    EIGENSCRIPT="$(abspath $(EIG))" python3 tools/plant.py tools/faults/$$f.py || bad=1; done; exit $$bad
+
 # Use the selected runtime for both draw-list checks and the real Xvfb frame.
 gfx-oracle: | $(EIG)
 	tools/gfx_oracle.sh "$(EIG)"
@@ -62,8 +91,8 @@ gfx-oracle: | $(EIG)
 acceptance: lint test gfx-oracle
 
 clean:
-	rm -f *.log
-	rm -rf saves
+	rm -f *.log moments.png
+	rm -rf saves sounds
 
 help:
 	@echo "Tidepool targets (EIGS_DIR=$(EIGS_DIR)):"
@@ -75,4 +104,6 @@ help:
 	@echo "  make art     repaint the pictures in assets/sprites (ART=\"snap title\" for a few)"
 	@echo "  make -f Makefile gfx-oracle  verify renderer structure and a real Xvfb frame"
 	@echo "  make acceptance lint + headless tests + gfx oracle (CI contract)"
+	@echo "  make moments make playtest make cost make sounds make faults"
+	@echo "               to judge a change; see the top of the Makefile"
 	@echo "  make clean   remove saves/ and *.log"

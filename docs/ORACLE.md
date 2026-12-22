@@ -8,29 +8,31 @@ what Tidepool lacks — so a roadmap item can be judged against something that
 already sells rather than against taste, and so the screenshot oracle (#59)
 knows what a frame must show. Sources: the Spore wiki `Cell_Stage` page and
 the Thrive wiki `Thrive` / `Microbe_Stage` pages (MediaWiki API, fetched
-2026-09-20); Tidepool facts from `src/constants.eigs` and `README.md`.
-Re-diff when either side moves.
+2026-09-20); Tidepool facts from `src/constants.eigs` and
+[DESIGN.md](DESIGN.md). Re-diff when either side moves; the Tidepool side was
+last redone for the redesign of December 2026. What a gap says is a fact, not
+a promise to close it: section 11 of the design says what was left out and why.
 
 ## 1. Mechanics — Spore Cell Stage vs Tidepool
 
 | Spore Cell Stage | Tidepool today | Gap |
 |---|---|---|
-| Diet choice: Filter Mouth (herbivore), Jaw (carnivore), Proboscis (omnivore, harvested mid-stage); what you eat moves a herb↔carn meter and decides the trait card | `MOUTH_FILTER / MOUTH_JAW / MOUTH_PROBOSCIS`; diet choice at start | no diet meter, no end-of-stage consequence card |
-| Movement parts: Flagella (15 DNA), Cilia (15, fast turns, lvl 3), Jet (25, 2× speed in bursts, lvl 2) | `APPENDAGE_FIN`, `APPENDAGE_CILIA`, `APPENDAGE_JET`; "speed" buyable for 5 DNA | part costs are flat 5 DNA (Spore 10–25, DNA cap 65); no stacking-with-diminishing rule |
-| Weapons: Spike (10, ram; spike-vs-spike cancels, spike beats jaw), Poison (15, trailing cloud, immunity to poison), Electric (25, periodic shock 5–10 s recharge, immunity, the only epic-killer) | `APPENDAGE_CLAW`, `APPENDAGE_POISON`, `APPENDAGE_ELECTRIC`; directional combat via `BODY_ZONE_FRONT/SIDE/REAR` | claw ≠ spike semantics (no ram-vs-jaw table); no immunities; electric not an epic counter |
-| Sight: Beady/Stalk/Button eyes (5 DNA each); without eyes vision is a small radius, meteors still visible | "sense" buyable for 5 DNA (radius) | eyes as parts with a visible vision radius; the no-eyes darkness |
-| 4 size classes: prey (one-hit), peer (3 meat), predator (immune to mouths; spikes/poison/electric hurt it), epic (only electric; each epic has a named weakness) | predators scale with tier (`4→5→7→8→10`), `MAX_EPIC_CELLS 2` patrol at `EPIC_RADIUS 4.0` | no prey/peer/predator classes by size; no per-epic weakness |
-| Growth: ~10 levels, 5 denoted by dividers on the progress bar; each spurt zooms out — peers become prey, background giants enter play; player turns opaque at level 4 | `SCALE_TIER_COUNT 5`, unlock at `(T+1)*FOOD_PER_TIER`, evolving is a deliberate action (harsher world per tier) | zoom-out / relative-size change is the *visible* promise of a tier; opacity-by-tier |
-| Kills explode into 1–4 meat chunks (poison/electric kills flip over instead and must be bitten); meat too big must be cut with spikes | `MAX_MEAT 48`; meat entity exists | chunk count / size scaling per level; the "flip over" state |
-| Parts arrive by meteor shard (swim over) or by killing a cell that has the part (golden shield marks it) | `PART_DROP_CHANCE 25`, `PART_DROP_LIFETIME 900`, generic drops | parts tied to specific carriers; meteor shards as objects |
-| 28 named NPC cells (Minno … Bloato), each level introduces named ones; Maa/Paa lay eggs → Junior swarms | `MAX_SPECIES 8`, procedurally parameterised | named/recognisable species per tier; eggs and swarms |
-| World objects: small plants, large plant flakes, seaweed with obstacles, crystals/debris/shells as barriers, bubbles, currents (ripples; with/against flow), poison clouds, sparks | food (`MAX_FOOD 52`), water current (`game.current_angle`), plankton, caustics | plants as structures, barriers, bubbles, visible current ripples, hazard clouds |
-| Health 6 HP for every cell; damage tables per part | HP exists (`GAME_OVER_CONSUMED / STARVED / EPIC`) | starvation is Tidepool-only (Spore has no hunger death) — keep; document |
-| Missions (top-left instructions): eat 5, collect all parts (Completist) | none | a first-minute objective |
-| Mate call → Cell Editor (stackable parts, placement matters) | `M` calls a mate; `editor.eigs` | placement-as-strategy (spikes front to ram, sides to defend) |
-| Cutscene: comet → brain → trait card → Creature Stage | none | the "brain" moment — in Tidepool the brain is literal (the trained policy); there is a story beat here nobody else can tell |
-| Difficulty settings alter NPC aggression | none | — |
-| Scripted NPC AI | **learned policy (433-feature obs, in-language DQN); Tab = watch mode** | Tidepool's moat; Spore has nothing here |
+| Diet choice: Filter Mouth (herbivore), Jaw (carnivore), Proboscis (omnivore, harvested mid-stage); what you eat moves a herb↔carn meter and decides the trait card | no choice in a menu: you may grow what you ate, and the end card says grazer, hunter or both | no meter on the screen; the diet has no consequence after the run |
+| Movement parts: Flagella (15 DNA), Cilia (15, fast turns, lvl 3), Jet (25, 2× speed in bursts, lvl 2) | Fins (a tenth faster), Jet (a dash goes half again as far), Coil (dash again twice as soon) | no currency, so no price: one part for a division, two for a full bar |
+| Weapons: Spike (10, ram; spike-vs-spike cancels, spike beats jaw), Poison (15, trailing cloud, immunity to poison), Electric (25, periodic shock 5–10 s recharge, immunity, the only epic-killer) | Jaw (bites twice as hard), Spikes (face a lunge: half the damage, and it is wounded), Poison (a dash leaves a cloud that tires a hunter), Hide (bites cost a third less) | no electric part; no immunities |
+| Sight: Beady/Stalk/Button eyes (5 DNA each); without eyes vision is a small radius, meteors still visible | none, on purpose: whatever can kill you must be readable | eyes as parts |
+| 4 size classes: prey (one-hit), peer (3 meat), predator (immune to mouths; spikes/poison/electric hurt it), epic (only electric; each epic has a named weakness) | prey (swallowed whole), hunters (bite the soft tail while they rest, two or three times), the leviathan (eight times) | — |
+| Growth: ~10 levels, 5 denoted by dividers on the progress bar; each spurt zooms out — peers become prey, background giants enter play; player turns opaque at level 4 | five waters; dividing halves the world around you, what hunted you is food, the shadow from below comes up | opacity-by-tier |
+| Kills explode into 1–4 meat chunks (poison/electric kills flip over instead and must be bitten); meat too big must be cut with spikes | one piece for a bitten tail, three for a kill | the "flip over" state |
+| Parts arrive by meteor shard (swim over) or by killing a cell that has the part (golden shield marks it) | every kind carries one part, and eating of it is what lets you grow it | meteor shards as objects |
+| 28 named NPC cells (Minno … Bloato), each level introduces named ones; Maa/Paa lay eggs → Junior swarms | seven hunters with a silhouette and a way of lunging of their own, one or two new ones in each water | eggs and swarms; four times as many kinds |
+| World objects: small plants, large plant flakes, seaweed with obstacles, crystals/debris/shells as barriers, bubbles, currents (ripples; with/against flow), poison clouds, sparks | green in blooms and strays, clouds, scraps, bubbles, a web of light | plants as structures, barriers, currents |
+| Health 6 HP for every cell; damage tables per part | one bar is body, health, fuel and the price of growing; it runs down by living | starvation is Tidepool-only (Spore has no hunger death) — keep |
+| Missions (top-left instructions): eat 5, collect all parts (Completist) | one sentence at a time, when it is needed, until you have done it once | — |
+| Mate call → Cell Editor (stackable parts, placement matters) | dividing → a card for each of the last three kinds you ate | placement-as-strategy; see §6 |
+| Cutscene: comet → brain → trait card → Creature Stage | the end card: who your line was, what it learned from you, what it did | a cutscene |
+| Difficulty settings alter NPC aggression | a gentle pool, and after every win a deeper one | — |
+| Scripted NPC AI | **a learned mind flies your daughters; it can be watched and compared with its younger selves; your line picks up your habits** | Tidepool's moat; Spore has nothing here |
 
 ## 2. Mechanics — Thrive Microbe Stage vs Tidepool
 
@@ -38,13 +40,13 @@ Thrive is the other axis: simulation over arcade.
 
 | Thrive Microbe Stage | Tidepool today | Gap / note |
 |---|---|---|
-| Compounds: glucose (and others) → ATP; osmoregulation, movement, engulfing and organelles all cost ATP; ammonia + phosphate to reproduce | food → DNA; starvation | an energy economy with a running cost (osmoregulation) is the single mechanic that makes idling lethal — Tidepool's starvation is the arcade version of it |
-| Organelle editor on reproduce; species (yours and NPC) speciate each generation; auto-evo of NPC species | parts editor on mate call; NPC species fixed per run | NPC evolution across a run — Tidepool already trains a brain; evolving NPC *bodies* is the same machinery pointed outward |
-| Patches/biomes map (volcanic vents …), compound clouds coloured by type | one pool | — |
-| Engulfing (G, flash blue, slower), pili puncture, toxins (E) with Oxytoxisome; membrane types change damage | claw/poison/electric, body zones | engulf = eat-whole for bigger-than-prey is missing |
+| Compounds: glucose (and others) → ATP; osmoregulation, movement, engulfing and organelles all cost ATP; ammonia + phosphate to reproduce | one bar: living and dashing cost some of it, dividing halves it | an energy economy with a running cost (osmoregulation) is the single mechanic that makes idling lethal — Tidepool has the arcade version of it |
+| Organelle editor on reproduce; species (yours and NPC) speciate each generation; auto-evo of NPC species | a card or two on dividing; NPC species fixed | NPC evolution across a run — Tidepool already breeds a mind; evolving NPC *bodies* is the same machinery pointed outward |
+| Patches/biomes map (volcanic vents …), compound clouds coloured by type | five waters, each darker, with hunters of its own | — |
+| Engulfing (G, flash blue, slower), pili puncture, toxins (E) with Oxytoxisome; membrane types change damage | what you have outgrown is swallowed whole; spikes, poison, hide | — |
 | Colonies via binding agents → multicellular | none (out of scope: Tidepool is one stage) | — |
-| Population/extinction: species dies at 0 pop; win at ≥300 pop over 20 generations | single-cell run; game over | a species-level score across episodes would fit the trainer's episode loop |
-| Death → take over another cell of your species with default reserves | game over | respawn-as-species |
+| Population/extinction: species dies at 0 pop; win at ≥300 pop over 20 generations | a line: you and one daughter, the run ends when neither is left | — |
+| Death → take over another cell of your species with default reserves | you go on as your daughter, with what she has | — |
 
 ## 3. What a screenshot must show — the oracle for #59
 
@@ -59,31 +61,30 @@ judged as a diff toward it.
 A headless frame (`make shot`) of a mid-run tier-2 cell should contain, and a
 structural check can assert:
 
-1. Top-down pool with a depth gradient, caustics and drifting plankton
-   (already the renderer's promise).
+1. Top-down pool with a depth gradient, caustics and drifting plankton.
 2. The player cell, translucent, with its parts visible where they are
-   placed (mouth type, appendages by zone) — opacity/size should differ
-   between tier 0 and tier 4 frames.
-3. Food particles (plant, meat) and at least one predator of a *different
-   size class*, and an epic cell at the edge or in the background.
-4. HUD: DNA count, a tier progress bar with **five dividers**, HP, and an
-   evolve-eligible indicator; a herb↔carn diet meter once it exists.
-5. Visible hazards when the parts exist: a poison trail, electric sparks.
-6. Visible current: ripples or a drift direction.
-7. A part drop or meteor shard on screen at least some of the time.
+   grown — and as big as its bar is full.
+3. Food (green, meat) and at least one hunter, and in the first three waters
+   the leviathan as a shadow in the background.
+4. HUD: the bar with its **three thirds** and the mark from which you may
+   divide, the dash, what you may grow, your daughter, and the ladder of what
+   hunts and what is food.
+5. Visible hazards: the lane or the ring of an open mouth, a poison cloud.
 
-Assert on the draw-list (the renderer is headless-inspectable) rather than
-on pixels where possible: counts of entity kinds drawn, HUD strings present,
-opacity value of the player sprite, palette entries used. Pixel goldens
-drift; draw-list structure does not.
+`tools/gfx_oracle.sh` asserts this on the draw list (the renderer is
+headless-inspectable) and then on a real frame; `make moments` shows 31 such
+frames on one sheet, and `test_screens.eigs` checks them all at six window
+sizes. Pixel goldens drift; draw-list structure does not.
 
 ## 4. Where Tidepool is ahead
 
 - The learned brain (no oracle has it). The "brain" cutscene in Spore is a
   *story* about what Tidepool actually *does* — that is the pitch, and the
-  frame that shows it (watch mode, policy piloting) is the screenshot to
-  lead with.
-- Evolving as a deliberate risk decision (Spore's is automatic on the bar).
+  frame that shows it (the brain swims, with what it feels drawn round it) is
+  the screenshot to lead with.
+- Dividing as a deliberate risk decision (Spore's is automatic on the bar).
+- Every bite is drawn in the water before it comes, and one habit beats all of
+  them. Contact kills in Spore.
 - Starvation as a live cost (Thrive's osmoregulation, arcade-sized).
 - Everything is one language, headless-testable, deterministic under the
   tape — the oracle games cannot replay a run byte-exactly.
@@ -95,26 +96,26 @@ drift; draw-list structure does not.
   is a Godot 3D game. Whatever "modern" look M9 buys must keep running on
   this box at full speed — that constraint is the distribution advantage,
   not a limitation to apologise for (maintainer, 2026-09-20). The min-spec
-  claim in any README must be derived from a `test_frametime.eigs` run on
-  this machine, never typed. And the pressure flows upstream: a frame
+  claim in any README must be derived from a run of
+  `make cost COST="--window 1366x768"` on this machine, never typed. **The
+  redesigned game has not been measured there yet.** And the pressure flows
+  upstream: a frame
   Tidepool cannot afford here is an EigenScript issue, not a Tidepool
   workaround — `GAPS.md` GAP-004 (inner-loop call cost, found on this box)
   is what forced the bytecode VM + JIT (v0.12.0) and the `nearest_in_range`
   builtins. The potato makes the game work; the game makes the language
   better (maintainer, 2026-09-20).
 
-## 5. Suggested order (diff-and-beat: the smallest visible gap first)
+## 5. The order suggested in September, and what became of it
 
-1. Zoom-out on tier change + opacity-by-tier (§1 row 6) — the one thing a
-   player *sees* a tier do; cheap in the renderer.
+1. Zoom-out on tier change + opacity-by-tier (§1 row 6) — the zoom-out is what
+   dividing does now; opacity is not.
 2. Prey/peer/predator/epic size classes with the "predator is immune to
-   mouths" rule — turns the tier dial into legible danger.
-3. A diet meter and an end-of-run card — gives a run a *result* besides a
-   score, and the trainer a second reward channel.
-4. Named species per tier (8 already parameterised) with one part each
-   that only they carry — makes "harvest the part" a goal.
-5. Eyes as parts with a vision radius — the observation window the policy
-   already has becomes a thing the player buys.
+   mouths" rule — done, as food, hunters with a soft tail, and the leviathan.
+3. A diet meter and an end-of-run card — the card is there, the meter is not.
+4. Named species per tier with one part each that only they carry — done.
+5. Eyes as parts with a vision radius — left out: darkness would hide the
+   danger.
 
 ## 6. The editor — Spore's Cell Editor and Thrive's Multicellular editor as references
 
@@ -142,14 +143,14 @@ progression frames show single cell → two joined → a colony with a
 with organs → parts added — captioned "still translucent". That last caption
 is Tidepool's identity too.
 
-**Tidepool's editor today** (`src/editor.eigs`, 334 lines, lib/ui): a
-`CREATURE EDITOR` title; a left `PARTS` panel of **text buttons** (one per
-part name); a centre `PREVIEW` panel with a custom-drawn cell; a right
-`PROPERTIES` panel of dropdowns/sliders (Palette, Shape, Segments, Pattern,
-Mouth); Done / Cancel. Part buttons toggle appendages on socket pairs
-(`spec.body_segments * 2` sockets); unlocks are bitmasks.
+**Tidepool has no editor since the redesign.** Its parts were free and nearly
+without limit, so choosing them decided nothing and only stopped the game. Now
+you choose one card when you divide, two when you were full, from what you ate:
+each card shows your own cell wearing the part, what it does, and who carries
+it. The table below is about the editor of September; it stays because it says
+what an editor would have to have if one comes back.
 
-| Reference | Tidepool | Gap |
+| Reference | Tidepool's editor, September 2026 | Gap |
 |---|---|---|
 | Parts are icons in a grid | text buttons in a column | needs an icon per part (the image path, EigenScript #1216, or procedural glyphs drawn with the part's own renderer) |
 | Parts placed by dragging onto the body, mirrored | toggle on/off per socket pair | placement as a spatial act — click a socket on the preview; mirror by default |
@@ -192,10 +193,10 @@ retro/pixel — *not* the visual bar. The diffs that matter:
 
 | The Bibites | Tidepool | Who wins |
 |---|---|---|
-| brains **evolve** (custom evolutionary algorithm, population-scale) | one brain **trained** (DQN, 433-feature obs) and the player plays alongside it | different claims; Tidepool's is playable, theirs is watchable — both are needed to "watch cells evolve their brains" (see §2: NPC bodies/brains evolving per run is the same machinery pointed outward) |
-| analysis tools: family tree, population stats, brain inspector | `train_log.csv`, `eval_policy` — off-screen | an in-game brain/lineage view is a feature they sell and we have the data for |
-| sandbox: tune physics/biology parameters | constants in `constants.eigs` | expose a few as in-game sliders (a "world" tab in the editor, §6) |
-| challenge levels + leaderboards | none | runs already have a score; a seeded challenge is one file |
+| brains **evolve** (custom evolutionary algorithm, population-scale) | one mind **bred** off-screen by evolution strategies, and a line that learns from its player as they play | different claims; Tidepool's is playable, theirs is watchable |
+| analysis tools: family tree, population stats, brain inspector | "Watch": what the mind feels in each direction, and its younger selves in the same pool; `eval_policy.eigs`, `tools/playtest.eigs` off-screen | a family tree |
+| sandbox: tune physics/biology parameters | `tools/what_if.eigs`, for developers | in-game sliders |
+| challenge levels + leaderboards | a boss; every win opens a deeper pool; every pool has a number and can be swum again | leaderboards |
 | deterministic replay | **byte-exact tape replay of a whole run** | Tidepool — nobody else can replay a run bit-for-bit or diff two policies on the same seed |
 
 **Also current, not oracles:** *Cell to Singularity* (idle/clicker, big

@@ -1,7 +1,14 @@
 # Tidepool baseline
 
-Machine: T3200 (Gateway-era laptop). Use as local trend numbers, not
-universal performance claims.
+What a tick and a frame cost is measured by `make cost` (`tools/cost.eigs`),
+which prints the machine it ran on. Compare numbers only with numbers from the
+same machine. The figures for the game as it is now are in
+[docs/MEASURED.md](../docs/MEASURED.md).
+
+**Everything below is about the game before its redesign**, on a T3200
+(Gateway-era laptop). The programs it names were removed with that game; the
+last commit with them on `main` is `20c3ddd`. Kept because it says why the hot
+path is written the way it is.
 
 ## v0.12.0 baseline — 2026-06-10
 
@@ -83,4 +90,4 @@ redundant global re-reads is the right hygiene, but downstream perf
 only moves when the modernized path is actually hot in the chosen
 benchmark.
 
-Bench wrapper: `test_game_tick.eigs` (repo root).
+Bench wrapper: `test_game_tick.eigs` (repo root, removed since).

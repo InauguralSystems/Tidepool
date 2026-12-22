@@ -6,7 +6,7 @@ load_file of "src/all.eigs"
 print of "=== Session tests ==="
 draw_record_begin of null
 sprites_open of null
-app is new_app of [11, blank_record of null, load_minds of null]
+app is new_app of [13, blank_record of null, load_minds of null]
 app_resize of [1024, 640]
 
 define frame() as:
@@ -65,6 +65,12 @@ for want in [0, 1, 2, GENTLE_DEPTH, 0, 1, 2]:
     assert of [app.record.depth == want, f"and round all that are open ({app.record.depth}, not {want})"]
 click of "swim"
 assert of [app.game.depth == 2 and app.record.depth == 2, "a run is swum in the pool you chose"]
+# --seed 13 is what the program was started with
+assert of [app.game.seed == 13, f"the first run is in the pool that was asked for ({app.game.seed})"]
+tap of "escape"
+frame of null
+assert of [(len of [o for o in (draw_ops of null) if o.op == "text" and o.a[2] == "#13"]) == 1, "and the pause screen names it"]
+tap of "escape"
 app.record.deepest is 0
 app.record.depth is 0
 app_start of [app, "you"]

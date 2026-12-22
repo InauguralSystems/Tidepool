@@ -228,7 +228,7 @@ MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["sn
 
 # a new app in one of these moments
 define moment(name, w, h, record) as:
-    local app is new_app of [20, record, load_minds of null]
+    local app is new_app of [22, record, load_minds of null]
     app_resize of [w, h]
     for m in MOMENTS:
         if m[0] == name:

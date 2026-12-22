@@ -2,42 +2,9 @@
 # What the game promises the player, one staged moment at a time. Whole runs
 # are watched in test_runs.eigs.
 load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
 
 print of "=== Rules tests ==="
-
-define empty_pool(water, depth is 0) as:
-    local g is new_game of [5, depth]
-    g.water is water
-    for p in g.plants:
-        p.active is 0
-    g.grazers is []
-    g.hunters is []
-    g.shown is 1
-    g.calm is 100000
-    g.spawn_wait is 100000
-    g.sweep_wait is 100000
-    # far from every eddy
-    for b in g.blooms:
-        b.px is wrap_coord of [g.me.px + 30.0, WORLD_W]
-        b.py is wrap_coord of [g.me.py + 22.0, WORLD_H]
-    g.me.ang is 0.0
-    return g
-define tick_until(g, ticks, what) as:
-    for t in range of ticks:
-        game_tick of g
-        for e in g.events:
-            if e.what == what:
-                return t + 1
-    return 0
-define hunter_at(g, kind, dx, dy, ang, state) as:
-    local h is new_hunter of [g, kind, wrap_coord of [g.me.px + dx, WORLD_W], wrap_coord of [g.me.py + dy, WORLD_H]]
-    h.ang is ang
-    for i in range of (len of h.links):
-        h.links[i] is [wrap_coord of [h.px - (cos of ang) * 1.2 * (i + 1), WORLD_W], wrap_coord of [h.py - (sin of ang) * 1.2 * (i + 1), WORLD_H]]
-    h.state is state
-    h.lunges is 9
-    append of [g.hunters, h]
-    return h
 
 # ---- a bite --------------------------------------------------------------
 # standing still in front of an open mouth costs a third of the bar
@@ -75,74 +42,10 @@ print of "  a bite: ok"
 
 # ---- a lunge -------------------------------------------------------------
 # One habit beats every lunge in the game: when a mouth opens, swim out of its
-# lane by the nearer side, and dash about when the aim stops turning. The
-# hunter opens its mouth at a full cell, the easiest to hit, which stands
-# still, swims across or swims away.
-#   late   how long after the aim stops you dash; NEVER: you do nothing at all
-# Returns [bitten, whether you then got to its tail before it had rested].
-NEVER is 1000
-define out_of_lane(me, h) as:
-    local aside is (torus_delta of [h.py, me.py, WORLD_H]) * (cos of h.ang) - (torus_delta of [h.px, me.px, WORLD_W]) * (sin of h.ang)
-    local side is 1.0
-    if aside < 0.0:
-        side is -1.0
-    steer of [me, 0.0 - (sin of h.ang) * side, (cos of h.ang) * side, 1.0]
-define lunged(kind, way, dist, moving, late, depth) as:
-    local g is empty_pool of [2, depth]
-    local me is g.me
-    local h is hunter_at of [g, kind, 0.0 - dist, 0.0, 0.0, PATROL]
-    if kind == LEVIATHAN:
-        h.spec is LEVI_WAYS[way]
-    start_hunt of [h, me, 0]
-    h.lunges is 90
-    open_mouth of [g, h, h.spec.windup, h.spec.lock]
-    steer of [me, [0.0, 0.0, 1.0][moving], [0.0, 1.0, 0.0][moving], min of [1.0, moving]]
-    me.vx is me.wx * me.thr * CELL_SPEED
-    me.vy is me.wy * me.thr * CELL_SPEED
-    local mouth is 0
-    local dashed is 0
-    for t in range of 420:
-        me.bar is 99.0
-        if h.state == WINDUP and late < NEVER:
-            local now is h.t >= h.windup - h.lock + late
-            if h.openings != mouth:
-                dashed is 0
-            if h.openings != mouth or (now and dashed == 0):
-                out_of_lane of [me, h]
-            mouth is h.openings
-            if now and dashed == 0 and (can_dash of me) == 1:
-                me.dash is 1
-                dashed is 1
-        elif h.state == TIRED:
-            # now after its tail
-            local tail is h.links[(len of h.links) - 1]
-            local tx is torus_delta of [me.px, tail[0], WORLD_W]
-            local ty is torus_delta of [me.py, tail[1], WORLD_H]
-            steer of [me, tx, ty, 1.0]
-            if tx * tx + ty * ty > 9.0:
-                me.dash is 1
-        game_tick of g
-        for e in g.events:
-            if e.what == "bitten":
-                return [1, 0]
-            if e.what == "tail_bitten":
-                return [0, 1]
-        if h.state == CHASE:
-            return [0, 0]
-    return [0, 0]
-WAYS_OF is [[SNAPPER, 0], [LANCER, 0], [ANGLER, 0], [EEL, 0], [SHARK, 0], [LEVIATHAN, 0], [LEVIATHAN, 1], [LEVIATHAN, 2]]
-define distances(kind, way) as:
-    local s is HUNTER_SPECS[kind]
-    local nearest is s.r + 0.9
-    if kind == LEVIATHAN:
-        s is LEVI_WAYS[way]
-        nearest is (boss_radius of BOSS_HP) + 1.8
-    local from_ is max of [s.range * (1 - s.lurks), s.sight * s.lurks]
-    # but not from inside its own body
-    return [max of [from_ * share, nearest] for share in [0.5, 0.7, 0.85, 1.0]]
+# lane by the nearer side, and dash about when the aim stops turning.
 # dash at the aim's last moment, a sixth of a second before it or after it; in
 # the deepest pools, when it stops or just before
-for q in WAYS_OF:
+for q in LUNGES_OF:
     name is f"a {KIND_NAMES[q[0]]} (way {q[1]})"
     stood is 0
     caught is 0
@@ -196,6 +99,83 @@ for depth in [0, 8]:
             assert of [(stung of [dist, speed, RING_SEEN, 1, depth]) == 0, f"there is time to leave a ring (from {dist}, at speed {speed}, depth {depth})"]
             assert of [(stung of [dist, speed, RING_SEEN, 0, depth]) == 1, "whoever stays in it is stung"]
 print of "  a sting: ok"
+
+# ---- one threat at a time ----------------------------------------------
+# Two sharks, one on each side of you and both ready to lunge: they take turns,
+# and no aim stops before a dash that met the last one is back.
+for depth in [0, 4, 8]:
+    g is empty_pool of [3, depth]
+    for side in [-1.0, 1.0]:
+        h is hunter_at of [g, SHARK, 3.5 * side, 0.0, (1.0 + side) * 0.5 * PI, CHASE]
+    stops is []
+    for t in range of 1400:
+        for h in g.hunters:
+            if h.stalking == 0:
+                # it had lost you, or lunged often enough: once more
+                start_hunt of [h, g.me, 0]
+                set_state of [h, CHASE]
+        g.me.bar is 90.0
+        # nothing bites, so that both can go on
+        g.me.safe is 9
+        game_tick of g
+        assert of [(sum of [is_open of h for h in g.hunters]) <= 1, f"two hunters take turns (depth {depth})"]
+        if (len of [e for e in g.events if e.what == "lock"]) > 0:
+            append of [stops, g.tick]
+    apart is [stops[i + 1] - stops[i] for i in range of ((len of stops) - 1)]
+    assert of [(len of stops) >= 6, f"both of them lunge ({len of stops} times)"]
+    assert of [(min of apart) >= DASH_WAIT, f"and a dash is back before the next aim stops ({min of apart} ticks, depth {depth})"]
+# That holds even if the first one shuts its mouth early, on a grazer, while
+# the second only waits for it.
+for depth in [0, 8]:
+    g is empty_pool of [3, depth]
+    first is hunter_at of [g, SHARK, 0.0, 6.0, 0.0, CHASE]
+    prey is new_grazer of [GRAZER, 0]
+    prey.px is wrap_coord of [first.px + 2.6, WORLD_W]
+    prey.py is first.py
+    append of [g.grazers, prey]
+    start_hunt of [first, prey, 1]
+    second is hunter_at of [g, SHARK, 3.5, 0.0, PI, CHASE]
+    start_hunt of [second, g.me, 0]
+    stops is []
+    ate_ is 0
+    for t in range of 200:
+        if ate_ == 0:
+            second.px is wrap_coord of [g.me.px + 3.5, WORLD_W]
+            second.py is g.me.py
+            second.ang is PI
+            # it cannot run
+            prey.vx is 0.0
+            prey.vy is 0.0
+            prey.px is wrap_coord of [first.px + 2.6, WORLD_W]
+            if first.state == LUNGE:
+                prey.px is wrap_coord of [first.px + 1.0, WORLD_W]
+        g.me.safe is 9
+        game_tick of g
+        for e in g.events:
+            if e.what == "lock":
+                append of [stops, g.tick]
+            elif e.what == "hunter_ate":
+                ate_ is g.tick
+    assert of [ate_ > 0 and (len of stops) >= 2, f"the first eats a grazer and the second lunges ({ate_}, {stops})"]
+    assert of [stops[1] - stops[0] >= DASH_WAIT, f"but not before a dash is back ({stops[1] - stops[0]} ticks, depth {depth})"]
+# Whatever a hunter is doing when the leviathan announces itself, it breaks off.
+for st in [STALK, NOTICE, CHASE, WINDUP, LUNGE, TIRED, FEED, BOLT]:
+    g is empty_pool of SWEEP_WATER
+    h is hunter_at of [g, SHARK, 3.5, 0.0, PI, st]
+    start_hunt of [h, g.me, 0]
+    h.windup is 32
+    g.sweep_wait is 1
+    game_tick of g
+    assert of [g.sweep != null, "the leviathan announces itself"]
+    opened is 0
+    loop while g.sweep != null:
+        g.me.bar is 90.0
+        game_tick of g
+        opened is opened + (len of [e for e in g.events if e.what == "windup"])
+        # it roves, or bolts out of the way
+        assert of [h.state == PATROL or h.state == BOLT or g.sweep == null or g.sweep.t < SWEEP_WARNING, f"no hunt goes on while it crosses (state {st} when it was announced, {h.state} now)"]
+    assert of [opened == 0, f"and no mouth opens (state {st} when it was announced)"]
+print of "  one threat at a time: ok"
 
 # ---- a tail --------------------------------------------------------------
 define bite_tail(kind, jaw) as:

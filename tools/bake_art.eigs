@@ -805,11 +805,13 @@ define warning(c, across, fade, warm) as:
     lay of [c, multiply of [multiply of [body, fade], warm], [255, 120, 30]]
     lay of [c, multiply of [multiply of [v_01 of (multiply of [subtract of [0.10, v_abs of (add of [across, -0.90])], 16.0]), fade], 0.95], [255, 206, 110]]
 
-# the lane of a coming lunge: bright along the middle, fading ahead
+# The lane of a coming lunge, up to a rounded end that is as bright as its
+# sides: that is where the mouth stops, and water beyond it is safe.
 define paint_lane() as:
     local c is canvas_new of [128, 64, 0, 32, 1.0]
     local along is multiply of [c.x, 1.0 / 128]
-    warning of [c, multiply of [v_abs of c.y, 1.0 / 30], v_01 of (subtract of [1.0, multiply of [along, along]]), 0.42]
+    local tip is relu of (multiply of [subtract of [along, 0.86], 1.0 / 0.14])
+    warning of [c, v_len of [multiply of [c.y, 1.0 / 30], tip], subtract of [1.0, multiply of [multiply of [along, along], 0.35]], 0.42]
     return c
 
 # The ring a jelly will sting in. A lane is drawn 1.4 times as big as it is

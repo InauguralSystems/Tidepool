@@ -2,3 +2,5 @@ saves/
 *.log
 models/
 /screenshot.png
+/moments.png
+/sounds/

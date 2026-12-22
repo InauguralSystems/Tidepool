@@ -1,0 +1,62 @@
+# Is every lunge fair, and is it still a threat? For a change in the table of
+# hunters (src/hunters.eigs).
+#
+#   eigenscript tools/dodge_window.eigs            in the first pool
+#   eigenscript tools/dodge_window.eigs --depth 4  as it is after four wins
+#   eigenscript tools/dodge_window.eigs --kind eel only one of them
+#
+# A hunter opens its mouth at a cell from four distances, while the cell stands
+# still, swims across or swims away. The cell swims out of the lane, dashes a
+# number of ticks before or after the aim stops, and then goes for the tail.
+# The table says how many of these twelve lunges bite, for each moment of the
+# dash; the last columns say how many bite whoever does nothing, and how often
+# the tail can be reached after a dash just as the aim stops.
+# The design promises 0 from -10 to 9 (in deep pools from -5 to 0), and 12 tails.
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+
+WHEN is [-20, -15, -10, -5, 0, 5, 9, 12, 15, 20]
+
+define pad(text, width) as:
+    local out is text
+    loop while (len of out) < width:
+        out is " " + out
+    return out
+
+define options(argv) as:
+    local o is {"depth": 0, "kind": ""}
+    local i is 0
+    loop while i < (len of argv):
+        local name is (argv[i])[2:]
+        if not (has_key of [o, name]) or i + 1 >= (len of argv):
+            print of f"dodge_window: cannot read {argv[i]}; the options are at the top of tools/dodge_window.eigs"
+            exit of 2
+        o[name] is argv[i + 1]
+        i is i + 2
+    o.depth is floor of (num of f"{o.depth}")
+    if o.kind != "" and not (list_contains of [[KIND_NAMES[q[0]] for q in LUNGES_OF], o.kind]):
+        print of f"dodge_window: {o.kind} does not lunge down a lane"
+        exit of 2
+    return o
+
+# [bitten, tails] of the twelve lunges
+define twelve(q, late, depth) as:
+    local bitten is 0
+    local tails is 0
+    for dist in (distances of [q[0], q[1]]):
+        for moving in range of 3:
+            local r is lunged of [q[0], q[1], dist, moving, late, depth]
+            bitten is bitten + r[0]
+            tails is tails + r[1]
+    return [bitten, tails]
+
+o is options of (args of null)
+print of f"depth {o.depth}: how many of 12 lunges bite, by the tick of the dash (0 is when the aim stops)"
+print of ((pad of ["", 14]) + (join of [[pad of [f"{w}", 5] for w in WHEN], ""]) + (pad of ["never", 8]) + (pad of ["tails", 7]))
+for q in LUNGES_OF:
+    if o.kind == "" or o.kind == KIND_NAMES[q[0]]:
+        name is KIND_NAMES[q[0]]
+        if q[0] == LEVIATHAN:
+            name is f"{name} {q[1] + 1}"
+        line is (pad of [name, 14]) + (join of [[pad of [f"{(twelve of [q, w, o.depth])[0]}", 5] for w in WHEN], ""])
+        print of (line + (pad of [f"{(twelve of [q, NEVER, o.depth])[0]}", 8]) + (pad of [f"{(twelve of [q, 0, o.depth])[1]}", 7]))

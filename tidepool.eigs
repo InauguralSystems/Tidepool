@@ -3,8 +3,11 @@
 # ============================================================
 #   WASD, the arrows or the left mouse button   swim
 #   Space or the right mouse button             dash
-#   E                                           divide, from 60 on the bar
+#   E                                           divide, from two thirds of the bar
 #   Esc                                         pause     M  sound
+#
+# Every pool has a number, shown in the corner of the pause and the last screen:
+#   eigenscript tidepool.eigs --seed 42         swim in it again
 #
 # Without a window:
 #   eigenscript tidepool.eigs --version
@@ -36,9 +39,8 @@ define parse_args(argv) as:
 # The brain plays without a window; one line for each run.
 define demo(ticks, seed, batch) as:
     for b in range of batch:
-        local app is new_app of [seed + b - 1, blank_record of null, load_minds of null]
+        local app is new_app of [seed + b, blank_record of null, load_minds of null]
         app_start of [app, "brain"]
-        app.seed is seed + b
         loop while app.game.over == 0 and app.game.tick < ticks:
             app_tick of app
         local g is app.game
@@ -61,7 +63,6 @@ define play(seed) as:
     local step_ms is 1000.0 / 60.0
     local debt is 0.0
     local before is gfx_ticks of null
-    local due is before
     local muted is -1
     loop while app.quit == 0:
         local ev is gfx_poll of null
@@ -89,13 +90,11 @@ define play(seed) as:
         if app.save == 1:
             app.save is 0
             save_record of [RECORD_PATH, app.record]
-        # sleep out the frame; after a stall, start again from now
-        due is due + step_ms
-        local rest is due - (gfx_ticks of null)
-        if rest >= 1.0:
+        # a screen that waits for its next picture has held the program back;
+        # where none does, sleep out the step
+        local rest is step_ms - ((gfx_ticks of null) - now)
+        if rest >= 2.0:
             gfx_delay of (floor of rest)
-        elif rest < 0.0 - step_ms:
-            due is gfx_ticks of null
     save_record of [RECORD_PATH, app.record]
     audio_end of null
     ui_close_fonts of null

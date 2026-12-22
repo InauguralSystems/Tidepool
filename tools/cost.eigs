@@ -1,0 +1,145 @@
+# How long does a frame take on this machine?
+#
+#   eigenscript tools/cost.eigs                     no window: the rules, and how much is drawn
+#   eigenscript tools/cost.eigs --window 1366x768   a real window: the whole frame
+#
+#   --ticks N    how long to play in each water, in ticks            (900)
+#   --limit MS   end with 1 if a whole frame is slower than this in one of the
+#                waters, counting the 99th of 100 frames               (none)
+#
+# Somebody swims about, with a daughter beside them, in each of the five waters.
+# Of every time the middle one is shown, and the 99th of 100. One frame at 60
+# frames a second may take 16.7 ms in all.
+#   tick     one step of the game: rules, minds, lessons, particles
+#   draw     what the program does to draw the picture
+#   finish   what the graphics then still need until the picture is there
+# Times belong to one machine: compare them only with others from the same one,
+# measured while nothing else runs. The first line says which one it was, and
+# how many programs wanted a processor meanwhile.
+load_file of "src/all.eigs"
+
+define options(argv) as:
+    local o is {"window": "", "ticks": "900", "limit": ""}
+    local i is 0
+    loop while i < (len of argv):
+        local name is (argv[i])[2:]
+        if not (has_key of [o, name]) or i + 1 >= (len of argv):
+            print of f"cost: cannot read {argv[i]}; the options are at the top of tools/cost.eigs"
+            exit of 2
+        o[name] is argv[i + 1]
+        i is i + 2
+    return o
+
+# the q-th of 100, in milliseconds
+define nth_of(times, q) as:
+    local sorted is sort of times
+    return sorted[floor of (((len of sorted) - 1) * q / 100.0)] / 1000000.0
+
+define shown(times) as:
+    local text is ""
+    for q in [50, 99]:
+        local v is f"{(round of ((nth_of of [times, q]) * 100)) / 100}"
+        loop while (len of v) < 8:
+            v is " " + v
+        text is text + v
+    return text
+
+# keys that somebody swimming about might hold
+WAYS_TO_GO is [["d"], ["d", "s"], ["s"], ["s", "a"], ["a"], ["a", "w"], ["w"], ["w", "d"]]
+define swims_about(app) as:
+    local t is app.game.tick
+    if t % 45 == 0:
+        for k in ["w", "a", "s", "d"]:
+            app_event of [app, {"type": "keyup", "key": k}]
+        for k in WAYS_TO_GO[(floor of (t / 45)) * 3 % 8]:
+            app_event of [app, {"type": "keydown", "key": k}]
+    if t % 170 == 0:
+        app_event of [app, {"type": "keydown", "key": "space"}]
+        app_event of [app, {"type": "keyup", "key": "space"}]
+
+define measure(o, w, h, water) as:
+    local app is new_app of [9, blank_record of null, load_minds of null]
+    app_resize of [w, h]
+    app_start of [app, "you"]
+    loop while app.game.water < water:
+        app.game.me.bar is 90.0
+        divide_cell of [app.game, app.game.me]
+        app.game.offer is []
+        app.game.events is []
+    local got is {"tick": [], "draw": [], "finish": [], "all": [], "calls": 0, "hunters": 0}
+    for i in range of (num of o.ticks):
+        # nobody dies here
+        for c in app.game.cells:
+            c.bar is max of [c.bar, 50.0]
+        swims_about of app
+        local t0 is monotonic_ns of null
+        app_tick of app
+        local t1 is monotonic_ns of null
+        if o.window == "":
+            draw_record_begin of null
+        app_draw of app
+        local t2 is monotonic_ns of null
+        local t3 is t2
+        if o.window == "":
+            got.calls is max of [got.calls, draw_op_count of null]
+        else:
+            # reading a pixel waits until everything is painted
+            gfx_read of [0, 0]
+            t3 is monotonic_ns of null
+            gfx_present of null
+        app.events is []
+        append of [got.tick, t1 - t0]
+        append of [got.draw, t2 - t1]
+        append of [got.finish, t3 - t2]
+        append of [got.all, t3 - t0]
+        got.hunters is max of [got.hunters, len of app.game.hunters]
+    return got
+
+# what the numbers belong to, where the system tells
+define machine() as:
+    local name is "unknown processor"
+    local count is 0
+    local info is exec_capture of (["cat", "/proc/cpuinfo"])
+    for l in (split of [info[1], "\n"]):
+        if starts_with of [l, "model name"]:
+            name is trim of ((split of [l, ":"])[1])
+            count is count + 1
+    local load is (split of [(exec_capture of (["cat", "/proc/loadavg"]))[1], " "])[0]
+    return f"on {count} x {name}, load {load}"
+
+o is options of (args of null)
+print of (machine of null)
+w is 1366
+h is 768
+if o.window != "":
+    size is split of [o.window, "x"]
+    w is num of size[0]
+    h is num of size[1]
+    if not (gfx_open of [w, h, "Tidepool: how long does a frame take?"]):
+        print of "cost: no window; it needs SDL2 and a display"
+        exit of 2
+else:
+    draw_record_begin of null
+sprites_open of null
+slow is 0
+if o.window == "":
+    print of "           tick, ms           most draw calls"
+    print of "         middle    99th       in one frame"
+else:
+    print of f"{w}x{h}      tick, ms           draw, ms         finish, ms       all of it, ms"
+    print of "         middle    99th   middle    99th   middle    99th   middle    99th"
+for water in range of WATERS:
+    got is measure of [o, w, h, water]
+    if o.window == "":
+        print of f"water {water + 1}{shown of got.tick}       {got.calls}"
+    else:
+        print of f"water {water + 1}{shown of got.tick} {shown of got.draw} {shown of got.finish} {shown of got.all}"
+    if o.limit != "":
+        if (nth_of of [got.all, 99]) > (num of o.limit):
+            slow is 1
+if o.window != "":
+    sprites_close of null
+    gfx_close of null
+if slow == 1:
+    print of f"slower than {o.limit} ms"
+    exit of 1
