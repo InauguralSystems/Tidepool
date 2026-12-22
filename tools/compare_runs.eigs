@@ -1,0 +1,27 @@
+# Did a rule change make the game different, or was it luck?
+#
+#   eigenscript tools/compare_runs.eigs BEFORE.csv AFTER.csv
+#
+# Each file has one row per game, a `seed` column, and any other columns.
+# Games are paired by seed, so the luck of the draw is the same on both sides.
+# For every number: the mean before and after, the mean change, and a 95%
+# interval for that change from 2,000 resamples of the pairs. An interval that
+# contains 0 is reported as "no clear change", whatever the means look like.
+# For every word column (how a game ended, say): how often each word came up.
+import data
+load_file of "tools/run_stats.eigs"
+
+argv is args of null
+if (len of argv) != 2:
+    print of "usage: compare_runs.eigs BEFORE.csv AFTER.csv"
+    exit of 2
+for path in argv:
+    if not (file_exists of path):
+        print of f"no such file: {path}"
+        exit of 2
+tables is [data.df_from_csv of path for path in argv]
+for i in range of 2:
+    if (len of tables[i]) == 0 or not (has_key of [tables[i][0], "seed"]):
+        print of f"{argv[i]}: no rows, or no 'seed' column"
+        exit of 2
+print of (report_text of (compare_runs of [tables[0], tables[1]]))

@@ -1,0 +1,1 @@
+- `tools/compare_runs.eigs BEFORE.csv AFTER.csv`: did a rule change make the game different, or was it luck? Pairs games by seed and gives the mean change with a 95% interval for every number, and counts for every word column. `test_run_stats.eigs` checks that it calls pure noise a change about one time in twenty and finds a real change of one spread nine times in ten.

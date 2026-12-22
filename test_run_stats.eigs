@@ -1,0 +1,71 @@
+# test: All run-comparison tests passed
+# Is the comparison tool honest? Pure noise must be called a change about one
+# time in twenty, and a real change must be found.
+load_file of "tools/run_stats.eigs"
+
+print of "=== Run-comparison tests ==="
+RESAMPLES is 400
+dice is {"s": 77}
+define roll() as:
+    dice.s is (dice.s * 48271) % 2147483647
+    return dice.s / 2147483647.0
+# roughly normal, spread 1
+define wobble() as:
+    local t is 0.0
+    for i in range of 12:
+        t is t + (roll of null)
+    return t - 6.0
+
+define table(n, shift, ended) as:
+    local rows is []
+    for i in range of n:
+        append of [rows, {"seed": i, "score": 10.0 + (wobble of null) + shift, "ended": ended}]
+    return rows
+
+# 1. noise against noise
+flagged is 0
+for k in range of 200:
+    c is compare_runs of [table of [24, 0.0, "eaten"], table of [24, 0.0, "eaten"]]
+    if c.numbers[0].verdict != "no clear change":
+        flagged is flagged + 1
+assert of [flagged >= 4 and flagged <= 20, f"200 comparisons of noise: {flagged} called a change, about 10 expected"]
+print of f"  noise called a change {flagged} times in 200 (about 10 expected)"
+
+# 2. a real change of one spread, both ways
+found is 0
+for k in range of 50:
+    c is compare_runs of [table of [24, 0.0, "eaten"], table of [24, 1.0, "eaten"]]
+    if c.numbers[0].verdict == "UP":
+        found is found + 1
+    c is compare_runs of [table of [24, 0.0, "eaten"], table of [24, -1.0, "eaten"]]
+    if c.numbers[0].verdict == "DOWN":
+        found is found + 1
+assert of [found >= 88, f"a change of one spread is found and has the right sign ({found} of 100)"]
+print of f"  a change of one spread found {found} times in 100"
+
+# 3. pairing: the same luck on both sides makes a small change visible
+before is table of [24, 0.0, "eaten"]
+after is [{"seed": r.seed, "score": r.score + 0.1, "ended": "won"} for r in before]
+c is compare_runs of [before, after]
+assert of [c.numbers[0].verdict == "UP", "a small change on the same seeds is found"]
+assert of [c.words[0].counts.eaten[0] == 24 and c.words[0].counts.won[1] == 24, "words are counted on each side"]
+# rows are matched by seed, not by position
+back is []
+for i in range of 24:
+    append of [back, after[23 - i]]
+c is compare_runs of [before, back]
+assert of [(abs of (c.numbers[0].lo - 0.1)) < 1.0e-9 and (abs of (c.numbers[0].hi - 0.1)) < 1.0e-9, "order in the file does not matter"]
+print of "  pairing by seed: ok"
+
+# 4. what it leaves out is said, and too few games get no verdict
+c is compare_runs of [before[:20], after[10:]]
+assert of [c.games == 10 and c.alone == 14, f"unmatched rows are counted ({c.games} paired, {c.alone} alone)"]
+c is compare_runs of [before[:5], after[:5]]
+assert of [c.numbers[0].verdict == "too few games", "five games are too few to judge"]
+c is compare_runs of [before[:5], after[10:]]
+assert of [c.games == 0 and c.alone == 19, "no pair at all is not an error"]
+text is report_text of (compare_runs of [before, after])
+assert of [(contains of [text, "24 games on the same seeds"]) and (contains of [text, "won"]), "the report names what it counted"]
+print of "  what was left out: ok"
+print of ""
+print of "All run-comparison tests passed"
