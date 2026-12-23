@@ -66,6 +66,32 @@ assert of [(len of [w for w in q if (index_of of [w, "Jet"]) >= 0]) > 0 and (len
 r is start of (["playtest", "--parts", "wings"])
 assert of [r[0] == 2 and (index_of of [r[1], "no part is called wings"]) >= 0, f"and a part that is none is refused ({r[0]}, {r[1]})"]
 
+# without being asked, a script plays with daughters who learn from it, and a mind
+# with daughters of its own kind, as in the game
+define with_kin(pilot, more) as:
+    local words is ["playtest", "--pilot", pilot, "--runs", "4", "--secs", "60", "--out", "kin.csv"]
+    for word in more:
+        append of [words, word]
+    said_by of (words)
+    return read_text of "kin.csv"
+for q in [["reckless", "taught", "on"], ["mind", "on", "off"]]:
+    usual is with_kin of [q[0], []]
+    assert of [usual == (with_kin of [q[0], ["--kin", q[1]]]), f"{q[0]} plays with --kin {q[1]}"]
+    assert of [usual != (with_kin of [q[0], ["--kin", q[2]]]), f"which is not the same as --kin {q[2]}"]
+
+# two of the scripts never dash. Their daughters do, in a lane, and that is counted
+# for them and not for the player
+define dashes_of(role, name) as:
+    local roles is column of ["beside.csv", "who"]
+    local names is column of ["beside.csv", "teacher"]
+    local dashes is column of ["beside.csv", "dashes"]
+    return sum of [num of dashes[i] for i in range of (len of roles) if roles[i] == role and names[i] == name]
+said_by of (["lessons", "--beside", "1", "--secs", "60", "--times", "2", "--out", "beside.csv"])
+for name in ["novice", "grazes-only"]:
+    yours is dashes_of of ["player", name]
+    hers is dashes_of of ["daughters", name]
+    assert of [yours == 0 and hers > 0, f"beside a {name} player: {yours} dashes of the player, {hers} of the daughters"]
+
 # two players are compared in the same pools, and a mind in a file is flown like
 # the one that ships
 define rows_of(pilot, file) as:

@@ -214,8 +214,14 @@ define draw_particles() as:
                 if starts_with of [_ps.pic[i], "glow"]:
                     append of [lit, [_ps.pic[i], x, y, r * (0.5 + 0.5 * t), 230 * t]]
                 elif starts_with of [_ps.pic[i], "ring"]:
-                    local wide is r * (1.0 - t * t) * 48.0 / 20.0
-                    sprite_box of [_ps.pic[i], x, y, wide, wide, 0, floor of (240 * t)]
+                    # its line is so far out, and all inside it is painted for
+                    # nothing: once the line has left the window, so has the ring
+                    local out is r * (1.0 - t * t)
+                    local dx is max of [x, _cam.w - x]
+                    local dy is max of [y, _cam.h - y]
+                    if out * out < 1.2 * (dx * dx + dy * dy):
+                        local wide is out * 48.0 / 20.0
+                        sprite_box of [_ps.pic[i], x, y, wide, wide, 0, floor of (240 * t)]
                 else:
                     sprite_box of [_ps.pic[i], x, y, r * 2, r * 2, i, floor of (230 * t)]
     if (len of lit) == 0:

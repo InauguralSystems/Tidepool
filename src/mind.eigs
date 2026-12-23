@@ -260,12 +260,13 @@ define calm_of(x) as:
 
 # ---- a mind ------------------------------------------------------------
 # w has a row for each sense and two columns: swim there, dash there. A daughter
-# of a line (habits.eigs) is born with a little less than was bred, and own holds
-# the weights she has from her player; for any other mind own is null. yours says
-# for each sense when such a habit last decided where she swims, and when it decided
-# a dash.
+# of a line (habits.eigs) is born with a little less than was bred. own is what is
+# added to it because of her player, and young what would be if she had seen nothing;
+# for any other mind both are null. yours says for each sense when such a habit last
+# decided where she swims, and when it decided a dash. felt are the weights of the
+# last thought.
 define new_mind_of(w) as:
-    return {"w": w, "bred": w, "own": null, "felt": w, "x": null, "s": null, "way": 0, "yours": [-1000 for i in range of (SENSES * 2)]}
+    return {"w": w, "bred": w, "own": null, "young": null, "felt": w, "x": null, "s": null, "way": 0, "yours": [-1000 for i in range of (SENSES * 2)]}
 
 # A mind that knows nothing: it swims straight on. Only two numbers are written
 # by hand. A cell is trained alone, so its feelings for kin and for home cannot
@@ -354,12 +355,13 @@ define mind_feelings(mind) as:
     return [want, fear]
 
 # Would she have gone another way without what she has from you? Then the sense
-# whose habit weighs most between the two ways drew her there.
+# whose habit weighs most between the two ways drew her there. young says what every
+# way would be worth to her if she had seen nothing.
 YOUR_SENSES is [S_PREY, S_TAIL]
-define _note_yours(game, c, mind, x, born, best) as:
+define _note_yours(game, c, mind, x, young, best) as:
     local was is 0
     for k in range of WAYS:
-        if born[k * 2] > born[was * 2]:
+        if young[k * 2] > young[was * 2]:
             was is k
     local off is (was - best + WAYS) % WAYS
     if off > 1 and off < WAYS - 1:
@@ -372,7 +374,7 @@ define _note_yours(game, c, mind, x, born, best) as:
                 cause is q
         if cause >= 0:
             mind.yours[cause * 2] is game.tick
-    if c.dash == 1 and born[best * 2 + 1] <= 0.0:
+    if c.dash == 1 and young[best * 2 + 1] <= 0.0:
         for q in [S_PREY, S_TAIL]:
             if x[best * SENSES + q] > 0.0:
                 mind.yours[q * 2 + 1] is game.tick
@@ -386,12 +388,12 @@ define mind_think(game, c, mind) as:
     if game.water == BOSS_WATER:
         w is mind.bred
         own is null
+    # nor is anything in the lane of an open mouth
+    local calm is calm_of of x
     mind.felt is w
-    local s is matmul of [x, w]
-    local born is s
     if own != null:
-        mind.felt is add of [w, own]
-        s is add of [born, multiply of [matmul of [x, own], calm_of of x]]
+        mind.felt is add of [w, multiply of [own, calm]]
+    local s is matmul of [x, mind.felt]
     local best is 0
     for k in range of WAYS:
         if s[k * 2] > s[best * 2]:
@@ -413,10 +415,9 @@ define mind_think(game, c, mind) as:
     if s[best * 2 + 1] > 0.0 and (can_dash of c) == 1:
         c.dash is 1
     if own != null:
-        _note_yours of [game, c, mind, x, born, best]
+        _note_yours of [game, c, mind, x, matmul of [x, add of [w, multiply of [mind.young, calm]]], best]
     c.divide is 0
     if (may_divide of [game, c]) == 1:
-        local calm is calm_of of x
         local filled is c.bar / BAR_FULL
         if c.full == 1:
             filled is 1.0

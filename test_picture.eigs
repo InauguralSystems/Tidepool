@@ -341,6 +341,27 @@ cam_resize of [1024, 640]
 for i in range of 60:
     paint is paint_of of g
 assert of [(abs of (paint - all_of_it)) < 0.3, f"another window has all its light again ({all_of_it}, {paint})"]
+# A ring of light is painted with all that lies inside it, so it is over when its line
+# has left the window, and not only when it has faded.
+define ring_of(size) as:
+    local g is empty_pool of 1
+    local there is []
+    clear_particles of null
+    spawn_ring of ["ring", g.me.px, g.me.py, 60, size]
+    for i in range of 59:
+        update_particles of null
+        draw_now of g
+        draw_record_begin of null
+        draw_particles of null
+        draw_record_end of null
+        append of [there, len of (drawn of "ring")]
+    clear_particles of null
+    return there
+small is ring_of of 10.0
+wide is ring_of of 40.0
+assert of [(sum of small) == 59, f"a ring inside the window is there until it has faded ({small})"]
+assert of [(sum of wide[0:12]) == 12 and (sum of wide[20:]) == 0, f"a wider one until its line is outside ({wide})"]
+
 print of f"  less light for a slow machine ({(round of (all_of_it * 10)) / 10} windows of paint, at least {(round of (had * 10)) / 10}): ok"
 
 # ---- nobody looking changes nothing ------------------------------------

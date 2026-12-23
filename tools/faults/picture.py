@@ -11,6 +11,7 @@ PIXELS = 'SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIGENSCRIPT" tools/
 
 SCREENS = '"$EIGENSCRIPT" test_screens.eigs'
 WATCH = '"$EIGENSCRIPT" test_watch.eigs 60043 9'
+HANDS = '"$EIGENSCRIPT" test_hands.eigs mouse'
 
 VIEW = "src/view.eigs"
 SCENE = "src/scene.eigs"
@@ -28,6 +29,8 @@ FAULTS = [
     ("the lane ends at the middle of the mouth", HUNTERS, "along + (lunge_reach of h) + h.r]", "along + (lunge_reach of h)]", PICTURE),
     ("the lane is drawn too wide", CREATURES, "long, half * 2.0 * 64 / 60, ang, alpha]", "long, half * 2.4 * 64 / 60, ang, alpha]", PICTURE),
     ("the dust is painted over and over", SCENE, DUST, DUST * 6, SCREENS),
+    ("the rings of a win fill the window", VIEW, "60 + 24 * i, 5.0 + 5.0 * i]", "60 + 24 * i, 8.0 + 7.0 * i]", HANDS),
+    ("a ring is painted when its line has left the window", SCENE, "                    if out * out < 1.2 * (dx * dx + dy * dy):\n", "                    if true:\n", PICTURE),
     ("the near dust goes too", SCENE, "(len of LAYERS) - 1]\n", "len of LAYERS]\n", PICTURE),
     ("a layer of light goes from one picture to the next", SCENE, "LAYER_FADES is 1.0 / 60\n", "LAYER_FADES is 1.0\n", PICTURE),
     ("another window does not get its light back", SCENE, "        _light.less is 0\n", "        _light.less is _light.less\n", PICTURE),

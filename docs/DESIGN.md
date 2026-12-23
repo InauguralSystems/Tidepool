@@ -34,7 +34,7 @@ the pool waits for whoever has gone away. Keys and buttons do the same on every
 screen.
 
 A run is five waters. The first lasts about half a minute, the last a minute or
-two, and a run that is won about four minutes.
+two, and a run that is won four or five minutes.
 
 **It is learned by swimming; there is no tutorial.** One sentence at a time says
 what matters at this moment, the urgent before the useful: a lane over you comes
@@ -116,6 +116,9 @@ says the same as the colour: food is small and round, hunters are long and show
 teeth, and every kind has its own outline. A row of silhouettes in the corner
 shows the whole ladder: what is food now, what hunts you now, what is to come.
 
+A machine that cannot paint all of this in time gives up layers of light in the
+water, one after the other. What feeds you, bites you or warns you always stays.
+
 ## 5. What a hunter does
 
 `rove -> notice -> chase -> open -> lock -> lunge -> tired -> chase or give up`
@@ -165,19 +168,20 @@ divide again she goes her own way and the new one takes her place, so there is
 never more than one life in reserve.
 
 She has her skill from the trained mind (section 8) and her manners from you. From
-birth she finds green, reads a lane and gets out of the way. But she is born with
-no appetite for grazers or for the tails of tired hunters, and she dashes at no
-meal. While you swim, your line counts what was yours to choose. Of the grazers
-near you in quiet water, how many did you eat? Of the tails you could have reached,
-how many did you bite? She takes about as many of hers. And if you dash for half of
-your meals or more, she dashes too. The line also notes how full you are when you
-divide, and which parts you grow. What you did lately counts most, and all of it is
-kept between runs.
+birth she finds green, reads a lane and gets out of the way. But she is born a
+grazer: she has no appetite for the small ones that swim or for the tails of tired
+hunters, and she dashes at no meal. While you swim, your line counts what was yours
+to choose. Of the grazers near you in quiet water, how many did you eat? Of the
+tails you could have reached, how many did you bite? She takes about as many of
+hers. And if you dash for half of your meals or more, she dashes too. The line also
+notes how full you are when you divide, and which parts you grow. What you did
+lately counts most, and all of it is kept between runs.
 
-No player can breed daughters who cannot live. How to swim and what to flee is not
-up for teaching. In the lane of an open mouth nothing is counted and the habits
-are silent. The same goes for the last water: biting a tail is no matter of taste
-there, and every cell of your line has all that was bred into it.
+**She is as good a second life whatever your manners are.** What she does not hunt
+she makes up for in the green. How to swim and what to flee is not up for teaching.
+In the lane of an open mouth nothing is counted and the habits are silent. The same
+goes for the last water: biting a tail is no matter of taste there, and every cell
+of your line has all that was bred into it.
 
 She has a name, and the game tells you what she does: "Mira bit a lancer." "You
 are Mira now." What she does because of you is told as that: "Mira bit a tail, as
@@ -311,8 +315,11 @@ number; `docs/MEASURED.md` has the results, good or bad. The pools count from 1,
 so the fourth is `--depth 3`. Unless it says otherwise everybody takes parts in
 the same order and divides as soon as possible (`--split 68`), so that the scripts
 differ in nothing but skill. "More often" means that the whole 95% interval of
-the difference lies above zero. C, D and F each failed in one part. They stand here
-as they were; C2, D2 and F2 were written after that and measured on new pools.
+the difference lies above zero. C, D, F and F2 each failed in one part. They stand
+here as they were; C2, D2, F2 and F3 were written after that and measured on new
+pools. G was written when A to E had been counted with daughters who have all that
+was bred, and those of the game turned out to be a poorer second life. They were
+changed, and everything but C was counted again on new pools with them.
 
 | | Claim | Measured with |
 |---|---|---|
@@ -325,6 +332,8 @@ as they were; C2, D2 and F2 were written after that and measured on new pools.
 | E | The brain plays better than the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth at least 30% more than those of the steady script over the five waters, at the lower end of a 95% interval, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool it wins whole runs more often than even the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 200 runs in each pool |
 | F | Your line learns from you: five players of different temperament teach a line for two minutes each. Take the one who catches the most grazers and the one who catches the fewest: their lines differ the same way, by at least a third as much. The same holds for tails bitten and for dashes. And no line is bitten more than 0.3 times a minute more often than one that was taught nothing | `tools/lessons.eigs --times 24` |
 | F2 | Your line does as you do, after as much play as a run takes: five players of different temperament teach a line for five minutes each. Of the grazers near them and of the tails within their reach, each line takes a share within 25 points of its teacher's. In grazers, tails and dashes a minute the lines of whoever does it most and of whoever does it least differ the same way, by at least half as much. And no line is bitten more than 0.3 times a minute more often than one that was taught nothing | `tools/lessons.eigs --times 48 --secs 75` |
+| F3 | Your daughters do as you do in the run you swim: eight kinds of player, each with a line that has seen one run of theirs, in the first and the fourth pool. Of the grazers near them and of the tails within their reach the daughters take a share within 15 points of the player's. They dash for more than 80 of 100 meals beside a player who dashes for more than half of them, and for fewer than 10 beside everybody else | `tools/lessons.eigs --beside 1`, 200 runs each |
+| G | Your daughter is as good a second life as the trained mind itself, whatever your manners are: eight kinds of player in the first, the fourth and the seventh pool win at most 5 points less often with daughters who learn from them than with daughters who have all that was bred, in each of the 24 cases, and at most 1 point less often in the mean | `tools/playtest.eigs --kin taught` and `--kin on`, 2,000 runs each |
 
 ## 11. What was left out, and why
 

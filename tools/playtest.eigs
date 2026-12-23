@@ -14,9 +14,9 @@
 #   --split N      divide when this full, whatever the pilot likes
 #   --parts WHAT   on: as the scripts like them; off; jet: only that one;
 #                  jet,coil,on: these first, and then as the scripts like  (on)
-#   --kin WHAT     on: daughters swim along, flown by the brain that ships, or
-#                  by the one that plays; taught: they start without manners and
-#                  learn from whoever plays, as in the game; off           (on)
+#   --kin WHAT     taught: daughters swim along and learn from whoever plays, as
+#                  in the game (those of a mind are of its own kind); on: they
+#                  have all that was bred; off                         (taught)
 #   --waters 1     also print what happened in each water
 #   --procs N      programs side by side                                    (4)
 #   --out F        also write a row for each run, for compare_runs.eigs. To
@@ -36,7 +36,7 @@ for _q in PER_WATER:
         append of [COLUMNS, f"{_q}_{_w + 1}"]
 
 define options(argv) as:
-    local o is read_options of [argv, {"pilot": "novice,casual,steady,expert", "runs": 40, "first": 1001, "secs": 900, "depth": 0, "split": 0, "parts": "on", "kin": "on", "waters": 0, "procs": 4, "out": "", "work": -1}, "playtest"]
+    local o is read_options of [argv, {"pilot": "novice,casual,steady,expert", "runs": 40, "first": 1001, "secs": 900, "depth": 0, "split": 0, "parts": "on", "kin": "taught", "waters": 0, "procs": 4, "out": "", "work": -1}, "playtest"]
     for name in (split of [o.pilot, ","]):
         if name != "mind" and not (has_key of [SKILLS, name]) and not (file_exists of name):
             print of f"playtest: no pilot is called {name}; there are {join of [keys of SKILLS, ", "]}, mind, and files with a mind"
@@ -68,10 +68,10 @@ define chooser(o) as:
 
 define one_run(o, name, seed, brain) as:
     local line is null
-    if o.kin == "on":
-        line is bred_line of brain
-    elif o.kin == "taught":
+    if o.kin == "taught" and (has_key of [SKILLS, name]):
         line is new_line of brain
+    elif o.kin != "off":
+        line is bred_line of brain
     local fly is null
     if not (has_key of [SKILLS, name]):
         local m is new_mind_of of brain

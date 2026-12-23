@@ -134,7 +134,7 @@ define _show_event(game, e) as:
             spawn_burst of [pic, x, y, 16, 12.0, 90, 0.42]
         spawn_burst of ["bubble", x, y, 24, 6.0, 110, 0.22]
         for i in range of 3:
-            spawn_ring of ["ring", x, y, 60 + 24 * i, 8.0 + 7.0 * i]
+            spawn_ring of ["ring", x, y, 60 + 24 * i, 5.0 + 5.0 * i]
         _cam.zoom is 1.5
     elif w == "killed" or w == "swallowed":
         spawn_burst of ["glow_amber", x, y, 16, 6.5, 40, 0.34]

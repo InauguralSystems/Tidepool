@@ -55,13 +55,17 @@ paths:
   `tools/lessons.eigs --takes 1`; `test_habits.eigs` fails when the two do not
   belong together. It also learns whether to dash at a meal, how full to be when
   dividing, and what to grow.
+- **She is as good a second life whatever your manners are**: what she does not hunt
+  she wants more green for (`GREEN_MORE`, `BLOOM_MORE`). Changed one of them, the
+  table or the mind? Then compare `tools/playtest.eigs --kin taught` with `--kin on`
+  for the gentle and the casual script in the fourth pool, and measure the table
+  again: she eats differently now. `--beside 1` shows what she does in whole runs.
 - **What nobody can teach her**: in the lane of an open mouth and in the last water
   nothing is counted and the habits are silent. "As you do" is only said when the
   same mind without them would have done something else (`_note_yours`,
   `deeds_of_yours`).
-- **Which daughters a script plays with** matters for a number. `--kin on` gives it
-  daughters with all that was bred (as in the claims), `--kin taught` daughters who
-  learn from it, as in the game.
+- **Which daughters a script plays with** matters for a number. They learn from it,
+  as in the game, unless you ask for daughters with all that was bred (`--kin on`).
 - **What ships** is `assets/minds/`: `mind.txt` and three younger ones that the
   "Watch" screen swaps in. They are text: how many lives it took, then a line
   for each sense. Results are in `docs/MEASURED.md`, never in a comment.
@@ -76,6 +80,7 @@ $EIG train.eigs --from mind.txt --steps 0 --later 40 --out more.txt   # go on fr
 $EIG eval_policy.eigs --minds a.txt,b.txt,c.txt     # judge several at once
 $EIG eval_policy.eigs --minds a.txt --against expert --pools 100
 $EIG tools/lessons.eigs                             # does a line learn from its player?
+$EIG tools/lessons.eigs --beside 1 --depth 3        # what do daughters do beside you, in whole runs?
 $EIG tools/lessons.eigs --takes 1 --times 96        # what a mind takes at each strength of a wish
 make faults FAULTS=mind                             # can the tests of the mind fail?
 ```

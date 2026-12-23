@@ -20,6 +20,7 @@ loop while near == 0 and app.game.over == 0 and app.game.tick < 20000:
             if h.state == WINDUP and h.t > 14 and (torus_dist of [h.px, h.py, app.game.me.px, app.game.me.py]) < 5.0:
                 near is 1
 app.who is "you"
+app.idle is 0
 app.guide.now is ""
 app_draw of app
 gfx_present of null

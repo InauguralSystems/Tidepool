@@ -76,7 +76,7 @@ define draw_title(app) as:
     sprite_glow of ["glow_teal", w / 2, h * 0.27, (px of 330), 70]
     draw_blend_mode of "alpha"
     sprite of ["title", w / 2, h * 0.27, k, 0, 255]
-    ui_text_mid of [w / 2, h * 0.27 + (px of 96), "Eat. Divide. Outgrow what hunts you.", _ui.body, INK]
+    draw_sentence of ["Eat. Divide. Outgrow what hunts you.", h * 0.27 + (px of 90)]
     local watch is "Watch the brain swim"
     if (app_picks of app) > (len of app.young):
         watch is "Watch your line swim"

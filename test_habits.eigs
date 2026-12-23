@@ -9,8 +9,8 @@ print of "=== Habit tests ==="
 minds is load_minds of null
 shipped is minds[(len of minds) - 1].w
 
-# Mostly the mind they are born with is a plain one here, whatever ships: it cares
-# for green most, and for all the rest a little.
+# Mostly the mind behind the line is a plain one here, whatever ships: it cares for
+# green most, and for all the rest a little.
 define plain_mind() as:
     local w is blank_mind of null
     for q in [[S_PLANT, 1.0], [S_PREY, 0.5], [S_TAIL, 0.5], [S_AHEAD, 0.1]]:
@@ -272,6 +272,49 @@ unobserved:
             assert of [(abs of (got[i] - want[i])) < [0.15, 0.35, 0.1][i], f"habit {i}: she takes {got[i]} of {counts.had[i]}, and should take {want[i]}"]
         print of f"  takes {[round of (100 * v) for v in got]}% of {counts.had}, and should take {[round of (100 * v) for v in want]}%"
 
+# What she does not hunt she makes up for in the green, or she would be a hungry
+# second life for whoever plays gently. She swims nine units from you, which draws her
+# home; on her other side lies what there is to eat.
+# (a plant of a bloom is only seen near its bloom, so the staged ones are strays)
+STRAY is BLOOMS * BLOOM_PLANTS
+define nine_off(line, what) as:
+    local g is empty_pool of 1
+    g.me.bar is 60.0
+    bear_kin of [g, g.me]
+    local k is g.kin[0]
+    k.px is wrap_coord of [g.me.px + 9.0, WORLD_W]
+    k.py is g.me.py
+    k.vx is 0.0
+    k.vy is 0.0
+    k.ang is PI / 2.0
+    for b in g.blooms:
+        b.left is 0
+    if what == "bloom":
+        g.blooms[0].px is wrap_coord of [k.px + 14.0, WORLD_W]
+        g.blooms[0].py is k.py
+        g.blooms[0].left is BLOOM_PLANTS
+    if contains of [what, "green"]:
+        for i in range of 4:
+            plant_at of [g, STRAY + i, 9.0 + 3.0 + 0.3 * i, 0.4 * (i % 2)]
+    if contains of [what, "grazer"]:
+        local meal is new_grazer of [GRAZER, 0]
+        meal.px is wrap_coord of [k.px + 3.0, WORLD_W]
+        meal.py is k.py
+        g.grazers is [meal]
+    local m is mind_of_line of line
+    mind_think of [g, k, m]
+    return {"away": k.wx > 0.5, "home": k.wx < -0.5, "yours": m.yours[S_PREY * 2] == g.tick}
+hunts is taught of [new_line of shipped, HUNTS, 1.0]
+for what in ["green", "bloom"]:
+    assert of [(nine_off of [new_line of shipped, what]).away, f"a daughter who hunts nothing goes for the {what}"]
+    assert of [(nine_off of [hunts, what]).home, f"and one who hunts comes home from it ({what})"]
+# What she would do anyway is not yours: it is the green that draws her there, though
+# a grazer lies in it that she cares for a little.
+assert of [(nine_off of [hunts, "grazer"]).away and (nine_off of [hunts, "grazer"]).yours, "she goes for a grazer because of you"]
+some is taught of [new_line of shipped, HUNTS, 0.5]
+assert of [some.own[S_PREY * 2] > 0.1 and (nine_off of [some, "green and grazer"]).away and not (nine_off of [some, "green and grazer"]).yours, "but not for the green"]
+print of "  what she does not hunt she grazes: ok"
+
 # 4. The leviathan's tail is no matter of taste, and in a lane nothing is.
 shy is new_line of shipped
 g is empty_pool of BOSS_WATER
@@ -280,7 +323,7 @@ mind_think of [g, g.me, m]
 assert of [(sum of [abs of (m.felt[i] - shipped[i]) for i in range of (SENSES * 2)]) == 0.0, "in the last water a daughter who was taught nothing has all her skill"]
 g is empty_pool of 1
 mind_think of [g, g.me, m]
-assert of [m.felt[S_TAIL * 2] == 0.0 and m.felt[S_PREY * 2] == 0.0 and m.felt[S_PLANT * 2] == shipped[S_PLANT * 2], "before it she has only her breeding"]
+assert of [m.felt[S_TAIL * 2] == 0.0 and m.felt[S_PREY * 2] == 0.0 and m.felt[S_PLANT * 2] > shipped[S_PLANT * 2], "before it she is a grazer"]
 greedy is taught of [taught of [taught of [new_line of shipped, HUNTS, 1.0], BITES, 1.0], DASHES, 1.0]
 g is empty_pool of 1
 h is hunter_at of [g, SNAPPER, -3.0, 0.0, 0.0, WINDUP]
@@ -296,6 +339,15 @@ mind_think of [g, g.me, a]
 mind_think of [g, g.me, b]
 assert of [(calm_of of a.x) < 0.1, "this is the lane of an open mouth"]
 assert of [(max of [abs of (a.s[k * 2] - b.s[k * 2]) for k in range of WAYS]) < 0.5 and a.way == b.way, f"no meal draws her along it ({a.way}, {b.way})"]
+assert of [(max of [abs of (b.felt[i] - b.w[i]) for i in range of (SENSES * 2)]) < 0.3, "and no green"]
+# with a meal on either side she dashes towards one, but that is her own doing
+g.grazers is [new_grazer of [GRAZER, 0], new_grazer of [GRAZER, 0]]
+for i in range of 2:
+    g.grazers[i].px is g.me.px
+    g.grazers[i].py is wrap_coord of [g.me.py + 2.5 - 5.0 * i, WORLD_H]
+a is mind_of_line of greedy
+mind_think of [g, g.me, a]
+assert of [g.me.dash == 1 and a.x[a.way * SENSES + S_PREY] > 0.0 and a.yours[S_PREY * 2 + 1] < 0, f"a dash out of a lane is not yours, whatever lies there ({g.me.dash}, {a.x[a.way * SENSES + S_PREY]}, {a.yours[S_PREY * 2 + 1]})"]
 print of "  what keeps her alive is not up for teaching: ok"
 
 # 5. It divides when you do, and grows what you like to grow.
@@ -363,7 +415,7 @@ define deeds_with(line, what) as:
     k.vy is 0.0
     k.ang is PI / 2.0
     for i in range of 4:
-        plant_at of [g, i, 6.2 + 0.4 * i, 0.4 * (i % 2)]
+        plant_at of [g, STRAY + i, 6.2 + 0.4 * i, 0.4 * (i % 2)]
     local minds is {}
     dict_set of [minds, f"{k.id}", mind_of_line of line]
     if what == "grazer":
@@ -388,8 +440,9 @@ define deeds_with(line, what) as:
                 append of [out, d[1]]
     return join of [out, " "]
 fond is plain_mind of null
+fond[S_PLANT * 2] is 0.4
 fond[S_PREY * 2] is 4.0
-fond[S_TAIL * 2] is 4.0
+fond[S_TAIL * 2] is 8.0
 for q in [["grazer", HUNTS, "hunts"], ["tail", BITES, "bites"]]:
     got is deeds_with of [new_line of fond, q[0]]
     assert of [got == "", f"a line that saw nothing goes for the green ({q[0]}: '{got}')"]
@@ -400,10 +453,13 @@ for q in [["grazer", HUNTS, "hunts"], ["tail", BITES, "bites"]]:
 got is deeds_with of [taught of [taught of [new_line of fond, HUNTS, 1.0], DASHES, 1.0], "grazer"]
 assert of [got == "hunts dashes", f"she goes there and dashes because you do ('{got}')"]
 pounces is plain_mind of null
+pounces[S_PLANT * 2] is 0.4
 pounces[S_PREY * 2] is 4.0
 pounces[S_PREY * 2 + 1] is 4.0
 got is deeds_with of [taught of [taught of [new_line of pounces, HUNTS, 1.0], DASHES, 1.0], "grazer"]
-assert of [got == "hunts", f"but the dash is not yours if she was bred to it ('{got}')"]
+assert of [got == "hunts dashes", f"even if it was bred into her, for a daughter saves her dashes until she has seen yours ('{got}')"]
+got is deeds_with of [taught of [taught of [new_line of pounces, HUNTS, 1.0], DASHES, 0.0], "grazer"]
+assert of [got == "hunts", f"and goes on saving them if you save yours ('{got}')"]
 # a sixteenth of a turn to the side is still the same way
 for q in [[1, -1000], [15, -1000], [2, 50], [8, 50]]:
     m is mind_of_line of (plain_line of null)
