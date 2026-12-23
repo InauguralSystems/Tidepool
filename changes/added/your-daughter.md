@@ -1,0 +1,1 @@
+- One daughter swims with you, and when you die you go on as her. She learns from the way you play: what you eat, when you dash and divide, which parts you like. When she does something she has from you, the game says so and a thread of light runs from you to her.

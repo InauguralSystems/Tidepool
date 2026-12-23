@@ -233,7 +233,7 @@ print of "  not for ever: ok"
 # The pool goes at a third of its speed when you meet a mouth, until one lunge
 # has missed you; when a tail is soft for the first time; and while a kind that
 # you see for the first time lunges at somebody else.
-app is new_app of [72, blank_record of null, [{"w": first_guess of null, "lives": 0}]]
+app is new_app of [72, blank_record of null, [{"w": blank_mind of null, "lives": 0}]]
 define ticks_in(app, frames) as:
     local t0 is app.game.tick
     for i in range of frames:

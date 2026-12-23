@@ -47,9 +47,11 @@ feels best. Nobody told it how: its weights were bred over thousands of lives,
 and what they are worth is measured against scripted players in pools it has
 never seen ([docs/MEASURED.md](docs/MEASURED.md)). "Watch the brain swim" on the
 title shows it at work: the petals round it are what it feels, and the buttons
-above swap in younger minds, back to the first guess.
+above swap in its younger selves, back to the one that knew nothing at all.
 
-Your daughters start with that mind and add what they learn from you.
+Your daughters have their skill from that mind and their manners from you: hunt,
+and they hunt; spare the tired, and so will they. When one of them does something
+because of you, the game tells you.
 
 The game, its renderer, its pictures, its sounds, the brain and the program that
 trains it are written in

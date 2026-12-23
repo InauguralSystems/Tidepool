@@ -125,6 +125,19 @@ define _at_bitten(app) as:
     app.game.events is [e for e in app.game.events if e.what == "bitten"]
     view_tick of app.game
     _run of [app, 5]
+# your daughter bites a tail as you showed her, and a thread of light runs to her
+define _at_yours(app) as:
+    _quiet of [app, 2]
+    local game is app.game
+    local her is game.kin[0]
+    local h is _tired of [app, LANCER, 4.6, 1.8]
+    local tail is h.links[(len of h.links) - 1]
+    her.ang is h.ang
+    her.px is wrap_coord of [tail[0] - (cos of h.ang) * her.r, WORLD_W]
+    her.py is wrap_coord of [tail[1] - (sin of h.ang) * her.r, WORLD_H]
+    app.minds[f"{her.id}"].yours[S_TAIL * 2] is game.tick
+    app.story.deed_t is game.tick - DEED_EVERY
+    _run of [app, 9]
 # and what you are told about it, once the pool is calm again
 define _at_told(app) as:
     _at_bitten of app
@@ -247,10 +260,11 @@ define _at_won(app) as:
     app.game.me.parts is [1, 1, 0, 1, 1, 0, 0, 1]
     _ending of [app, 1, ""]
 define _at_watch(app) as:
+    app.line.lessons is LINE_KNOWS
     app_press of [app, "watch"]
     _run of [app, 700]
 
-MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["more", _at_more], ["card", _at_card], ["cloud", _at_cloud], ["parts", _at_parts], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
+MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["more", _at_more], ["card", _at_card], ["cloud", _at_cloud], ["parts", _at_parts], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
 
 # a new app in one of these moments
 define moment(name, w, h, record) as:

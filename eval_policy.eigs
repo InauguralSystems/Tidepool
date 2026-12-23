@@ -17,16 +17,17 @@
 # its life was worth is counted as in training (src/lives.eigs): mostly time
 # alive with a full bar, and every water risen.
 #
-# A mind passes if over the five waters its lives are worth at most 5% less than
-# the script's at the lower end of a 95% interval, at most 15% less in any one
-# water, and if it bites at least one tail a minute: one that hides may live
-# long, but it does not play. The program ends with 1 if a mind does not pass.
+# A mind passes if over the five waters its lives are worth at least 30% more than
+# the script's at the lower end of a 95% interval, no more than 5% less in any one
+# water, and if it bites at least one tail a minute: one that hides may live long,
+# but it does not play. (In the last water both live nearly as well as one can.)
+# The program ends with 1 if a mind does not pass.
 load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
 load_file of "tools/run_stats.eigs"
 
-ALL_LEAST is -5.0
-ONE_LEAST is -15.0
+ALL_LEAST is 30.0
+ONE_LEAST is -5.0
 TAILS_LEAST is 1.0
 
 define options(argv) as:

@@ -77,7 +77,10 @@ define draw_title(app) as:
     draw_blend_mode of "alpha"
     sprite of ["title", w / 2, h * 0.27, k, 0, 255]
     ui_text_mid of [w / 2, h * 0.27 + (px of 96), "Eat. Divide. Outgrow what hunts you.", _ui.body, INK]
-    _menu of [[["swim", "Swim"], ["pool", _pool_label of app], ["watch", "Watch the brain swim"], ["sound", _sound_label of app], ["quit", "Leave"]], w * TITLE_MENU_X, h * 0.50, px of 250, px of 36, px of 8]
+    local watch is "Watch the brain swim"
+    if (app_picks of app) > (len of app.young):
+        watch is "Watch your line swim"
+    _menu of [[["swim", "Swim"], ["pool", _pool_label of app], ["watch", watch], ["sound", _sound_label of app], ["quit", "Leave"]], w * TITLE_MENU_X, h * 0.50, px of 250, px of 36, px of 8]
     # a quiet foot under the last lines: somebody may be swimming there
     local line is _record_line of app.record
     local ink is INK_DIM
@@ -185,7 +188,8 @@ define _portrait(x, y, r, ang, parts, frame, alpha is 255) as:
     _card_tail.t.effort is 0.15
     draw_swimmer of ["me", x, y, r, ang, _card_tail.t, _look_of of [parts, 0.5 + 0.5 * (sin of (frame * 0.08)), alpha]]
 
-# "she hunts grazers and bites tails", or "" while there is nothing to say
+# "they hunt fewer grazers and bite more tails", or "" while there is nothing to
+# say
 define _learned_line(line) as:
     local t is line_traits of line
     if (len of t) == 0:
@@ -193,6 +197,22 @@ define _learned_line(line) as:
     if (len of t) == 1:
         return f"they {t[0]}"
     return f"they {t[0]} and {t[1]}"
+
+# What the line says of you when you divide: what has changed in it, or, before
+# anything has, what it has seen.
+define _watched_you(app) as:
+    local learned is _learned_line of app.line
+    if learned != "":
+        return f"Your daughters have watched you: {learned}."
+    local t is app.tally
+    local saw is []
+    if t.grazers > 0:
+        append of [saw, f"eat {count_text of [t.grazers, "grazer"]}"]
+    if t.bites > 0:
+        append of [saw, f"bite {count_text of [t.bites, "tail"]}"]
+    if (len of saw) == 0:
+        append of [saw, "graze"]
+    return f"Your daughter has watched you {join of [saw, " and "]}. She will do as you do."
 
 # One card for a part: you wearing it, what it does, and who you have it from.
 define _draw_card(app, i, x, y, w, h) as:
@@ -249,9 +269,7 @@ define draw_part_choice(app) as:
     local below is 1.0 - (min of [1.0, app.since / UNREAD])
     for i in range of n:
         _draw_card of [app, i, (w - n * cw - (n - 1) * gap) / 2 + i * (cw + gap), y + below * below * (px of 60), cw, ch]
-    local learned is _learned_line of app.line
-    if learned != "":
-        ui_lines of [w / 2, y + ch + (px of 16), f"Your daughters have watched you: {learned}.", _ui.body, INK_BLUE, w - (px of 40)]
+    ui_lines of [w / 2, y + ch + (px of 16) + below * below * (px of 60), _watched_you of app, _ui.body, INK_BLUE, w - (px of 40)]
 
 DIET_TEXT is {"grazer": "She lived on green.", "hunter": "She lived on meat.", "both": "She ate everything."}
 define _diet_line(game) as:
@@ -337,6 +355,9 @@ define draw_end(app) as:
 # what is swimming there, in one line
 define _watched_line(app) as:
     local mind is "Your own line: the trained brain, and what it has learned from you."
+    local learned is _learned_line of app.line
+    if learned != "":
+        mind is f"Your own line. Because of you {learned}."
     if app.pick < (len of app.young):
         mind is f"The same brain after {pick_name of [app, app.pick]}."
         if app.pick == 0:
@@ -345,7 +366,7 @@ define _watched_line(app) as:
 
 # The minds side by side, youngest first; the one that swims is lit.
 define draw_watch(app) as:
-    local n is (len of app.young) + 1
+    local n is app_picks of app
     local gap is px of 8
     local bw is min of [px of 128, floor of ((_cam.w - (px of 24)) / n) - gap]
     local bh is px of 28

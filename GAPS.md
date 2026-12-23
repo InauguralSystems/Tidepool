@@ -45,6 +45,40 @@ nowhere, without a word, unless its own file assigns that name too. Everything
 that changes while the game runs is kept in dictionaries (`_cam`, `_view`,
 `_ui`).
 
+### GAP-014: "No event" can mean that one was not understood
+
+[EigenScript#3235](https://github.com/InauguralSystems/EigenScript/issues/3235).
+`gfx_poll` answers null for an event it does not decode, such as the text that
+every letter key sends along, so the usual loop stops with events still
+waiting. `app_listen` asks on until it has heard nothing four times in a row
+(`QUIET`).
+
+### GAP-015: The program is not told that nobody looks
+
+[EigenScript#3236](https://github.com/InauguralSystems/EigenScript/issues/3236).
+No event says that the window lost the focus or was minimised. The pool stops
+when no key and no mouse has moved for five seconds (`AWAY_AFTER`).
+
+### GAP-016: A program cannot find the files beside it
+
+[EigenScript#3237](https://github.com/InauguralSystems/EigenScript/issues/3237).
+Code is found next to the file that loads it, pictures and sounds only from the
+working directory, and nothing says where the program lies. So the game has to
+be started in its own folder, as `make run` does.
+
+### GAP-017: Text is there or it is not
+
+[EigenScript#3238](https://github.com/InauguralSystems/EigenScript/issues/3238).
+`gfx_text` takes no alpha. What fades in or out is done with its colour, which
+only works on a dark ground.
+
+### GAP-018: Two functions of one name
+
+[EigenScript#3239](https://github.com/InauguralSystems/EigenScript/issues/3239).
+All files share one scope, and the later definition replaces the earlier one
+without a word, also for code that was using it. Look for the name before you
+write a helper in a tool or a test.
+
 ## Resolved
 
 ### GAP-001: Frequency sweep

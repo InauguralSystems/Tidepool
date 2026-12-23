@@ -21,11 +21,21 @@ paths:
 - **It senses what a player sees**, and the lane comes from the same `lane_of`
   the picture is drawn from. A new danger needs a sense here and a picture in
   `src/view.eigs`, or one of them is blind to it.
-- **How it is bred** (`train.eigs`): evolution strategies. Change all free
-  numbers (`mind_free`) at random, let the change and its mirror image live in
-  the same pool, move towards what lived better. No replay buffer, no gradient
-  through the game, no reward shaping. Workers are programs of their own; the
-  numbers of a pool are above 1,000,000.
+- **How it is bred** (`train.eigs`): evolution strategies, from `blank_mind`,
+  which knows nothing. Change all free numbers (`mind_free`) at random, let the
+  change and its mirror image live in the same pool, move towards what lived
+  better. No replay buffer, no gradient through the game, no reward shaping. Two
+  schools: many short lives with large changes, then fewer long ones with small
+  changes. Workers are programs of their own; the numbers of a pool are above
+  1,000,000.
+- **What decides whether a breeding succeeds is one number**: whether the mind
+  finds out that a tired hunter's tail is worth biting. Without it, it neither
+  gets out of a water quickly nor beats the leviathan. Half of the breedings
+  missed it until three things came together: the two numbers for tails change by
+  larger steps (`TAIL_STRIDE`, which does most of it), only the order of the gains
+  counts (`ranked`), and the last water gets two lives of six (`water_of`). Change
+  one of them and breed at least a dozen seeds before you believe the result;
+  `docs/MEASURED.md` has the table.
 - **What a life is worth** (`src/lives.eigs`) is one definition for the trainer
   and the evaluation. The dead hold nothing, so it never pays to die rich
   (#88). Change it and every earlier number is void: say so where you publish
@@ -35,9 +45,12 @@ paths:
   same pools; the gain in percent with a 95% interval. The program exits 1 if a
   mind does not pass. Judge on pools below 1,000,000 that nobody chose a number
   on, and give more than one training seed.
-- **What a line learns from you** (`src/habits.eigs`) lies on top: five habits,
-  moved while you swim. They are silent in the lane of an open mouth, so no
-  teacher can take away what keeps a daughter alive (`test_mind.eigs`).
+- **What a line learns from you** (`src/habits.eigs`) lies on top: taste (green,
+  grazers, tails), dashing at a meal, how full you are when you divide, and what
+  you grow. Skill is bred, manners are learned. The habits are silent in the lane
+  of an open mouth, so no teacher can take away what keeps a daughter alive
+  (`test_mind.eigs`). "As you do" is only said when the same mind without them
+  would have done something else (`_note_yours`, `deeds_of_yours`).
 - **What ships** is `assets/minds/`: `mind.txt` and three younger ones that the
   "Watch" screen swaps in. They are text: how many lives it took, then a line
   for each sense. Results are in `docs/MEASURED.md`, never in a comment.
@@ -47,8 +60,8 @@ paths:
 ```bash
 EIG=../EigenScript/src/eigenscript
 
-$EIG train.eigs --steps 120 --seed 1 --out mind.txt --log curve.csv --keep DIR
-$EIG train.eigs --from mind.txt --steps 40          # go on from a mind
+$EIG train.eigs --seed 1 --out mind.txt --log curve.csv --keep DIR
+$EIG train.eigs --from mind.txt --steps 0 --later 40 --out more.txt   # go on from a mind
 $EIG eval_policy.eigs --minds a.txt,b.txt,c.txt     # judge several at once
 $EIG eval_policy.eigs --minds a.txt --against expert --pools 100
 $EIG tools/lessons.eigs                             # does a line learn from its player?

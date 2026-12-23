@@ -35,3 +35,12 @@ define click(id) as:
             mouse of ["mouseup", x, y, 1]
             return null
     assert of [false, f"a button '{id}' is on the {app.screen} screen"]
+
+# what is written on a button in the last picture
+define label_of(id) as:
+    for r in _ui.hot:
+        if r.id == id:
+            for o in (draw_ops of null):
+                if o.op == "text" and o.a[0] >= r.x and o.a[0] < r.x + r.w and o.a[1] >= r.y and o.a[1] < r.y + r.h:
+                    return o.a[2]
+    return ""

@@ -98,6 +98,18 @@ for seed in range of 12:
     stung is stung + (bitten_by of [seed + 1, JELLY, new_mind_of of shipped, STRAYS])
 assert of [stung <= 2, f"it leaves a ring even when there is food in it ({stung} of 12 stung)"]
 print of f"  72 lunges of six kinds: the shipped mind is hit {hit} times, lying still {hit_still}"
+# What she feels of a sting is the ring that is drawn. A third of a second before
+# it comes, no way leads out from near the middle, and near the edge one does.
+define ring_felt(off) as:
+    local g is empty_pool of 1
+    local h is hunter_at of [g, JELLY, 0.0 - off, 0.0, 0.0, WINDUP]
+    h.windup is 92
+    h.t is 72
+    return sense of [g, g.me]
+x is ring_felt of 0.5
+assert of [(len of [k for k in range of WAYS if x[k * SENSES + S_LANE] > 0.9]) == WAYS, "in the middle of a ring there is danger all round"]
+x is ring_felt of (HUNTER_SPECS[JELLY].ring - 0.25)
+assert of [x[S_LANE] < 0.2 and x[8 * SENSES + S_LANE] > 0.9, f"and near its edge one way is free ({x[S_LANE]}, {x[8 * SENSES + S_LANE]})"]
 
 # 4. your line goes where you go
 define lessons(line, count, choose) as:
@@ -114,31 +126,74 @@ hunter is new_line of shipped
 lessons of [hunter, 200, (i, a) => a + PI]
 grazer is new_line of shipped
 lessons of [grazer, 200, (i, a) => a]
-nobody_knows is new_line of shipped
-lessons of [nobody_knows, 200, (i, a) => i * 2.39996]
 assert of [hunter.habits[HUNTS] > grazer.habits[HUNTS] + 0.5, f"a hunter's line hunts more than a grazer's ({hunter.habits[HUNTS]} against {grazer.habits[HUNTS]})"]
-assert of [list_contains of [line_traits of grazer, "leave grazers alone"], "a grazer's line leaves grazers alone, and says so"]
-assert of [not (list_contains of [line_traits of hunter, "leave grazers alone"]), "a hunter's line does not"]
-assert of [nobody_knows.sure < hunter.sure - 0.5, "it is less sure of somebody who goes anywhere"]
-assert of [(abs of nobody_knows.habits[HUNTS]) < 0.35, f"and learns little from them ({nobody_knows.habits[HUNTS]})"]
+define says(line, texts) as:
+    for t in texts:
+        if list_contains of [line_traits of line, t]:
+            return true
+    return false
+FEWER is ["hunt fewer grazers", "leave grazers alone"]
+assert of [says of [grazer, FEWER], f"a grazer's line leaves grazers alone, and says so ({line_traits of grazer})"]
+assert of [not (says of [hunter, FEWER]), f"a hunter's line does not ({line_traits of hunter})"]
 assert of [(len of (line_traits of (new_line of shipped))) == 0, "a line that has learned nothing has nothing to say"]
+# From here on the mind they are born with is a plain one, whatever ships: it
+# cares for green most, and for all the rest a little.
+define plain_mind() as:
+    local w is blank_mind of null
+    for q in [[S_PLANT, 1.0], [S_PREY, 0.5], [S_TAIL, 0.5], [S_AHEAD, 0.1]]:
+        w[q[0] * 2] is q[1]
+    w[S_ONE * 2 + 1] is -0.5
+    w[S_DIVIDE * 2] is 0.8
+    w[S_DIVIDE * 2 + 1] is 0.8
+    return w
+# Somebody who swims anywhere cares for nothing. A mind that cares for little
+# has little to learn from them, and it is less sure of what they will do.
+nobody_knows is new_line of (plain_mind of null)
+lessons of [nobody_knows, 200, (i, a) => i * 2.39996]
+goes_there is new_line of (plain_mind of null)
+lessons of [goes_there, 200, (i, a) => a + PI]
+assert of [nobody_knows.sure < goes_there.sure - 0.5, f"it is less sure of somebody who goes anywhere ({nobody_knows.sure} against {goes_there.sure})"]
+assert of [(abs of nobody_knows.habits[HUNTS]) < 0.35, f"and learns little from them ({nobody_knows.habits[HUNTS]})"]
+# ten slips do not undo a hundred lessons
+slips is new_line of (plain_mind of null)
+lessons of [slips, 100, (i, a) => a + PI]
+lessons of [slips, 10, (i, a) => a + 1.6]
+assert of [slips.habits[HUNTS] > 0.75, f"whoever hunts and goes elsewhere now and then still hunts ({slips.habits[HUNTS]})"]
+TAILS is TRAIT_ASKS[1]
 # It says only what it was shown. A line that cares less for green would choose
 # a tail from farther off as well; it has never seen one bitten.
-plain is new_line of shipped
-plain.habits[GRAZES] is -0.8
+plain is new_line of (plain_mind of null)
+plain.habits[GRAZES] is -1.0
 _own_weights of plain
-assert of [(_asked of [plain, true, S_TAIL, 2.0]) > (_asked of [plain, false, S_TAIL, 2.0]) + 1, "caring less for green makes tails look better"]
+assert of [(_asked of [plain, true, TAILS]) > (_asked of [plain, false, TAILS]) + 1, "caring less for green makes tails look better"]
 assert of [(len of (line_traits of plain)) == 0, f"and that is no news about tails ({line_traits of plain})"]
 # one glimpse of it is a guess, many are a habit; and a line whose player bites
-# fewer tails than the mind it was born with does not say "bite tails"
+# fewer tails than the mind it was born with does not say "bite more tails"
 for q in [[0.3, 0.0, false], [0.3, 60.0, true], [-0.1, 60.0, false]]:
-    biter is new_line of shipped
-    biter.habits[GRAZES] is -0.8
+    biter is new_line of (plain_mind of null)
+    biter.habits[GRAZES] is -1.0
     biter.habits[BITES] is q[0]
     biter.proof[BITES * HABITS + BITES] is DOUBT + q[1]
     _own_weights of biter
-    assert of [(_asked of [biter, true, S_TAIL, 2.0]) > (_asked of [biter, false, S_TAIL, 2.0]) + 1, "each of them would come from farther off"]
-    assert of [(list_contains of [line_traits of biter, "bite tails"]) == q[2], f"but it is said only of what was seen ({q[0]}, {q[1]}: {line_traits of biter})"]
+    assert of [(_asked of [biter, true, TAILS]) > (_asked of [biter, false, TAILS]) + 1, "each of them would come from farther off"]
+    assert of [(says of [biter, ["bite more tails"]]) == q[2], f"but it is said only of what was seen ({q[0]}, {q[1]}: {line_traits of biter})"]
+# and what becomes less without going away is "fewer"
+keen is plain_mind of null
+keen[S_PREY * 2] is 3.0
+sober is new_line of keen
+sober.habits[HUNTS] is -0.15
+sober.proof[HUNTS * HABITS + HUNTS] is DOUBT + 60.0
+_own_weights of sober
+assert of [(says of [sober, ["hunt fewer grazers"]]) and (len of (line_traits of sober)) == 1, f"less of a taste is fewer grazers ({_asked of [sober, false, TRAIT_ASKS[0]]}, {_asked of [sober, true, TRAIT_ASKS[0]]}: {line_traits of sober})"]
+# whatever she was born to like, you can talk her out of it
+for q in [[S_PREY, HUNTS, "leave grazers alone"], [S_TAIL, BITES, "leave tired hunters alone"]]:
+    greedy is plain_mind of null
+    greedy[q[0] * 2] is 30.0
+    weaned is new_line of greedy
+    weaned.habits[q[1]] is -1.0
+    weaned.proof[q[1] * HABITS + q[1]] is DOUBT + 60.0
+    _own_weights of weaned
+    assert of [says of [weaned, [q[2]]], f"a greedy mind can learn to {q[2]} ({line_traits of weaned})"]
 # A dash is noticed in whatever tick it comes: a player who pounces on every
 # meal has a line that does, and one who never dashes has not.
 for late in range of (THINK_EVERY + 1):
@@ -169,12 +224,138 @@ for late in range of (THINK_EVERY + 1):
         game_tick of g
     if late < THINK_EVERY:
         assert of [dashes == 80 and line.habits[DASHES] > 0.3, f"a dash {late} ticks after a lesson is seen ({line.habits[DASHES]})"]
-        assert of [list_contains of [line_traits of line, "dash at food"], "and talked about"]
+        assert of [says of [line, ["dash at their food"]], f"and talked about ({line_traits of line})"]
     else:
         assert of [line.habits[DASHES] < 0.0, f"who never dashes has a line that does not ({line.habits[DASHES]})"]
 print of "  it goes where you go: ok"
 
-# 5. in the lane of an open mouth it learns nothing about taste
+# 5. it divides when you do, and grows what you like to grow
+define divides_at(line, bar, full) as:
+    local g is empty_pool of 1
+    g.me.bar is bar
+    g.me.full is full
+    mind_think of [g, g.me, mind_of_line of line]
+    return g.me.divide
+define divided_at(bar, full, times, born is 0.8) as:
+    local w is plain_mind of null
+    w[S_DIVIDE * 2] is born
+    local line is new_line of w
+    for i in range of times:
+        local g is empty_pool of [1, 0, 5 + i]
+        g.me.bar is bar
+        g.me.full is full
+        g.me.divide is 1
+        line_watches of [line, g, g.me]
+    return line
+unasked is divided_at of [80.0, 0, 0]
+assert of [(divides_at of [unasked, 78.0, 0]) == 0 and (divides_at of [unasked, 82.0, 0]) == 1, "the mind it is born with divides at four fifths"]
+early is divided_at of [68.5, 0, 12]
+assert of [(divides_at of [early, 74.0, 0]) == 1 and (says of [early, ["divide as soon as they can"]]), f"who divides early has a line that does, and says so ({early.filled}, {line_traits of early})"]
+late is divided_at of [92.0, 1, 12]
+assert of [(divides_at of [late, 88.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1 and (says of [late, ["wait until they are full to divide"]]), f"and who waits has a line that waits ({late.filled}, {line_traits of late})"]
+for q in [[1, 0], [2, 0], [3, 1]]:
+    few is divided_at of [92.0, 1, q[0], 0.68]
+    assert of [few.filled[0] > 0.75 and (len of (line_traits of few)) == q[1], f"once or twice is no habit ({q[0]}: {line_traits of few})"]
+hurried is divided_at of [60.0, 0, 12]
+assert of [hurried.divided[0] == 0, "E too soon divides nothing, and teaches nothing"]
+# with a mouth open on you is another matter
+g is empty_pool of 1
+g.me.bar is 70.0
+g.me.divide is 1
+h is hunter_at of [g, SNAPPER, -3.0, 0.0, 0.0, WINDUP]
+h.t is 30
+h.windup is 42
+cornered is new_line of (plain_mind of null)
+line_watches of [cornered, g, g.me]
+assert of [cornered.divided[0] == 0 and cornered.divided[1] == 1 and cornered.filled[1] < 0.8, f"a way out of a lane is no habit in quiet water ({cornered.divided}, {cornered.filled})"]
+fond is new_line of (plain_mind of null)
+assert of [(join of [[f"{p}" for p in line_likes of fond], ""]) == (join of [[f"{p}" for p in PART_ORDER], ""]), "a line that has seen nothing grows what the scripts grow"]
+for p in [JET, SPIKES, SPIKES]:
+    line_sees_part of [fond, p]
+likes is line_likes of fond
+assert of [likes[0] == SPIKES and likes[1] == JET and likes[2] == PART_ORDER[0] and (len of likes) == PARTS, f"then what you grew most often comes first ({likes})"]
+for i in range of 12:
+    line_sees_part of [fond, COIL]
+    line_sees_part of [fond, FILTER]
+assert of [(line_likes of fond)[2] == SPIKES and (line_likes of fond)[0] == FILTER, f"and what you grew lately ({line_likes of fond})"]
+print of "  it divides when you do and grows what you grow: ok"
+
+# 6. A daughter does something because of you: only what she would not have done
+# by herself is yours. Green lies on one side of her, and something else on the
+# other.
+define deeds_with(habit, how, born, what) as:
+    local w is plain_mind of null
+    for q in born:
+        w[q[0]] is q[1]
+    local line is new_line of w
+    if habit >= 0:
+        line.habits[habit] is how
+        _own_weights of line
+    local g is empty_pool of [1, 0, 9]
+    g.me.bar is 60.0
+    bear_kin of [g, g.me]
+    local k is g.kin[0]
+    k.px is wrap_coord of [g.me.px + 4.0, WORLD_W]
+    k.py is g.me.py
+    k.vx is 0.0
+    k.vy is 0.0
+    k.ang is PI / 2.0
+    for i in range of 4:
+        plant_at of [g, i, 6.2 + 0.4 * i, 0.4 * (i % 2)]
+    local minds is {}
+    dict_set of [minds, f"{k.id}", mind_of_line of line]
+    if what == "grazer":
+        local meal is new_grazer of [GRAZER, 0]
+        meal.px is wrap_coord of [g.me.px + 2.0, WORLD_W]
+        meal.py is wrap_coord of [g.me.py - 1.5, WORLD_H]
+        g.grazers is [meal]
+    else:
+        # its tail points at her
+        local h is hunter_at of [g, SNAPPER, 0.0, -2.0, PI, TIRED]
+        h.t is 0
+    local out is []
+    for t in range of 200:
+        g.me.thr is 0.0
+        g.me.bar is 60.0
+        mind_pilot of [g, k, minds[f"{k.id}"]]
+        k.divide is 0
+        game_tick of g
+        for d in (deeds_of_yours of [g, minds]):
+            assert of [d[0] == k.id, "it is her deed"]
+            if not (list_contains of [out, d[1]]):
+                append of [out, d[1]]
+    return join of [out, " "]
+for what_ in ["grazer", "tail"]:
+    assert of [(deeds_with of [-1, 0.0, [], what_]) == "", f"what she would have done anyway is not yours ({deeds_with of [-1, 0.0, [], what_]})"]
+got is deeds_with of [HUNTS, 1.0, [], "grazer"]
+assert of [got == "hunts", f"she hunts because you do ('{got}')"]
+got is deeds_with of [BITES, 1.0, [], "tail"]
+assert of [got == "bites", f"she bites because you do ('{got}')"]
+EAGER is [[S_PREY * 2, 4.0], [S_TAIL * 2, 4.0]]
+got is deeds_with of [HUNTS, -1.0, EAGER, "grazer"]
+assert of [got == "spares", f"she lets a grazer go because you do ('{got}')"]
+got is deeds_with of [BITES, -1.0, EAGER, "tail"]
+assert of [got == "forgives", f"and a tired hunter ('{got}')"]
+got is deeds_with of [DASHES, 1.0, EAGER, "grazer"]
+assert of [got == "dashes", f"she dashes at a meal because you do ('{got}')"]
+got is deeds_with of [DASHES, 1.0, [[S_PREY * 2, 4.0], [S_PREY * 2 + 1, 4.0]], "grazer"]
+assert of [got == "", f"but not if she was born to ('{got}')"]
+# a sixteenth of a turn to the side is still the same way
+for q in [[1, -1000], [15, -1000], [2, 50], [8, 50]]:
+    m is mind_of_line of (new_line of (plain_mind of null))
+    m.own is buffer of [SENSES, 2]
+    m.own[S_PREY * 2] is 1.0
+    x is buffer of [WAYS, SENSES]
+    x[q[0] * SENSES + S_PREY] is 1.0
+    born is buffer of [WAYS, 2]
+    born[0] is 0.5
+    g is empty_pool of 1
+    g.tick is 50
+    _note_yours of [g, g.me, m, x, born, q[0]]
+    assert of [m.yours[S_PREY * 2] == q[1], f"a grazer {q[0]} steps from where she was going ({m.yours[S_PREY * 2]})"]
+print of "  what she has from you: ok"
+
+# 7. in the lane of an open mouth it learns nothing about taste
 before is [v for v in hunter.habits]
 x is buffer of [WAYS, SENSES]
 for k in range of WAYS:
@@ -186,16 +367,29 @@ for i in range of DASHES:
     assert of [(abs of (hunter.habits[i] - before[i])) < 0.05, f"habit {i} stays as it was in a lane"]
 print of "  a fright teaches nothing: ok"
 
-# 6. what it knows is kept, and nonsense in the file is a line that knows nothing
+# 8. what it knows is kept, and nonsense in the file is a line that knows nothing
+for i in range of 3:
+    line_sees_part of [hunter, COIL]
+    g is empty_pool of 1
+    g.me.bar is 95.0
+    g.me.full is 1
+    g.me.divide is 1
+    line_watches of [hunter, g, g.me]
 kept is json_decode of (json_encode of (line_to_dict of hunter))
 again is line_from_dict of [new_line of shipped, kept]
 for i in range of HABITS:
     assert of [(abs of (again.habits[i] - hunter.habits[i])) < 0.0000001, "habits survive the file"]
 for i in range of (SENSES * 2):
     assert of [(abs of (again.own[i] - hunter.own[i])) < 0.0000001, "and work as they did"]
-for broken in [null, {}, [], {"habits": 5}, {"habits": [1, 2]}, {"habits": ["a", 0, 0, 0, 0], "proof": kept.proof, "sure": 1, "lessons": 5}, {"habits": kept.habits, "proof": [0.0 for q in range of (HABITS * HABITS)], "sure": 1, "lessons": 5}]:
+assert of [again.divided[0] == 3 and (line_likes of again)[0] == COIL, "and when you divide, and what you grow"]
+for damage in [["habits", 5], ["habits", [1, 2]], ["habits", ["a", 0, 0, 0]], ["proof", [0.0 for q in range of (HABITS * HABITS)]], ["sure", "very"], ["filled", null], ["filled", [1]], ["divided", ["a", 1]], ["grew", [1, 2]]]:
+    broken is json_decode of (json_encode of kept)
+    dict_set of [broken, damage[0], damage[1]]
     fresh is line_from_dict of [new_line of shipped, broken]
-    assert of [fresh.lessons == 0 and (sum of fresh.habits) == 0.0, "a damaged file is a fresh start"]
+    assert of [fresh.lessons == 0 and (sum of fresh.habits) == 0.0 and fresh.divided[0] == 0, f"a damaged file is a fresh start ({damage[0]})"]
+for broken in [null, {}, []]:
+    fresh is line_from_dict of [new_line of shipped, broken]
+    assert of [fresh.lessons == 0 and (sum of fresh.habits) == 0.0, "and so is none"]
 print of "  what it knows is kept: ok"
 
 print of "All mind tests passed"

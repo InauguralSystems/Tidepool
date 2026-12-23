@@ -8,7 +8,7 @@
 # drawn a little bigger: a mouth that seems to have grazed you has missed.
 LINE_SHOWN is 1.15
 
-_view is {"frame": 0, "tails": {}, "flash": {}, "gape": {}, "size": {}, "want": buffer of WAYS, "fear": buffer of WAYS}
+_view is {"frame": 0, "thread": -1000, "tails": {}, "flash": {}, "gape": {}, "size": {}, "want": buffer of WAYS, "fear": buffer of WAYS}
 
 # the pictures of each kind, in the order of KIND_NAMES
 FAMILY is ["graz", "snap", "lanc", "angl", "eel", "jell", "shrk", "levi"]
@@ -20,6 +20,7 @@ define view_reset(game) as:
     _view.flash is {}
     _view.gape is {}
     _view.size is {}
+    _view.thread is -1000
     clear_particles of null
     cam_jump of [game.me.px, game.me.py]
 
@@ -67,6 +68,25 @@ define view_tick(game) as:
     for k in (keys of _view.flash):
         _view.flash[k] is _view.flash[k] * 0.86
     update_particles of null
+
+# She did that because of you: a thread of your light runs from you to her, in a
+# bow, so that whatever lies between you does not hide it.
+THREAD_EVERY is 90
+THREAD_BEADS is 24
+THREAD_BOW is 0.18
+define view_yours(game, deeds) as:
+    for d in deeds:
+        if (d[1] == "hunts" or d[1] == "bites" or d[1] == "dashes") and game.tick - _view.thread > THREAD_EVERY:
+            for k in game.kin:
+                if k.id == d[0]:
+                    _view.thread is game.tick
+                    local dx is torus_delta of [game.me.px, k.px, WORLD_W]
+                    local dy is torus_delta of [game.me.py, k.py, WORLD_H]
+                    for i in range of THREAD_BEADS:
+                        local t is (i + 1.0) / THREAD_BEADS
+                        local bow is THREAD_BOW * (sin of (t * PI))
+                        spawn_particle of ["glow_teal", game.me.px + dx * t - dy * bow, game.me.py + dy * t + dx * bow, dx * 0.3, dy * 0.3, 26 + 2 * i, 0.30 + 0.012 * i]
+                    spawn_ring of ["ring", k.px, k.py, 60, 3.0]
 
 define _show_event(game, e) as:
     local x is e.x
@@ -148,6 +168,8 @@ define draw_below(game) as:
     local r is LEVI_R[game.water] * k
     if game.water == 0:
         r is r * 0.6
+    # in a very large window, no larger than the runtime paints its head
+    r is min of [r, IMAGE_MOST * LEVI_BAKED / (HEAD_SHOWN * _sprites["deep_levi"].w)]
     local turn is n * 2.4 + 0.5 + game.water
     local span is (_cam.w + _cam.h) * 0.5 + r * 5.0
     local along is (t / BELOW_LASTS - 0.42) * span * 2.0

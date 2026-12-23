@@ -21,7 +21,7 @@ define name_of(seed, n) as:
 # champion is who won the last pool: she is the leviathan of this one
 define new_story(seed, champion) as:
     local you is name_of of [seed, 0]
-    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "deed_t": 0 - DEED_EVERY}
+    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "deed_t": 0 - DEED_EVERY, "yours": []}
 
 define name_in(story, id) as:
     local key is f"{id}"
@@ -86,6 +86,23 @@ define _deed(story, tick, text) as:
     if tick - story.deed_t >= DEED_EVERY:
         story.deed_t is tick
         _news of [story, text]
+
+# What a daughter did only because she had watched you (deeds_of_yours). Each of
+# them is told once in a run, and what she leaves alone only while you can see it.
+# Call it before story_tick: it has something better to say about the same deed.
+YOURS_TEXT is {"hunts": "caught a grazer, as you do", "bites": "bit a tail, as you showed her", "dashes": "dashed at her food, as you do", "spares": "leaves a grazer alone, as you do", "forgives": "lets a tired hunter go, as you do"}
+YOURS_SEEN is 8.0
+define story_yours(story, game, deeds) as:
+    for d in deeds:
+        if game.tick - story.deed_t >= DEED_EVERY and not (list_contains of [story.yours, d[1]]):
+            local far is 0.0
+            if d[1] == "spares" or d[1] == "forgives":
+                for k in game.kin:
+                    if k.id == d[0]:
+                        far is torus_dist of [k.px, k.py, game.me.px, game.me.py]
+            if far < YOURS_SEEN:
+                append of [story.yours, d[1]]
+                _deed of [story, game.tick, f"{name_in of [story, d[0]]} {YOURS_TEXT[d[1]]}."]
 
 define _is_kin(game, id) as:
     for k in game.kin:

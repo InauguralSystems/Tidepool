@@ -257,21 +257,24 @@ define calm_of(x) as:
 
 # ---- a mind ------------------------------------------------------------
 # w has a row for each sense and two columns: swim there, dash there.
+# own holds the weights of a line's habits (habits.eigs), or null. yours says for
+# each sense when that habit last decided where she swims, and when it decided a
+# dash; left is the sense she turned away from in this very tick, or -1.
 define new_mind_of(w) as:
-    return {"w": w, "own": null, "x": null, "s": null, "way": 0}
+    return {"w": w, "own": null, "x": null, "s": null, "way": 0, "yours": [-1000 for i in range of (SENSES * 2)], "left": -1}
 
-# Numbers to begin from: a guess, good enough to stay alive and learn from.
-define first_guess() as:
+# A mind that knows nothing: it swims straight on. Only two numbers are written
+# by hand. A cell is trained alone, so its feelings for kin and for home cannot
+# be: they say how a family spreads out and holds together.
+define blank_mind() as:
     local w is buffer of [SENSES, 2]
-    for q in [[S_PLANT, 1.0, 0.0], [S_PREY, 0.5, 0.0], [S_MEAT, 0.75, 0.0], [S_TAIL, 1.5, 0.5], [S_HUNTER, -0.75, 0.0], [S_BEHIND, 0.25, 0.3], [S_LANE, -2.0, 1.5], [S_DASHED, 0.0, -1.5], [S_KIN, -0.8, 0.0], [S_BLOOM, 0.15, 0.0], [S_AHEAD, 0.08, 0.0], [S_DRIFT, 0.05, 0.0], [S_HOME, 0.5, 0.0], [S_HUNGER, 0.0, 0.0], [S_READY, 0.0, 0.0], [S_ONE, 0.0, -0.75], [S_DIVIDE, 0.85, 0.7]]:
-        w[q[0] * 2] is q[1]
-        w[q[0] * 2 + 1] is q[2]
+    w[S_KIN * 2] is -0.8
+    w[S_HOME * 2] is 0.5
     return w
 
-# Which numbers mean anything: hunger and the like are the same in every
+# Which of the others mean anything: hunger and the like are the same in every
 # direction, so they cannot choose one, and a dash is judged by what is at
-# stake. A cell is trained alone, so its feelings for kin and for home are not
-# trained: they only say how a family spreads out and holds together.
+# stake.
 GO_SENSES is [S_PLANT, S_PREY, S_MEAT, S_TAIL, S_HUNTER, S_BEHIND, S_LANE, S_BLOOM, S_AHEAD, S_DRIFT]
 DASH_SENSES is [S_PREY, S_MEAT, S_TAIL, S_HUNTER, S_BEHIND, S_LANE, S_DASHED, S_HUNGER, S_ONE]
 define mind_free() as:
@@ -315,7 +318,7 @@ define load_mind(path) as:
         throw of {"kind": err.kind, "message": f"{path}: {err.message}"}
 
 # The minds that ship with the game, the youngest first and the trained one
-# last. Without the files a cell has the first guess.
+# last. Without the files a cell knows nothing.
 MIND_FILES is ["assets/minds/mind_0.txt", "assets/minds/mind_1.txt", "assets/minds/mind_2.txt", "assets/minds/mind.txt"]
 define load_minds() as:
     local out is []
@@ -323,7 +326,7 @@ define load_minds() as:
         if file_exists of path:
             append of [out, load_mind of path]
     if (len of out) == 0:
-        append of [out, {"w": first_guess of null, "lives": 0}]
+        append of [out, {"w": blank_mind of null, "lives": 0}]
     return out
 
 # What a mind makes of each direction, for showing it: how strongly it wants
@@ -348,12 +351,42 @@ define mind_feelings(mind) as:
         fear[k] is max of [0.0, fear[k]]
     return [want, fear]
 
+# Would she have gone another way without what she has from you? Then the sense
+# whose habit weighs most between the two ways made the difference: it drew her
+# to something, or away from it.
+YOUR_SENSES is [S_PLANT, S_PREY, S_TAIL]
+LEFT_FROM is 0.3
+define _note_yours(game, c, mind, x, born, best) as:
+    local was is 0
+    for k in range of WAYS:
+        if born[k * 2] > born[was * 2]:
+            was is k
+    local off is (was - best + WAYS) % WAYS
+    if off > 1 and off < WAYS - 1:
+        local most is 0.0
+        local cause is -1
+        for q in YOUR_SENSES:
+            local more is mind.own[q * 2] * (x[best * SENSES + q] - x[was * SENSES + q])
+            if more > most:
+                most is more
+                cause is q
+        if cause >= 0:
+            if mind.own[cause * 2] > 0.0:
+                mind.yours[cause * 2] is game.tick
+            elif x[was * SENSES + cause] > LEFT_FROM:
+                mind.left is cause
+    if c.dash == 1 and born[best * 2 + 1] <= 0.0:
+        for q in [S_PREY, S_TAIL]:
+            if x[best * SENSES + q] > 0.0:
+                mind.yours[q * 2 + 1] is game.tick
+
 # Look, and write what it wants into the cell.
 define mind_think(game, c, mind) as:
     local x is sense of [game, c]
     local s is matmul of [x, mind.w]
+    local born is s
     if mind.own != null:
-        s is add of [s, multiply of [matmul of [x, mind.own], calm_of of x]]
+        s is add of [born, multiply of [matmul of [x, mind.own], calm_of of x]]
     local best is 0
     for k in range of WAYS:
         if s[k * 2] > s[best * 2]:
@@ -374,17 +407,23 @@ define mind_think(game, c, mind) as:
     c.dash is 0
     if s[best * 2 + 1] > 0.0 and (can_dash of c) == 1:
         c.dash is 1
+    if mind.own != null:
+        _note_yours of [game, c, mind, x, born, best]
     c.divide is 0
     if (may_divide of [game, c]) == 1:
         local calm is calm_of of x
         local filled is c.bar / BAR_FULL
         if c.full == 1:
             filled is 1.0
-        if filled >= calm * mind.w[S_DIVIDE * 2] + (1.0 - calm) * mind.w[S_DIVIDE * 2 + 1]:
+        local from_ is [mind.w[S_DIVIDE * 2], mind.w[S_DIVIDE * 2 + 1]]
+        if mind.own != null:
+            from_ is [from_[i] + mind.own[S_DIVIDE * 2 + i] for i in range of 2]
+        if filled >= calm * from_[0] + (1.0 - calm) * from_[1]:
             c.divide is 1
 
 # Fly a cell for one tick: think now and then, and keep swimming in between.
 define mind_pilot(game, c, mind) as:
+    mind.left is -1
     if (game.tick + c.id) % THINK_EVERY == 0 or mind.x == null:
         mind_think of [game, c, mind]
     else:

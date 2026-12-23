@@ -1,0 +1,1 @@
+- The whole game can be played with the keys alone or with the mouse alone, in a window of any shape, with one hint at a time that comes when it helps and goes away for good once you have done what it says. The pool waits when nobody is there. Who dies early can take a gentler pool.

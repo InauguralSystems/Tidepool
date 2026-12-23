@@ -1,1 +1,1 @@
-- High scores are saved atomically so an interrupted write preserves the previous score (#85).
+- What you have reached is saved atomically, so an interrupted write keeps the previous record (#85).

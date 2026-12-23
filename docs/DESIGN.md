@@ -164,19 +164,22 @@ still finding yourself. The run is over when neither of you is left. When you
 divide again she goes her own way and the new one takes her place, so there is
 never more than one life in reserve.
 
-She begins with the trained mind (section 8) and with what your line has learned
-from you. Ten times a second, while you swim, the line looks at what you see and
-where you go, and moves five habits: how much it cares for green, for prey and
-for soft tails, how near it dares to swim to danger, and how readily it dashes at
-food. A player who hunts grazers has daughters who hunt grazers. No player
-can breed daughters who cannot live: in the lane of an open mouth the habits are
-silent and only the trained mind speaks, and daring can at most halve her fear of
-a hunter whose mouth is still shut. What the line has learned is kept between
-runs, and the game says it in words. The words come from asking the finished mind
-test questions, not from the numbers.
+She has her skill from the trained mind (section 8) and her manners from you. Ten
+times a second, while you swim, your line looks at what you see and where you go,
+and moves four habits: how much it cares for green, for grazers and for the tails
+of tired hunters, and how readily it dashes at a meal. It also notes how full you
+are when you divide, and which parts you grow. A player who hunts grazers has
+daughters who hunt grazers. No player can breed daughters who cannot live: how to
+swim and what to flee is not up for teaching, and in the lane of an open mouth
+the habits are silent. What the line has learned is kept between runs.
 
 She has a name, and the game tells you what she does: "Mira bit a lancer." "You
-are Mira now."
+are Mira now." What she does because of you is told as that: "Mira bit a tail, as
+you showed her", and a thread of light runs from you to her. The game asks the
+same mind twice, with what it has from you and without, and says so only when the
+answers differ. On the cards, at the end of a run and under "Watch your line swim"
+it says in words what your line has become. The words come from asking the
+finished mind test questions, not from the numbers.
 
 ## 7. After a win, and before one
 
@@ -205,15 +208,23 @@ the best. The weights are the same for every direction, so whatever it learns on
 one side it knows on all of them. It is small enough to print as a table and
 read.
 
-It is bred, not taught: `train.eigs` changes the numbers at random, lets both
-versions live in the same pools, and moves towards the better one. What a life
-is worth is mostly time spent alive with a full bar, plus every water risen. The
-dead hold nothing, so it never pays to die rich.
+It is bred, not taught. `train.eigs` begins with a mind that knows nothing, not
+even that green is food. It changes the numbers at random, lets both versions
+live in the same pools, and moves towards the better one. First come some six
+thousand short lives, in which it finds out what is food, what bites and what a
+soft tail is for; then four thousand of four minutes each, in which it learns
+what it is worth to come through several waters and to beat the leviathan. What a
+life is worth is mostly time spent alive with a full bar, plus every water risen
+and the win. The dead hold nothing, so it never pays to die rich. Two numbers are
+set by hand, because they mean nothing to a cell that lives alone: a daughter
+gives way to you, and she does not stray far.
 
 "Watch the brain swim" puts the trained mind in your place. The petals round it
 are what it feels in each of the sixteen directions: green pulls it, red scares
-it, the white point is where it goes. The buttons above swap in younger minds,
-from the first guess on, in the same pool, so what training did can be seen.
+it, the white point is where it goes. The buttons above swap in its younger
+selves, back to the one that knew nothing, in the same pool, so what training did
+can be seen. Once your line has watched you for a minute, "Watch your line swim"
+shows the same mind with what it has from you.
 
 Hunters stay scripted, on purpose. A warning is a promise, and a promise needs a
 rule, not a habit. So the cells are the only thing in the water that surprises.
@@ -283,7 +294,7 @@ fail when the promise was broken on purpose.
 | 10 | Nobody is after you before you have seen a hunter at work in this water, or fifteen seconds have gone by; and in more than nine waters of ten you have | `test_whole_runs`, `test_rules` |
 | 11 | What is drawn is what bites, and a run that is watched is the same run | `test_picture`, `make gfx-oracle` |
 | 12 | Nobody opens a mouth at a grazer through you or your daughter, and a mouth that waits for a grazer never turns to you | `test_rules` |
-| 13 | Every screen and every kind of moment fits at seven window sizes: no text leaves the window or meets another, no button covers another, no frame needs more than 250 draw calls | `test_screens` |
+| 13 | Every screen and every kind of moment fits at seven window sizes: no text leaves the window or meets another, no button covers another, no frame needs more than 250 draw calls or paints the window over more than ten times | `test_screens` |
 | 14 | A run can be won from the title to the last card with the keys alone and with the mouse alone; whoever presses anything at all breaks nothing; the pool waits for whoever has gone away, and a run that is left early is remembered | `test_hands`, `test_app` |
 | 15 | Every sentence comes when it helps, one at a time, long enough to be read, and not again once you have done what it says | `test_guide` |
 | 16 | The numbers in section 9 are the ones the game uses | `test_design` |
@@ -303,8 +314,8 @@ the difference lies above zero.
 | B | When to divide is a choice: over casual, steady and expert players in the fourth and the seventh pool, whoever waits until full (`--split 101`) wins at least 5 points more often, and whoever divides as soon as possible needs at least a tenth less time for a win | `tools/playtest.eigs`, 600 runs each |
 | C | Every part is worth having: a steady player who grows only that one wins more often than one who grows none, in the fourth pool, and no part gains more than three times what the middle one gains | `tools/playtest.eigs`, 1,600 runs each |
 | D | Bad habits do not pay: in the fourth pool neither dashing whenever you can nor meeting every lunge with spikes wins as often as playing well, and of those who only graze fewer than 5 in 100 win | `tools/playtest.eigs`, 600 runs each |
-| E | The brain is as good as the steady script: over the five waters, on pools it never saw, its lives are worth at most 5% less at the lower end of a 95% interval, and at most 15% less in any one water, for each of three training seeds; and in whole runs it wins at most 10 points less often | `eval_policy.eigs`, `tools/playtest.eigs` |
-| F | Your line learns from you: after a minute of lessons it agrees with a teacher who plays differently at least 10 points more often than before | `test_mind`, `eval_policy.eigs` |
+| E | The brain plays better than the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth at least 30% more than those of the steady script over the five waters, at the lower end of a 95% interval, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool it wins whole runs more often than even the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 200 runs in each pool |
+| F | Your line learns from you: five players of different temperament teach a line for two minutes each. Take the one who catches the most grazers and the one who catches the fewest: their lines differ the same way, by at least a third as much. The same holds for tails bitten and for dashes. And no line is bitten more than 0.3 times a minute more often than one that was taught nothing | `tools/lessons.eigs --times 24` |
 
 ## 11. What was left out, and why
 

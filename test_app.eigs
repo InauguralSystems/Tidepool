@@ -304,6 +304,8 @@ assert of [app.game.me.thr == 0.0, "a click on a card is not a wish to swim"]
 app_event of [app, {"type": "resize", "w": 1366, "h": 768}]
 frame of null
 assert of [_cam.w == 1366 and _cam.h == 768, "the window can be resized"]
+app_event of [app, {"type": "resize", "w": 0, "h": 0}]
+assert of [_cam.w == 1366 and _cam.h == 768, "a window that is put away keeps its size"]
 # nothing eaten that is not grown already: the hunters of the waters above are
 # offered. The arrows go from card to card, and ENTER or SPACE takes one.
 for key in ["return", "space"]:
@@ -409,6 +411,59 @@ for i in range of 300:
     if (index_of of [app.story.news, mira]) >= 0:
         told is told + 1
 assert of [app.game.water == BOSS_WATER and told > 100, f"in the last water you are told who the leviathan is ({told} ticks)"]
+# What a daughter does only because of you is told, once in a run, and a thread
+# of light runs from you to her.
+app_start of [app, "you"]
+divide_at of [80.0, [GREEN]]
+took is app.game.offer[0]
+liked is app.line.grew[took]
+tap of "1"
+assert of [app.game.me.parts[took] == 1 and app.line.grew[took] > liked * 0.9 + 0.9, "your line sees what you grow"]
+her is app.game.kin[0]
+hers is name_in of [app.story, her.id]
+app.game.hunters is []
+app.game.calm is 100000
+app.game.spawn_wait is 100000
+# a grazer right in front of her mouth, which she has just decided to eat, because
+# of you or by herself
+define caught(yours) as:
+    app.minds[f"{her.id}"].yours[S_PREY * 2] is app.game.tick - 1000 * (1 - yours)
+    local meal is new_grazer of [GRAZER, 0]
+    meal.px is wrap_coord of [her.px + (cos of her.ang) * her.r, WORLD_W]
+    meal.py is wrap_coord of [her.py + (sin of her.ang) * her.r, WORLD_H]
+    app.game.grazers is [meal]
+    app.game.me.bar is 60.0
+    her.bar is 60.0
+    run of 1
+    assert of [(len of [e for e in app.game.events if e.what == "ate_grazer" and e.n == her.id]) == 1, "she eats it"]
+app.story.deed_t is app.game.tick
+caught of 1
+assert of [(index_of of [app.story.news, "as you do"]) < 0, "not while there was news of her a moment ago"]
+app.story.deed_t is app.game.tick - DEED_EVERY
+_view.thread is -1000
+caught of 1
+assert of [app.story.news == f"{hers} caught a grazer, as you do.", f"what she does because of you is told ('{app.story.news}')"]
+assert of [_view.thread == app.game.tick, "and a thread of light runs to her"]
+app.story.news is ""
+app.story.deed_t is app.game.tick - DEED_EVERY
+caught of 1
+assert of [app.story.news == "", f"once in a run ('{app.story.news}')"]
+_view.thread is -1000
+app.story.yours is []
+app.line.habits is buffer of [1, HABITS]
+_own_weights of app.line
+caught of 0
+assert of [_view.thread == -1000 and app.story.news == "", "and what she would have done anyway is not"]
+# your line grows what you like to grow
+app.line.grew[SPIKES] is 9.0
+app_start of [app, "auto"]
+app.game.ate is [SNAPPER, ANGLER, LANCER]
+app.game.me.bar is 95.0
+divide_cell of [app.game, app.game.me]
+offers is [p for p in app.game.offer]
+app.soon is 1
+run of 1
+assert of [list_contains of [offers, SPIKES] and app.game.me.parts[SPIKES] == 1 and app.game.me.parts[JAW] == 0, f"a line grows what you like to grow ({offers}, {app.game.me.parts})"]
 # A run that is left before its last card counts as well: by the menu, by a new
 # pool, or by closing the window, and even in the moment after a win.
 for leave in ["title", "again", "window"]:
@@ -465,9 +520,23 @@ for r in [[10, 10], [300, 300], [342, 330], [256, 360], [342, 400], [342, 450], 
     assert of [_ui.focus == "swim", f"nothing of the last screen is lit on the title ({_ui.focus})"]
 frame of null
 assert of [app.record.depth == 1 and app.game.depth == 0, "the pool behind the title is always the first"]
+# a line that has hardly seen you is the trained brain, and is not offered
+# beside it
+app.line.lessons is LINE_KNOWS - 1
+frame of null
+assert of [(label_of of "watch") == "Watch the brain swim", f"at first there is only the brain to watch ({label_of of "watch"})"]
 click of "watch"
 frame of null
-assert of [app.who == "brain" and app.pick == (len of app.young), "Watch begins with your own line"]
+assert of [app.who == "brain" and app.pick == (len of app.young) - 1 and (len of [r for r in _ui.hot if starts_with of [r.id, "mind"]]) == (len of app.young), "Watch begins with the best brain, and there is no button for a line that knows nothing"]
+tap of "right"
+assert of [app.pick == (len of app.young) - 1, "nor does a key find it"]
+click of "title"
+app.line.lessons is LINE_KNOWS
+frame of null
+assert of [(label_of of "watch") == "Watch your line swim", f"a minute later there is your own line ({label_of of "watch"})"]
+click of "watch"
+frame of null
+assert of [app.who == "brain" and app.pick == (len of app.young), "and Watch begins with it"]
 # which has been bred from the last of the minds, the one that has learned most
 bred is load_minds of null
 newest is new_app of [1, blank_record of null, bred]

@@ -1,0 +1,1 @@
+- `make faults` breaks the rules, the picture, the app, the sounds, the mind and the tools one line at a time, each time in a private copy, and reports which breaks the tests do not notice.

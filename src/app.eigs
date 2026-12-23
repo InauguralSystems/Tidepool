@@ -41,9 +41,17 @@ define new_app(seed, record, minds) as:
     app_goto of [app, "title"]
     return app
 
-# Which mind swims when you watch: one of the snapshots, or your own line.
+# How many minds there are to watch: the snapshots, and your own line once it has
+# watched you for a minute.
+LINE_KNOWS is 600
+define app_picks(app) as:
+    if app.line.lessons < LINE_KNOWS:
+        return len of app.young
+    return (len of app.young) + 1
+
+# Which of them swims when you watch.
 define app_pick(app, i) as:
-    app.pick is clamp of [i, 0, len of app.young]
+    app.pick is clamp of [i, 0, (app_picks of app) - 1]
     if app.pick == (len of app.young):
         app.mind is mind_of_line of app.line
     else:
@@ -184,9 +192,9 @@ define app_press(app, id) as:
     elif id == "pool":
         next_pool of app.record
     elif id == "watch":
-        # from the title it is your own line, and "Watch again" is the same mind
+        # from the title it is the best there is, and "Watch again" the same mind
         if app.screen == "title":
-            app.pick is len of app.young
+            app.pick is (app_picks of app) - 1
         app_start of [app, "brain"]
     elif starts_with of [id, "mind"]:
         # the same pool again, so that two minds can be compared
@@ -211,6 +219,7 @@ define app_press(app, id) as:
             local part is app.game.offer[i]
             take_part of [app.game, part]
             append of [app.tally.parts, part]
+            line_sees_part of [app.line, part]
             app.grown is app.grown + 1
             append of [app.events, {"what": "grown", "x": 0, "y": 0, "n": part}]
             if (len of app.game.offer) > 0:
@@ -253,7 +262,7 @@ define app_key(app, key) as:
                 _app_divides of app
         elif key == "left" and app.pick > 0:
             app_press of [app, f"mind{app.pick - 1}"]
-        elif key == "right" and app.pick < (len of app.young):
+        elif key == "right" and app.pick < (app_picks of app) - 1:
             app_press of [app, f"mind{app.pick + 1}"]
         return null
     if app.screen == "part":
@@ -336,7 +345,10 @@ define app_listen(app, poll) as:
             quiet is 0
             app_event of [app, ev]
 
+# A window that is put away may call itself nothing by nothing: it keeps its size.
 define app_resize(w, h) as:
+    if w < 1 or h < 1:
+        return 0
     cam_resize of [w, h]
     ui_open_fonts of (sqrt of (w * h / 655360.0))
 
@@ -394,8 +406,11 @@ define _app_play(app, game) as:
         fly_daughters of [game, app.line, app.minds]
     game_tick of game
     tally_tick of [app.tally, game]
+    local yours is deeds_of_yours of [game, app.minds]
+    story_yours of [app.story, game, yours]
     story_tick of [app.story, game]
     view_tick of game
+    view_yours of [game, yours]
     if rested == 1 and me.dash_wait == 0:
         append of [app.events, {"what": "dash_ready", "x": me.px, "y": me.py, "n": me.id}]
     _app_follow of [app, game]
@@ -423,7 +438,11 @@ define _app_play(app, game) as:
             if app.who == "you":
                 app_goto of [app, "part"]
             else:
-                loop while (choose_part of game) >= 0:
+                # your line grows what you like to grow
+                local likes is PART_ORDER
+                if app.who == "auto" or app.pick == (len of app.young):
+                    likes is line_likes of app.line
+                loop while (take_first of [game, likes]) >= 0:
                     app.grown is 0
                 game.offer is []
     if game.over == 1:

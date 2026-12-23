@@ -1,0 +1,1 @@
+- The minds in the pool were bred from nothing: a few dozen numbers, found by letting thousands of minds live and keeping what worked (`train.eigs`). *Watch the brain swim* on the title screen shows one lineage at four ages, from the newborn that knows nothing to the one that eats the leviathan.

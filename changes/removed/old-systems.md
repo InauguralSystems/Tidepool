@@ -1,0 +1,2 @@
+- The choice of a diet at the start, the shop and editor for parts, collecting DNA and calling a mate: `docs/DESIGN.md`, section 11, says why for each. Old high scores are not carried over.
+- The deep Q-network and its trainer, replaced by minds that are bred (`train.eigs`, `src/mind.eigs`). The training baseline of #79 is pinned to commit `53410e7` and is not affected.

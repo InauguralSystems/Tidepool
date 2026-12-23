@@ -2,7 +2,7 @@
 # Tidepool: every part of the game, in the order they build on each other
 # ============================================================
 # One line here is all a program needs: the game, a test, a tool. Loading
-# opens nothing and draws nothing. (net.eigs is a library of its own.)
+# opens nothing and draws nothing.
 
 load_file of "src/constants.eigs"
 load_file of "src/math_utils.eigs"

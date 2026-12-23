@@ -51,7 +51,7 @@ for f in test_*.eigs; do
 done
 # Two real steps of training, with real workers: lives are lived, numbers
 # move, and a mind that the game can read comes out.
-add training_smoke copy "2 steps, 32 lives" train.eigs "--steps 2 --pairs 8 --procs 2 --secs 5 --out mind.txt"
+add training_smoke copy "3 steps, 48 lives" train.eigs "--steps 2 --later 1 --pairs 8 --procs 2 --secs 5 --out mind.txt"
 
 if [ $# -gt 0 ]; then
     for want in "$@"; do

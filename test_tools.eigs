@@ -51,6 +51,22 @@ assert of [(len of [w for w in q if (index_of of [w, "Jet"]) >= 0]) > 0 and (len
 r is start of (["playtest", "--parts", "wings"])
 assert of [r[0] == 2 and (index_of of [r[1], "no part is called wings"]) >= 0, f"and a part that is none is refused ({r[0]}, {r[1]})"]
 
+# two players are compared in the same pools, and a mind in a file is flown like
+# the one that ships
+define rows_of(pilot, file) as:
+    said_by of (["playtest", "--pilot", pilot, "--runs", "3", "--secs", "20", "--procs", "3", "--out", file])
+    return [(split of [l, ","]) for l in (split of [trim of (read_text of file), "\n"])]
+shipped is rows_of of ["mind", "mind.csv"]
+same is rows_of of ["assets/minds/mind.txt", "same.csv"]
+newborn is rows_of of ["assets/minds/mind_0.txt", "newborn.csv"]
+for i in range of 3:
+    assert of [(join of [shipped[i + 1][2:], ","]) == (join of [same[i + 1][2:], ","]), "a mind in a file plays as it does when it ships"]
+assert of [(join of [newborn[1][2:], ","]) != (join of [shipped[1][2:], ","]), "and another one plays differently"]
+said is said_by of (["compare_runs", "newborn.csv", "mind.csv"])
+assert of [(index_of of [said, "3 games on the same seeds"]) >= 0, f"two players meet in the same pools ({said})"]
+r is start of (["playtest", "--pilot", "nobody"])
+assert of [r[0] == 2 and (index_of of [r[1], "no pilot is called nobody"]) >= 0, f"and a player who is neither is refused ({r[0]}, {r[1]})"]
+
 # the same game gives the same print, and the smallest change gives another
 before is said_by of (["same_runs", "--secs", "4"])
 assert of [before == (said_by of (["same_runs", "--secs", "4"])), "same_runs says the same about the same game"]
