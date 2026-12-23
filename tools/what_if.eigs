@@ -57,7 +57,11 @@ for word in argv:
 if (len of changes) == 0 or (len of command) == 0:
     refuse of "say what to change, then --, then what to run (examples at the top of tools/what_if.eigs)"
 
-dir is trim of ((exec_capture of (["mktemp", "-d"]))[1])
+made is exec_capture of (["mktemp", "-d"])
+dir is trim of made[1]
+# without a folder of its own the copy would go into /
+if made[0] != 0 or not (file_exists of dir):
+    refuse of "mktemp makes no folder for the copy"
 result is [1, ""]
 try:
     exec_capture of (["sh", "-c", "cp -R src tools assets eigs.json ./*.eigs \"$0\"/", dir])

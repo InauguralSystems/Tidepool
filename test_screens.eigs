@@ -106,6 +106,9 @@ define every_card(size) as:
     app.unsaved is 1
     look of [app, "title without a place for the record", size]
     app.unsaved is 0
+    app.damaged is 1
+    look of [app, "title after a damaged record", size]
+    app.damaged is 0
     app_start of [app, "you"]
     _run of [app, 30]
     app.game.me.bar is 80.0

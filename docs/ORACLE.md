@@ -66,7 +66,7 @@ structural check can assert:
    the brightest thing in it.
 2. The player cell, translucent, with its parts visible where they are
    grown — and as big as its bar is full.
-3. Food (green, meat) and at least one hunter, round and solid: its face is lit
+3. Food (green, meat) and at least one hunter with a solid body: its face is lit
    and its back lies in the dark. Now and then in the first three waters the
    leviathan far below, dark, but whole: its head and its eyes say that it is a
    creature.

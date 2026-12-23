@@ -93,6 +93,9 @@ define draw_title(app) as:
     if app.unsaved == 1:
         line is "Your record cannot be written here: this run will not be remembered."
         ink is INK_AMBER
+    elif app.damaged == 1:
+        line is "The record of your runs was damaged. It is kept as saves/record.json.bad."
+        ink is INK_AMBER
     elif app.record.depth < 0:
         line is GENTLE_TEXT
     local lines is _keys_lines of null

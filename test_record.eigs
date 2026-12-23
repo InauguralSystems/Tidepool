@@ -25,9 +25,16 @@ atomic_write_interrupt_after_tmp is 0
 print of "  an interrupted save: ok"
 
 blank is json_encode of (blank_record of null)
-for text in ["", "{", "[]", "7", "null", "{\"runs\": \"many\", \"learned\": 3, \"line\": 0}"]:
+for text in ["", "{", "[]", "7", "null", "{\"runs\": 57, \"wins\": 5"]:
     write_text of [PATH, text]
-    assert of [(json_encode of (load_record of PATH)) == blank, f"{text} is a fresh start"]
+    r is load_record of PATH
+    assert of [(json_encode of r) == blank, f"{text} is a fresh start"]
+    # and somebody may still be able to mend it
+    assert of [(record_damaged of null) == 1 and (file_exists of f"{PATH}.bad") and (read_text of f"{PATH}.bad") == text, f"a file that cannot be read is put aside, and that is said ({text})"]
+    assert of [(save_record of [PATH, r]) == 1 and not (file_exists of PATH), "with nothing new to remember nothing is written"]
+write_text of [PATH, "{\"runs\": \"many\", \"learned\": 3, \"line\": 0, \"sound\": 5}"]
+odd is load_record of PATH
+assert of [(json_encode of odd) == blank and (record_damaged of null) == 0 and (file_exists of PATH), "a file with odd things in it is a fresh start too"]
 assert of [(json_encode of (load_record of "saves/none.json")) == blank, "so is no file"]
 write_text of [PATH, "{\"runs\": 7, \"wins\": \"x\"}"]
 half is load_record of PATH
@@ -41,6 +48,38 @@ for q in [[-9, 0], [1.5, 1], [2, 2], [5, 5], [77, 5]]:
     r is load_record of PATH
     assert of [r.water == q[1] and r.wins == 0 and r.fastest == 0, f"no water outside the pool, no half runs ({q}: {r.water}, {r.wins}, {r.fastest})"]
 print of "  a damaged record: ok"
+
+# Two windows: whichever is closed last takes nothing back that the other one won.
+first is blank_record of null
+first.runs is 3
+first.fastest is 9000
+first.line is {"lessons": 50}
+save_record of [PATH, first]
+idle is load_record of PATH
+other is load_record of PATH
+other.runs is 4
+other.wins is 1
+other.deepest is 1
+other.fastest is 7000
+other.champion is "Mira"
+other.line is {"lessons": 90}
+save_record of [PATH, other]
+idle.sound is 0
+assert of [(save_record of [PATH, idle]) == 1, "the other window writes"]
+both is load_record of PATH
+assert of [both.runs == 4 and both.wins == 1 and both.deepest == 1 and both.fastest == 7000 and both.champion == "Mira" and both.line.lessons == 90 and both.sound == 0, f"nothing is lost ({json_encode of both})"]
+write_text of [PATH, "written by somebody else"]
+assert of [(save_record of [PATH, both]) == 1 and (read_text of PATH) == "written by somebody else", "and a window in which nothing happened writes nothing"]
+# somebody has changed it by hand
+line is new_line of ((load_minds of null)[0].w)
+line_sees_part of [line, JET]
+for q in [["divided", [-2, 0]], ["filled", [-1.0, 0.5]], ["grew", [-1.0, 0, 0, 0, 0, 0, 0, 0]], ["lessons", -5], ["had", [1e300, 0.0, 0.0]]]:
+    kept is line_to_dict of line
+    kept[q[0]] is q[1]
+    mended is line_from_dict of [new_line of ((load_minds of null)[0].w), kept]
+    assert of [mended.grew[JET] == 0.0, f"a line with odd numbers has learned nothing yet ({q})"]
+assert of [(line_from_dict of [new_line of ((load_minds of null)[0].w), line_to_dict of line]).grew[JET] == 1.0, "and one without has"]
+print of "  two windows, and a careful hand: ok"
 
 # where nothing can be written the game goes on without a record
 write_text of [PATH, "x"]
@@ -89,7 +128,7 @@ save_record of [PATH, r]
 assert of [(load_record of PATH).gentle == 1, "it is kept with the rest"]
 print of "  the gentle pool: ok"
 
-for f in [PATH, f"{PATH}.tmp"]:
+for f in [PATH, f"{PATH}.tmp", f"{PATH}.bad"]:
     if file_exists of f:
         remove_file of f
 print of "All record tests passed"

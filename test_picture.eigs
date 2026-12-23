@@ -386,17 +386,145 @@ g.me.bar is 60.0
 assert of [(len of (green_glows of g)) == 0, "nor while a bite can be borne"]
 print of "  food beyond the edge: ok"
 
+# ---- the water goes on for ever ----------------------------------------
+# The pool is wrapped, and the water behind it is not: it slides by as fast as you
+# swim, also where the world begins anew. When you divide, everything shrinks towards
+# the middle of the window, the water too. So what lies in the middle of the window
+# in one picture is almost there in the next, in every layer.
+define water_mid() as:
+    local out is []
+    local at is 0
+    for o in (draw_ops of null):
+        if o.op == "image":
+            local size is o.a[3]
+            if at < (len of LAYERS) and (starts_with of [LAYERS[at].pic, char_at of [o.a[0], 0]]) and o.a[1] <= 0 and o.a[2] <= 0:
+                # the first piece of the next layer: how far into it the middle is
+                append of [out, [(_cam.w * 0.5 - o.a[1]) / size, (_cam.h * 0.5 - o.a[2]) / size, size]]
+                at is at + 1
+    return out
+define apart(a, b) as:
+    # on a picture that goes on over its edges, in shares of it
+    return abs of (a - b - (floor of (a - b + 0.5)))
+for way in [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [0.8, 0.6]]:
+    g is empty_pool of 1
+    g.me.px is WORLD_W - 0.5
+    g.me.py is WORLD_H - 0.5
+    if way[0] < 0.0 or way[1] < 0.0:
+        g.me.px is 0.5
+        g.me.py is 0.5
+    g.me.vx is way[0] * 9.0
+    g.me.vy is way[1] * 9.0
+    view_reset of g
+    before is null
+    slid is 0.0
+    crossed is 0
+    for i in range of 90:
+        was is [_cam.x, _cam.y]
+        g.me.px is wrap_coord of [g.me.px + g.me.vx * TICK, WORLD_W]
+        g.me.py is wrap_coord of [g.me.py + g.me.vy * TICK, WORLD_H]
+        cam_follow of [g.me, 0.0, 0.0]
+        if (abs of (_cam.x - was[0])) > 32.0 or (abs of (_cam.y - was[1])) > 24.0:
+            crossed is crossed + 1
+        draw_record_begin of null
+        draw_light of [i, 1]
+        now is water_mid of null
+        assert of [(len of now) == (len of LAYERS), "every layer is found in the picture"]
+        if before != null:
+            for q in range of (len of now):
+                far is (max of [apart of [now[q][0], before[q][0]], apart of [now[q][1], before[q][1]]]) * now[q][2]
+                assert of [far < 16.0, f"the water does not jump where the world begins anew ({LAYERS[q].pic} by {far} pixels, on the way {way})"]
+            slid is slid + (apart of [now[3][0], before[3][0]]) + (apart of [now[3][1], before[3][1]])
+        before is now
+    assert of [crossed >= 1 and slid > 0.5, f"she crossed the edge, and the dust slid by ({crossed}, {slid})"]
+g is empty_pool of 1
+view_reset of g
+draw_record_begin of null
+draw_light of [0, 1]
+still is water_mid of null
+_cam.zoom is 2.0
+cam_place of null
+draw_record_begin of null
+draw_light of [0, 1]
+close is water_mid of null
+for q in range of (len of still):
+    assert of [close[q][2] > still[q][2] * 1.9, "seen from close by, the water is large too"]
+    far is (max of [apart of [close[q][0], still[q][0]], apart of [close[q][1], still[q][1]]]) * still[q][2]
+    assert of [far < 3.0, f"and what lies in the middle stays there ({LAYERS[q].pic} by {far} pixels)"]
+_cam.zoom is 1.0
+cam_place of null
+print of "  the water goes on for ever: ok"
+
+# ---- nothing changes at a stroke ---------------------------------------
+# When one piece of meat is eaten the others stay what they are, though they move
+# up in the list.
+g is empty_pool of 1
+spill_meat of [g, g.me.px + 4.0, g.me.py, 7, MEAT_WORTH, SNAPPER]
+for m in g.meat:
+    m.age is 40
+define meat_drawn() as:
+    local out is []
+    for o in (draw_ops of null):
+        if o.op == "image" and (starts_with of [o.a[0], "meat"]):
+            append of [out, f"{o.a[0]} turned by {o.a[6]}"]
+    return out
+draw_now of g
+before is meat_drawn of null
+assert of [(len of before) == 7, f"seven pieces ({len of before})"]
+kinds is {}
+for q in before:
+    dict_set of [kinds, q[0:5], 1]
+assert of [(len of (keys of kinds)) == 2, "they do not all look the same"]
+list_remove_at of [g.meat, 0]
+draw_now of g
+after is meat_drawn of null
+for i in range of (len of after):
+    assert of [after[i] == before[i + 1], f"a piece of meat stays what it is when another is eaten ({before[i + 1]}, then {after[i]})"]
+# Whoever lies in wait turns to its prey before your eyes, and not from one picture to
+# the next.
+for kind in [ANGLER, JELLY]:
+    g is empty_pool of 1
+    h is hunter_at of [g, kind, 2.4, 0.0, 0.0, PATROL]
+    g.shown is 1
+    g.calm is 0
+    g.me.safe is 9
+    # it looks the other way, and rests for a few pictures more
+    h.rest is 5
+    view_reset of g
+    most is 0.0
+    was is null
+    for i in range of 60:
+        g.me.safe is 9
+        game_tick of g
+        if i == 2:
+            assert of [(is_open of h) == 0 and (abs of (turn_of of (was - PI))) > 3.0, f"{KIND_NAMES[kind]}: at first it rests and looks away"]
+        view_tick of g
+        draw_now of g
+        for o in (draw_ops of null):
+            if o.op == "image" and (starts_with of [o.a[0], FAMILY[kind]]) and (index_of of [o.a[0], "tail"]) < 0:
+                now is o.a[6] / DEGREES
+                if was != null:
+                    most is max of [most, abs of (turn_of of (now - was))]
+                was is now
+    assert of [(is_open of h) == 1 or h.lunges > 0, f"{KIND_NAMES[kind]}: it opened its mouth"]
+    assert of [(abs of (turn_of of (was - h.ang))) < 0.1, f"{KIND_NAMES[kind]}: and is drawn as it lies"]
+    assert of [most < 0.4, f"{KIND_NAMES[kind]}: it does not snap round ({most} in one picture)"]
+print of "  nothing changes at a stroke: ok"
+
 # ---- less light for a slow machine -------------------------------------
 # The water gives up one layer of light after the other, each softly, and never
 # the near dust, by which you see that you move. Another window begins anew.
 define paint_of(g) as:
     draw_now of g
     return (gfx_cost of [[[o.op, o.a] for o in (draw_ops of null)], _cam.w, _cam.h]).screens
+# of every layer with this picture, however many pieces of it the window needs
 define light_there(name) as:
-    local bright is 0
+    local layers is {}
     for o in (draw_ops of null):
         if o.op == "image" and o.a[0] == name:
-            bright is bright + o.a[5]
+            dict_set of [layers, f"{o.a[3]}", o.a[5]]
+    local bright is 0
+    for size in (keys of layers):
+        bright is bright + layers[size]
     return bright
 g is empty_pool of [0, 0, 5]
 all_of_it is paint_of of g
@@ -476,7 +604,7 @@ unobserved:
                 draw_way_out of [app.game, id]
         if not held and app.game.over == 0:
             append of [marks, mark of app.game]
-g is new_game of [app.seed, 0]
+g is new_game of [app.game.seed, 0]
 line is bred_line of ((load_minds of null)[-1].w)
 mind is mind_of_line of line
 minds is {}

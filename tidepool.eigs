@@ -57,7 +57,8 @@ define parse_args(argv) as:
 # The trained brain plays without a window; one line for each run.
 define demo(ticks, seed, batch) as:
     for b in range of batch:
-        local app is new_app of [seed + b, blank_record of null, load_minds of null]
+        local app is new_app of [seed, blank_record of null, load_minds of null]
+        app.other is seed + b - 1
         app_start of [app, "brain"]
         loop while app.game.over == 0 and app.game.tick < ticks:
             app_tick of app
@@ -84,6 +85,7 @@ define play(seed) as:
     sprites_open of null
     audio_begin of null
     local app is new_app of [seed, load_record of RECORD_PATH, load_minds of null]
+    app.damaged is record_damaged of null
     app_resize of [WINDOW_W, WINDOW_H]
     local step_ms is 1000.0 / 60.0
     local debt is 0.0

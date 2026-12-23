@@ -11,34 +11,85 @@
 define blank_record() as:
     return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "grazer": 0, "hunter": 0, "both": 0, "gentle": 0, "learned": [], "sound": 1, "line": {}}
 
-# A missing or damaged file is a fresh start, never a crash.
+# What was last read or written here. What is not new is never written: whoever only
+# opens the window and closes it again leaves the file as it is.
+_last is {"path": "", "text": "", "damaged": 0}
 define load_record(path) as:
+    _last.damaged is 0
+    local r is _read_record of path
+    _last.path is path
+    _last.text is json_encode of r
+    return r
+
+# 1 when the file could not be read and was put aside
+define record_damaged() as:
+    return _last.damaged
+
+# A missing or damaged file is a fresh start, never a crash. A damaged one is kept
+# under another name: perhaps it can be mended.
+define _read_record(path) as:
     local r is blank_record of null
     if not (file_exists of path):
         return r
     try:
-        local kept is json_decode of (read_text of path)
+        local text is read_text of path
+        local kept is null
+        try:
+            kept is json_decode of text
+        catch err:
+            if err.kind != "value":
+                throw of err
+        if (type of kept) != "dict":
+            rename of [path, f"{path}.bad"]
+            _last.damaged is 1
+            return r
         for k in keys of r:
             if has_key of [kept, k]:
                 if (type of kept[k]) == (type of r[k]):
                     r[k] is kept[k]
     catch err:
-        if err.kind != "value" and err.kind != "type_mismatch" and err.kind != "io":
+        if err.kind != "type_mismatch" and err.kind != "io":
             throw of err
     for k in ["runs", "wins", "fastest", "deepest", "grazer", "hunter", "both", "gentle"]:
         r[k] is clamp of [floor of r[k], 0, 1000000000]
+    r.sound is clamp of [floor of r.sound, 0, 1]
     r.water is clamp of [floor of r.water, 0, WATERS]
     r.depth is clamp of [floor of r.depth, GENTLE_DEPTH, r.deepest]
     if r.depth < 0:
         r.depth is GENTLE_DEPTH
     return r
 
+# how long the line in this record has watched you
+define _watched(r) as:
+    if (type of r.line["lessons"]) == "num":
+        return r.line.lessons
+    return 0
+
+# Another window may have written the file since. What only grows is not taken back,
+# and of two lines the one stays that has watched you longer.
+define _no_less(r, other) as:
+    for k in ["runs", "wins", "water", "deepest", "grazer", "hunter", "both", "gentle"]:
+        r[k] is max of [r[k], other[k]]
+    if other.fastest > 0 and (r.fastest == 0 or other.fastest < r.fastest):
+        r.fastest is other.fastest
+    if r.champion == "":
+        r.champion is other.champion
+    if (_watched of other) > (_watched of r):
+        r.line is other.line
+
 # Returns 0 when it cannot be written: a full disk costs the record, not the game.
 define save_record(path, r) as:
+    if path == _last.path and (json_encode of r) == _last.text:
+        return 1
     try:
         if starts_with of [path, "saves/"]:
             mkdir of "saves"
-        return atomic_write_text of [path, json_encode of r]
+        _no_less of [r, _read_record of path]
+        local text is json_encode of r
+        if (atomic_write_text of [path, text]) == 1:
+            _last.path is path
+            _last.text is text
+            return 1
     catch err:
         if err.kind != "io":
             throw of err

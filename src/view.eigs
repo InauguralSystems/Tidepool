@@ -8,7 +8,7 @@
 # drawn a little bigger: a mouth that seems to have grazed you has missed.
 LINE_SHOWN is 1.15
 
-_view is {"frame": 0, "thread": -1000, "tails": {}, "flash": {}, "gape": {}, "size": {}, "want": buffer of WAYS, "fear": buffer of WAYS}
+_view is {"frame": 0, "thread": -1000, "tails": {}, "flash": {}, "gape": {}, "turn": {}, "size": {}, "want": buffer of WAYS, "fear": buffer of WAYS}
 
 # the pictures of each kind, in the order of KIND_NAMES
 FAMILY is ["graz", "snap", "lanc", "angl", "eel", "jell", "shrk", "levi"]
@@ -19,11 +19,14 @@ define view_reset(game) as:
     _view.tails is {}
     _view.flash is {}
     _view.gape is {}
+    _view.turn is {}
     _view.size is {}
     _view.thread is -1000
     clear_particles of null
     cam_jump of [game.me.px, game.me.py]
 
+# as far as a hunter is seen to turn in one tick
+TURN_SEEN is 0.3
 define _held(table, id, start) as:
     if has_key of [table, f"{id}"]:
         return table[f"{id}"]
@@ -59,6 +62,9 @@ define view_tick(game) as:
             goal is 0.3
         local was is _held of [_view.gape, h.id, 0.0]
         dict_set of [_view.gape, f"{h.id}", was + (goal - was) * 0.3]
+        # whoever lay in wait has turned to its prey at a stroke: seen, it takes a moment
+        local faced is _held of [_view.turn, h.id, h.ang]
+        dict_set of [_view.turn, f"{h.id}", turn_of of (faced + (clamp of [turn_of of (h.ang - faced), 0.0 - TURN_SEEN, TURN_SEEN]))]
         if h.kind == LEVIATHAN:
             # it shrinks before your eyes, not from one frame to the next
             local big is _held of [_view.size, h.id, h.r]
@@ -272,10 +278,13 @@ define view_draw(game) as:
             local alpha is 255
             if m.age > MEAT_LIFE - 60:
                 alpha is floor of (255 * (MEAT_LIFE - m.age) / 60.0)
-            local pic is f"meat{i % 2}"
+            # what it looks like comes from the way it flew off, which never changes:
+            # its place in the list does
+            local flew is turn_of of (atan2 of [m.vy, m.vx])
+            local pic is f"meat{(floor of (flew * 10.0 + 40.0)) % 2}"
             if m.kind == SCRAPS:
                 pic is "drop_me"
-            sprite of [pic, x, y, k / 40.0, m.age * 0.03 + i, max of [0, alpha]]
+            sprite of [pic, x, y, k / 40.0, m.age * 0.03 + flew, max of [0, alpha]]
     for i in range of (len of game.grazers):
         local g is game.grazers[i]
         if g.active == 1:
@@ -376,7 +385,7 @@ define _draw_one_hunter(h) as:
     local tired is 0
     if h.state == TIRED:
         tired is 1
-    draw_hunter of [FAMILY[h.kind], x, y, r, h.ang, screen_x of h.links[0][0], screen_y of h.links[0][1], gape, tired, flash, 255]
+    draw_hunter of [FAMILY[h.kind], x, y, r, _held of [_view.turn, h.id, h.ang], screen_x of h.links[0][0], screen_y of h.links[0][1], gape, tired, flash, 255]
 
 # ---- what a mind wants -------------------------------------------------
 # A flower around the cell it flies: a green petal reaches out in every

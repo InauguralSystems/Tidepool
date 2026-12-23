@@ -120,6 +120,11 @@ define compare_players() as:
     local before is said_by of (["same_runs", "--secs", "4"])
     assert of [before == (said_by of (["same_runs", "--secs", "4"])), "same_runs says the same about the same game"]
     assert of [before != (said_by of (["what_if", "CELL_SPEED is 6.00000001", "--", "tools/same_runs.eigs", "--secs", "4"])), "and something else when a speed changes in its ninth place"]
+    # a mktemp that fails: the copy of the game has nowhere to go, so there is none
+    mkdir of "fake"
+    write_text of ["fake/mktemp", "#!/bin/sh\necho fake/nowhere\nexit 1\n"]
+    r is exec_capture of (["sh", "-c", f"chmod +x fake/mktemp && PATH=\"$PWD/fake:$PATH\" '{exe_path of null}' tools/what_if.eigs 'BAR_DRAIN is 50.0' -- tools/same_runs.eigs --secs 4"])
+    assert of [r[0] == 2 and (index_of of [r[1], "no folder for the copy"]) >= 0, f"without a folder of its own what_if stops ({r[0]}, {r[1]})"]
 
     for q in [["--tikcs", "20", "cannot read --tikcs"], ["--ticks", "many", "takes a number"], ["--ticks", "0", "at least 1"]]:
         r is start of (["cost", q[0], q[1]])

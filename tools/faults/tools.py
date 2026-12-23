@@ -11,6 +11,7 @@ ANSWERS = '"$EIGENSCRIPT" test_tools.eigs answers'
 FAULTS = [
     ("a tool calls what the game no longer has", "src/pilots.eigs", "define new_pilot(", "define make_pilot(", START),
     ("what_if runs the game unchanged", "tools/what_if.eigs", "write_text of [path, r[0]]", "write_text of [path, text]", ANSWERS),
+    ("what_if copies the game to wherever it may", "tools/what_if.eigs", "if made[0] != 0 or not (file_exists of dir):", "if false:", ANSWERS),
     ("same_runs looks at nothing", "tools/same_runs.eigs", "if g.tick % 10 == 0:", "if g.tick < 0:", ANSWERS),
     ("a misspelt option is taken", "tools/options.eigs", "not (has_key of [o, name]) or ", "", ANSWERS),
     ("the bite that kills you is in no water", "tools/playtest.eigs", "you_in of [game.events, game]", "game.me.id", ANSWERS),

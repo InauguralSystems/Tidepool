@@ -35,11 +35,13 @@ DASH_KEPT is 12
 CLICK_LASTS is 15
 
 # minds are the snapshots of the trained mind (load_minds); every cell of your
-# line is born with the last of them. The first pool you swim in is number
-# `seed`; the one behind the title is the one before it.
+# line is born with the last of them. The first pool you swim in is number `seed`
+# and the next one follows it, whatever you watched before: the pools behind the
+# title and those of the brain have numbers of their own (`other`), from here on.
+OTHERS_FROM is 1000000
 define new_app(seed, record, minds) as:
     local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
-    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 2, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "family": line, "minds": {}, "keys": {}, "mouse": 0, "hand": "keys", "swum": 0, "dashing": 0, "under": "", "under_t": 0, "sure": "", "unsaved": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 1, "other": seed + OTHERS_FROM - 1, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "family": line, "minds": {}, "keys": {}, "mouse": 0, "hand": "keys", "swum": 0, "dashing": 0, "under": "", "under_t": 0, "sure": "", "unsaved": 0, "damaged": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
     app_start of [app, "auto"]
     app_goto of [app, "title"]
     return app
@@ -98,12 +100,18 @@ define app_goto(app, screen) as:
 # A new pool. who is "you", "brain" (you watch) or "auto" (behind the title).
 define app_start(app, who) as:
     _app_keep of app
-    app.seed is app.seed + 1
+    local seed is app.seed + 1
+    if who == "you":
+        app.seed is seed
+    else:
+        app.other is app.other + 1
+        # nine digits, as many as --seed takes
+        seed is app.other % 1000000000
     local depth is app.record.depth
     if who == "auto":
         depth is 0
-    app.game is new_game of [app.seed, depth]
-    app.story is new_story of [app.seed, app.record.champion]
+    app.game is new_game of [seed, depth]
+    app.story is new_story of [seed, app.record.champion]
     app.who is who
     if who == "auto":
         # behind the title swims what Watch would begin with
@@ -207,7 +215,7 @@ define app_press(app, id) as:
     elif starts_with of [id, "mind"]:
         # the same pool again, so that two minds can be compared
         app.pick is num of (id[4:])
-        app.seed is app.seed - 1
+        app.other is app.other - 1
         app_start of [app, "brain"]
     elif id == "sound":
         app.sound is 1 - app.sound

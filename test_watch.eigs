@@ -20,7 +20,7 @@ record.depth is num of words[1]
 record.deepest is record.depth
 app is new_app of [1, record, load_minds of null]
 app_resize of [size[0], size[1]]
-app.seed is (num of words[0]) - 1
+app.other is (num of words[0]) - 1
 app_start of [app, "brain"]
 loop while app.screen != "end" and app.game.tick < 18000:
     app_tick of app

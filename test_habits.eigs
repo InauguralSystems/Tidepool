@@ -207,7 +207,7 @@ for late in range of (THINK_EVERY + 1):
         assert of [(says of [line, "dash at their food"]) and (dashes_from of [line, 1.8]), f"so her line dashes, and says so ({shows of line})"]
     else:
         assert of [line.took[DASHES] == 0.0 and line.had[DASHES] > 5.0, f"a meal without one is seen as well ({shows of line})"]
-        assert of [(says of [line, "save their dashes"]) and not (dashes_from of [line, 0.2]), f"and her line saves them ({shows of line})"]
+        assert of [(says of [line, "keep their dashes for danger"]) and not (dashes_from of [line, 0.2]), f"and her line saves them ({shows of line})"]
 # a dash out of a lane is a flight, and leaves none to spare for the meal behind it
 fled is plain_line of null
 g is empty_pool of 1
@@ -387,11 +387,25 @@ for m in (load_minds of null):
     assert of [(divides_at of [late, 99.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1, f"the mind after {m.lives} lives learns to wait until it is full"]
     often is taught_at of [new_line of (m.w), 86.0, 0, 12]
     assert of [(divides_at of [often, 80.0, 0]) == 0 and (divides_at of [often, 88.0, 0]) == 1, f"and to wait a little ({m.lives} lives)"]
+# Four fifths is neither: nobody says that you waited, or that you were in a hurry.
+some_way is taught_at of [new_line of shipped, 81.0, 0, 4]
+assert of [(len of (line_traits of some_way)) == 0, f"who divides at four fifths does neither ({some_way.filled}, {line_traits of some_way})"]
+hasty is taught_at of [new_line of shipped, 69.0, 0, 4]
+assert of [says of [hasty, "divide as soon as they can"], f"with the mind that ships too ({hasty.filled}, {line_traits of hasty})"]
 for q in [[1, 0], [2, 0], [3, 1]]:
     few is divided_at of [92.0, 1, q[0]]
     assert of [few.filled[0] > 0.75 and (len of (line_traits of few)) == q[1], f"once or twice is no habit ({q[0]}: {line_traits of few})"]
 hurried is divided_at of [60.0, 0, 12]
 assert of [hurried.divided[0] == 0, "E too soon divides nothing, and teaches nothing"]
+# The words say what you did. How far that is from what she was born with is no
+# concern of yours: a daughter eats a third of the grazers near her without wanting
+# any, and whoever eats as many has not left them alone.
+for q in [[HUNTS, 0.0, "leave grazers alone"], [HUNTS, 0.1, "leave grazers alone"], [HUNTS, 0.25, "hunt a grazer now and then"], [HUNTS, 0.45, "hunt a grazer now and then"], [HUNTS, 0.6, "hunt grazers"], [BITES, 0.05, "leave tired hunters alone"], [BITES, 0.25, "bite a tired hunter now and then"], [BITES, 0.5, "bite tired hunters"], [DASHES, 0.1, "keep their dashes for danger"], [DASHES, 0.4, ""], [DASHES, 0.8, "dash at their food"]]:
+    told is new_line of shipped
+    told.took[q[0]] is q[1] * 18.0
+    told.had[q[0]] is 18.0
+    _own_weights of told
+    assert of [(join of [line_traits of told, ", "]) == q[2], f"whoever takes {q[1]} of the chances: '{q[2]}', not '{line_traits of told}'"]
 # with a mouth open on you is another matter
 g is empty_pool of 1
 g.me.bar is 70.0

@@ -10,7 +10,9 @@
 # shows less, so that nobody sees farther than the rules think (UNSEEN_X, _Y).
 VIEW_AREA is 409.6
 
-_cam is {"x": 0.0, "y": 0.0, "w": 1024, "h": 640, "base": 40.0, "k": 40.0, "zoom": 1.0, "lean_x": 0.0, "lean_y": 0.0, "shake": 0.0, "sx": 512.0, "sy": 320.0, "with": 0}
+# way_x, way_y: how far the camera has gone in all. The pool is wrapped and begins
+# anew at its edges, the water behind it does not.
+_cam is {"x": 0.0, "y": 0.0, "way_x": 0.0, "way_y": 0.0, "w": 1024, "h": 640, "base": 40.0, "k": 40.0, "zoom": 1.0, "lean_x": 0.0, "lean_y": 0.0, "shake": 0.0, "sx": 512.0, "sy": 320.0, "with": 0}
 
 define cam_resize(w, h) as:
     if w != _cam.w or h != _cam.h:
@@ -27,8 +29,12 @@ define cam_place() as:
 
 # Put the camera on a point at once: a new pool, or a new body.
 define cam_jump(x, y) as:
-    _cam.x is wrap_coord of [x, WORLD_W]
-    _cam.y is wrap_coord of [y, WORLD_H]
+    x is wrap_coord of [x, WORLD_W]
+    y is wrap_coord of [y, WORLD_H]
+    _cam.way_x is _cam.way_x + (torus_delta of [_cam.x, x, WORLD_W])
+    _cam.way_y is _cam.way_y + (torus_delta of [_cam.y, y, WORLD_H])
+    _cam.x is x
+    _cam.y is y
 
 # Glide after a swimmer, to a point a little ahead of where it is going, and
 # `aside` units to its left and `above` units higher. Once the camera is with it, it stays: never further
@@ -140,9 +146,11 @@ define light_less() as:
     _light.less is min of [_light.less + 1, (len of LAYERS) - 1]
 
 define draw_light(frame, water) as:
-    local cx is _cam.x * _cam.k
-    local cy is _cam.y * _cam.k
+    local cx is _cam.way_x * _cam.base
+    local cy is _cam.way_y * _cam.base
     local size is _cam.base / 40.0 * _cam.zoom
+    local mid_x is _cam.w * 0.5
+    local mid_y is _cam.h * 0.5
     draw_blend_mode of "add"
     for i in range of (len of LAYERS):
         if i < _light.less:
@@ -155,7 +163,8 @@ define draw_light(frame, water) as:
             local pic is l.pic
             if pic == "web" and water > 1:
                 pic is "web_deep"
-            _tile of [pic, floor of (l.size * size), cx * l.along + frame * l.x, cy * l.along + frame * l.y, bright]
+            # what lies in the middle of the window stays there while it is zoomed
+            _tile of [pic, floor of (l.size * size), (cx * l.along + frame * l.x) * _cam.zoom - mid_x, (cy * l.along + frame * l.y) * _cam.zoom - mid_y, bright]
     draw_blend_mode of "alpha"
 
 # ---- particles ---------------------------------------------------------

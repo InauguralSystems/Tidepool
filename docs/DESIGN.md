@@ -104,14 +104,14 @@ Green gives **Filter** (green comes to you from all around), and a grazer gives
 the pool from the start, and it is half as big each time you meet it. In waters
 1 to 3 it passes far below you now and then, a dark creature with cold eyes: it
 cannot reach you yet, and it looks smaller each time because you have grown. In
-water 4 it crosses the pool every
-fifteen to twenty-five seconds, with two and a half seconds of warning: the first
-time it passes beside you, after that through where you are. In water 5 it is
-three and a half times your size and hunts you like the others, in turn like a
-snapper, a lancer and an eel, for it has eaten them all. It has six lives and is
-smaller after each bite. Then it bolts, and tires: it still swims away from you,
-but slower than you, and you swallow it. Only you can take that last bite; and it
-carries no part, for there is nothing left to grow into.
+water 4 it crosses the pool every fifteen to twenty-five seconds, with two and a
+half seconds of warning: the first time it passes beside you, after that through
+where you are. In water 5 it is three and a half times your size and hunts you
+like the others, in turn like a snapper, a lancer and an eel, for it has eaten
+them all. It has six lives and is smaller after each bite. Then it bolts, and
+tires: it still swims away from you, but slower than you, and you swallow it. Only
+you can take that last bite; and it carries no part, for there is nothing left to
+grow into.
 
 Amber hunts you, the leviathan too once it has come up. Green is food. Teal is
 you, blue is your daughter. The shape says the same as the colour: food is small

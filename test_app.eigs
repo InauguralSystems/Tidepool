@@ -48,6 +48,16 @@ app.record.deepest is 0
 app.record.depth is 0
 app_start of [app, "you"]
 assert of [app.screen == "play" and app.who == "you", "a click on Swim starts a run"]
+# and that holds however long you looked at the title or watched before it, and for
+# the one after it too
+asked is new_app of [42, blank_record of null, app.young]
+numbers is [asked.game.seed]
+for who in ["auto", "brain", "auto", "you", "brain", "you"]:
+    app_start of [asked, who]
+    append of [numbers, asked.game.seed]
+assert of [numbers[4] == 42 and numbers[6] == 43 and (len of [n for n in numbers if n == 42 or n == 43]) == 2, f"your pools are the ones that were asked for ({numbers})"]
+app_press of [asked, "mind0"]
+assert of [asked.game.seed == numbers[5], "and a click on a mind shows the pool that was watched last"]
 print of "  title: ok"
 
 # 2. keys: hold to swim, let go to drift, and a held key counts once

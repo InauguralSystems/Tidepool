@@ -285,28 +285,28 @@ define _saw_chances(line, game, c) as:
 # ---- what can be said about it -----------------------------------------
 # What it has seen you do often enough to do the same, in words that go on from
 # "they", and first what they do most. For each habit the words for hardly ever,
-# for now and then, and for whenever they can.
-TRAITS is [["leave grazers alone", "hunt a grazer now and then", "hunt grazers"], ["leave tired hunters alone", "bite a tired hunter now and then", "bite tired hunters"], ["save their dashes", "", "dash at their food"]]
+# for now and then, and for whenever they can, and the shares of your chances at
+# which the second and the third begin.
+TRAITS is [["leave grazers alone", "hunt a grazer now and then", "hunt grazers"], ["leave tired hunters alone", "bite a tired hunter now and then", "bite tired hunters"], ["keep their dashes for danger", "", "dash at their food"]]
+TRAITS_FROM is [[0.15, 0.5], [0.15, 0.4], [0.25, 0.5]]
+# no fuller than this: in a hurry to divide
+HURRIED is DIVIDE_FROM / BAR_FULL + 0.05
 define line_traits(line) as:
     local found is []
     for i in range of HABITS:
         if line.had[i] >= SEEN_ENOUGH:
-            local much is line.habits[i]
-            if i < DASHES:
-                local t is TAKES[0][i]
-                much is (much - t[0][1]) / (t[(len of t) - 1][1] - t[0][1])
+            local much is line.took[i] / line.had[i]
             local text is TRAITS[i][1]
-            if much < 0.25:
+            if much < TRAITS_FROM[i][0]:
                 text is TRAITS[i][0]
-            elif much >= 0.5:
+            elif much >= TRAITS_FROM[i][1]:
                 text is TRAITS[i][2]
             if text != "":
                 append of [found, [much, text]]
     if line.divided[0] > 2:
-        local more is line.filled[0] - (_born_filled of line)[0]
-        if more > 0.1 and (_fills_up of [line, 0]):
+        if _fills_up of [line, 0]:
             append of [found, [0.9, "wait until they are full to divide"]]
-        elif more < -0.1:
+        elif line.filled[0] < HURRIED:
             append of [found, [0.9, "divide as soon as they can"]]
     local out is []
     loop while (len of found) > 0:
@@ -380,5 +380,7 @@ define _all_numbers(xs, count) as:
         return false
     for v in xs:
         if (type of v) != "num":
+            return false
+        if v < 0.0 or v > 1e9:
             return false
     return true

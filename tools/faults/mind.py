@@ -7,6 +7,7 @@ RED = "ASSERT FAIL"
 
 MIND = '"$EIGENSCRIPT" test_mind.eigs'
 HABITS = '"$EIGENSCRIPT" test_habits.eigs'
+RECORD_TEST = '"$EIGENSCRIPT" test_record.eigs'
 
 MIND_SRC = "src/mind.eigs"
 LINE = "src/habits.eigs"
@@ -50,14 +51,17 @@ FAULTS = [
     ("whoever hunts is as hungry for green", LINE, "(GREEN_MORE - 1.0) * (1.0 - wish)", "(GREEN_MORE - 1.0)", HABITS),
     ("and for the next bloom", LINE, "(BLOOM_MORE - 1.0) * (1.0 - wish)", "(BLOOM_MORE - 1.0)", HABITS),
     ("what green she eats is called yours", MIND_SRC, "matmul of [x, add of [w, multiply of [mind.young, calm]]]", "matmul of [x, w]", HABITS),
-    ("it says the opposite of what it saw", LINE, "            if much < 0.25:\n", "            if much > 0.75:\n", HABITS),
+    ("it says the opposite of what it saw", LINE, "            if much < TRAITS_FROM[i][0]:\n", "            if much > 0.75:\n", HABITS),
+    ("it tells how far you moved her, not what you did", LINE, "            local much is line.took[i] / line.had[i]\n", "            local much is line.took[i] / line.had[i]\n            if i < DASHES:\n                local t is TAKES[0][i]\n                much is (much - t[0][1]) / (t[(len of t) - 1][1] - t[0][1])\n", HABITS),
+    ("nobody is ever in a hurry", LINE, "        elif line.filled[0] < HURRIED:\n", "        elif line.filled[0] < 0.1:\n", HABITS),
+    ("a line with odd numbers is believed", LINE, "        if v < 0.0 or v > 1e9:\n            return false\n", "", RECORD_TEST),
     ("the leviathan's tail is a matter of taste", MIND_SRC, "    if game.water == BOSS_WATER:\n", "    if game.water > BOSS_WATER:\n", HABITS),
     ("a meal draws her along a lane", MIND_SRC, "mind.felt is add of [w, multiply of [own, calm]]", "mind.felt is add of [w, own]", HABITS),
     ("the brain that was bred has to learn it all again", LINE, "    line.born is w\n    line.own is null\n", "    line.own is null\n", HABITS),
     ("it divides whenever it was born to", LINE, "            line.own[S_DIVIDE * 2 + i] is waits - line.w[S_DIVIDE * 2 + i]\n", "            line.own[S_DIVIDE * 2 + i] is 0.0\n", HABITS),
     ("a line that waits divides just before it is full", LINE, "            if _fills_up of [line, i]:\n                waits is 1.0\n", "", HABITS),
     ("a trained mind does not learn to wait", LINE, "is waits - line.w[S_DIVIDE * 2 + i]\n", "is waits - (_born_filled of line)[i]\n", HABITS),
-    ("a line is said to wait and does not", LINE, "        if more > 0.1 and (_fills_up of [line, 0]):\n", "        if more > 0.1:\n", HABITS),
+    ("a line is said to wait and does not", LINE, "        if _fills_up of [line, 0]:\n", "        if line.filled[0] > 0.75:\n", HABITS),
     ("the mind does not ask the line when to divide", MIND_SRC, "            from_ is [from_[i] + mind.own[S_DIVIDE * 2 + i] for i in range of 2]\n", "            from_ is from_\n", HABITS),
     ("dividing out of a lane becomes a habit", LINE, "    if (calm_of of (sense of [game, c])) < 0.5:\n        i is 1\n", "", HABITS),
     ("E too soon counts as dividing", LINE, "    if c.divide == 1 and (may_divide of [game, c]) == 1:\n        _saw", "    if c.divide == 1:\n        _saw", HABITS),

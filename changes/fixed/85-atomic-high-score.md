@@ -1,1 +1,1 @@
-- What you have reached is saved atomically, so an interrupted write keeps the previous record (#85).
+- What you have reached is saved atomically, so an interrupted write keeps the previous record (#85). A record that cannot be read is put aside as `saves/record.json.bad` instead of being written over, and of two windows the one that is closed last takes nothing back.
