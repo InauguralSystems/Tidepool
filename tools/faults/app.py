@@ -93,6 +93,7 @@ FAULTS = [
     ("the pool goes on without you", APP_SRC, "app.idle >= AWAY_AFTER", "app.idle >= 100000", APP),
     ("a mouse pushed aside wakes the pool", APP_SRC,
      'if kind != "resize" and (kind != "mousemove" or not (app_waits of app)):', 'if kind != "resize":', APP),
+    ("the last card waits for a key", APP_SRC, " and app.idle >= AWAY_AFTER and app.game.over == 0\n", " and app.idle >= AWAY_AFTER\n", APP),
     ("the pool waits for whoever holds a key", APP_SRC, "    if _app_held of app:\n        app.idle is 0\n", "", APP),
     ("a dash takes a card", APP_SRC, "UNREAD is 30", "UNREAD is 0", APP),
     ("the right button divides", APP_SRC, 'if ev.button != 1:\n                app.dashing', 'if ev.button != 1 and id == "":\n                app.dashing', APP),

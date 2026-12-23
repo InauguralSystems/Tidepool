@@ -354,7 +354,9 @@ run of 120
 up of "a"
 assert of [app.line.lessons >= before + 15, f"your line watches you swim ({app.line.lessons - before} lessons in two seconds)"]
 
-# 7. the end: the card, what is kept, and the next run
+# 7. the end: the card, what is kept, and the next run. It comes for whoever only
+# watches how it ends, too.
+app.idle is AWAY_AFTER - 20
 for c in app.game.cells:
     c.bar is 0.0
 run of 1

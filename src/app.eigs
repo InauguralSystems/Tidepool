@@ -367,9 +367,9 @@ define _app_held(app) as:
             return true
     return false
 
-# Has whoever swims gone away?
+# Has whoever swims gone away? A run that is over ends without them.
 define app_waits(app) as:
-    return app.screen == "play" and app.who == "you" and app.idle >= AWAY_AFTER
+    return app.screen == "play" and app.who == "you" and app.idle >= AWAY_AFTER and app.game.over == 0
 
 define app_tick(app) as:
     app.since is app.since + 1
