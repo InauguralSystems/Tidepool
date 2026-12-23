@@ -7,12 +7,14 @@
 #
 # A hunter comes on at full speed and opens its mouth at a cell, from four
 # distances and while the cell does six different things (MOVING in
-# tools/stage.eigs). The cell swims out of the lane, dashes a number of ticks
-# before or after the aim stops, and then goes for the tail. The table says how
-# many of these 24 lunges bite, for each moment of the dash; the last columns
-# say how many bite whoever does nothing, how often the tail can be reached
-# after a dash just as the aim stops, and how many ticks are left then at least.
-# The design promises 0 from -10 to 9 (in deep pools from -5 to 0), and 24 tails.
+# tools/stage.eigs). The cell swims out of the lane by the side it is nearer to,
+# dashes a number of ticks before or after the aim stops, and then goes for the
+# tail. The table says how many of these 24 lunges bite, for each moment of the
+# dash; the last columns say how many bite whoever does nothing, and at most, for
+# any of these moments, whoever always goes on by the side they are swimming to;
+# how often the tail can be reached after a dash just as the aim stops, and how
+# many ticks are left then at least. The design promises 0 from -10 to 9 (in the
+# deepest pools from -5 to 0), and 24 tails.
 load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
 load_file of "tools/stage.eigs"
@@ -33,13 +35,13 @@ define options(argv) as:
     return o
 
 # [bitten, tails, ticks to spare] of the lunges
-define all_of(q, late, depth) as:
+define all_of(q, late, depth, leave is null) as:
     local bitten is 0
     local tails is 0
     local spare is 1000
     for dist in (distances of [q[0], q[1]]):
         for moving in range of (len of MOVING):
-            local r is lunged of [q[0], q[1], dist, moving, late, depth]
+            local r is lunged of [q[0], q[1], dist, moving, late, depth, 0, leave]
             bitten is bitten + r[0]
             tails is tails + r[1]
             if r[1] == 1:
@@ -48,7 +50,7 @@ define all_of(q, late, depth) as:
 
 o is options of (args of null)
 print of f"depth {o.depth}: how many of 24 lunges bite, by the tick of the dash (0 is when the aim stops)"
-print of ((pad of ["", 14]) + (join of [[pad of [f"{w}", 5] for w in WHEN], ""]) + (pad of ["never", 8]) + (pad of ["tails", 7]) + (pad of ["to spare", 10]))
+print of ((pad of ["", 14]) + (join of [[pad of [f"{w}", 5] for w in WHEN], ""]) + (pad of ["never", 8]) + (pad of ["straight on", 13]) + (pad of ["tails", 7]) + (pad of ["to spare", 10]))
 for q in LUNGES_OF:
     if o.kind == "" or o.kind == KIND_NAMES[q[0]]:
         name is KIND_NAMES[q[0]]
@@ -56,4 +58,5 @@ for q in LUNGES_OF:
             name is f"{name} {q[1] + 1}"
         line is (pad of [name, 14]) + (join of [[pad of [f"{(all_of of [q, w, o.depth])[0]}", 5] for w in WHEN], ""])
         r is all_of of [q, 0, o.depth]
-        print of (line + (pad of [f"{(all_of of [q, NEVER, o.depth])[0]}", 8]) + (pad of [f"{r[1]}", 7]) + (pad of [f"{r[2]}", 10]))
+        on_ is max of [(all_of of [q, w, o.depth, straight_on])[0] for w in WHEN if w >= -10 and w <= 9]
+        print of (line + (pad of [f"{(all_of of [q, NEVER, o.depth])[0]}", 8]) + (pad of [f"{on_}", 13]) + (pad of [f"{r[1]}", 7]) + (pad of [f"{r[2]}", 10]))

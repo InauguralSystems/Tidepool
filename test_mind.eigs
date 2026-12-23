@@ -62,8 +62,11 @@ print of "  text: ok"
 
 # 3. every kind of hunter opens its mouth at a cell: the shipped mind is out of
 # the way before it lunges, and one that lies still (mind null) never is
-define bitten_by(seed, kind, mind, bait) as:
+# (the first mouth of all waits longer, and in the first pool a snapper, a lancer or an
+# angler opens it)
+define bitten_by(seed, kind, mind, bait, first is 0) as:
     local g is empty_pool of [1, 0, seed]
+    g.warned is 1 - first
     local s is HUNTER_SPECS[kind]
     local a is (seed % 16) * 0.39
     local away is (max of [s.range * (1 - s.lurks), s.sight * s.lurks]) * (0.6 + 0.1 * (seed % 5))
@@ -97,7 +100,12 @@ assert of [hit_still == 72, f"and that takes a mind: lying still, {hit_still} of
 for seed in range of 12:
     stung is stung + (bitten_by of [seed + 1, JELLY, new_mind_of of shipped, STRAYS])
 assert of [stung <= 2, f"it leaves a ring even when there is food in it ({stung} of 12 stung)"]
-print of f"  72 lunges of six kinds: the shipped mind is hit {hit} times, lying still {hit_still}"
+early is 0
+for kind in [SNAPPER, LANCER, ANGLER]:
+    for seed in range of 12:
+        early is early + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0, 1])
+assert of [early <= 3, f"nor does the longer warning of the first mouth lead it back into the lane ({early} of 36 hit)"]
+print of f"  72 lunges of six kinds: the shipped mind is hit {hit} times, lying still {hit_still}; by 36 first mouths {early} times"
 # What she feels of a sting is the ring that is drawn. A third of a second before
 # it comes, no way leads out from near the middle, and near the edge one does.
 define ring_felt(off) as:
@@ -120,5 +128,66 @@ for q in [[0, true], [100, false]]:
     most is max of [x[k * SENSES + S_TAIL] for k in range of WAYS]
     assert of [(most > 0.0) == q[1], f"a tail six units off, soft for {q[0]} ticks, is felt {most}"]
 print of "  a tail out of reach is none: ok"
+
+# 5. A daughter beside you. What a cell feels in the direction of (dx, dy):
+define felt(x, sense_no, dx, dy) as:
+    local out is 0.0
+    for k in range of WAYS:
+        if WAY_X[k] * dx + WAY_Y[k] * dy > 0.85 * (sqrt of (dx * dx + dy * dy)):
+            out is max of [out, x[k * SENSES + sense_no]]
+    return out
+define beside_you(far) as:
+    local g is empty_pool of 1
+    g.me.bar is 90.0
+    bear_kin of [g, g.me]
+    local k is g.kin[0]
+    k.px is wrap_coord of [g.me.px + far, WORLD_W]
+    k.py is g.me.py
+    k.vx is 0.0
+    k.vy is 0.0
+    return g
+# what lies near you, and nearer to you than to her, is yours: she does not even look
+for q in [[1.0, false], [2.4, false], [3.6, true], [-1.5, false], [-4.5, true]]:
+    g is beside_you of 6.0
+    plant_at of [g, STRAYS_FROM, q[0], 0.0]
+    g.meat is []
+    spill_meat of [g, wrap_coord of [g.me.px + q[0], WORLD_W], g.me.py, 1, MEAT_WORTH, SNAPPER]
+    g.meat[0].px is wrap_coord of [g.me.px + q[0], WORLD_W]
+    g.meat[0].py is g.me.py
+    meal is new_grazer of [GRAZER, 0]
+    meal.px is g.meat[0].px
+    meal.py is g.me.py
+    g.grazers is [meal]
+    x is sense of [g, g.kin[0]]
+    mine is sense of [g, g.me]
+    for i in [S_PLANT, S_MEAT, S_PREY]:
+        assert of [((felt of [x, i, -1.0, 0.0]) > 0.0) == q[1], f"she is 6 units from you: does she go for what lies {q[0]} from you? ({SENSE_NAMES[i]}: {felt of [x, i, -1.0, 0.0]})"]
+        assert of [(sum of [mine[k * SENSES + i] for k in range of WAYS]) > 0.0, "you see it all the same"]
+# she comes home from far away, and from near as well when she has something for you
+for q in [[5.0, 0.0, 30.0, 0], [5.0, 9.0, 30.0, 0], [5.0, 10.0, 30.0, 2], [5.0, 25.0, 51.0, 0], [12.0, 0.0, 90.0, 1], [20.0, 25.0, 30.0, 2]]:
+    g is beside_you of q[0]
+    g.kin[0].gift is q[1]
+    g.me.bar is q[2]
+    home is felt of [sense of [g, g.kin[0]], S_HOME, -1.0, 0.0]
+    text is f"{q[0]} units off, with {q[1]} for you, and you at {q[2]}: she feels {home} of the way home"
+    if q[3] == 0:
+        assert of [home == 0.0, text]
+    elif q[3] == 1:
+        assert of [home > 0.5 and home < 2.0, text]
+    else:
+        assert of [home > 2.5, text]
+# but not through the lane of an open mouth: her own skin comes first
+for open in [0, 1]:
+    g is beside_you of 9.0
+    g.kin[0].gift is 20.0
+    g.me.bar is 30.0
+    if open == 1:
+        h is hunter_at of [g, SNAPPER, 9.0 + 3.0, 0.0, PI, WINDUP]
+        h.t is 30
+        h.windup is 42
+    x is sense of [g, g.kin[0]]
+    home is felt of [x, S_HOME, -1.0, 0.0]
+    assert of [(home > 2.0) == (open == 0), f"the way home, with an open mouth behind her: {open} ({home})"]
+print of "  a daughter leaves you what is yours, and comes when she has something: ok"
 
 print of "All mind tests passed"

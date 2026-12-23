@@ -1,7 +1,7 @@
 # What would the game be like with another rule? Runs a program of the game in
 # a changed copy of it. The game itself stays as it is.
 #
-#   eigenscript tools/what_if.eigs "BITE_COST is 25.0" -- tools/playtest.eigs --pilot steady
+#   eigenscript tools/what_if.eigs "BITE_COST is 34.0" -- tools/playtest.eigs --pilot steady
 #   eigenscript tools/what_if.eigs "SMALL_WORTH is 8.0" "FIRST_CALM is 240" -- test_rules.eigs
 #   eigenscript tools/what_if.eigs 's@"tired": 106@"tired": 60' -- tools/dodge_window.eigs --kind eel
 #

@@ -1,5 +1,10 @@
 # What was measured
 
+**All of this was counted with the rules before the bar had quarters** (up to commit
+`9d904c1`): two parts for whoever divided full, a daughter who kept everything she
+ate, and other prices. The claims will be written anew for the rules of today and
+counted on pools that nobody has used.
+
 The claims are in section 10 of [DESIGN.md](DESIGN.md). Each was written down
 before it was measured, and measured on pools that nobody had used to choose a
 number. Four of them failed in one part. They stand there as they were, and what
@@ -379,8 +384,8 @@ it. For the next claim take others.
   549800 (F2), 600001 to 602000 (E, lives).
 - **Choosing and looking:** everything up to 20300, 22001 to 22300, 24001 to 24700,
   25001 to 25012, 26001 to 28253, 30001 to 30012, 40001 to 62000, 71001 to 73300,
-  97001 to 97006, 124001 to 124300, 224001 to 224200, 324001 to 324200, 500001 to
-  529000, 700001 and up to 850000, 900101 to 900132, and the training itself above
-  1,000,000.
+  74001 to 102800, 121201 to 124300, 197901 to 197960, 224001 to 224200, 324001 to
+  324200, 500001 to 529000, 549801 to 564800, 700001 and up to 850000, 900101 to
+  900132, and the training itself above 1,000,000.
 - **Seeds of the trainer:** 1 to 12 and 101 to 112 for the recipe, 21 to 23 for
   claim E.

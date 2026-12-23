@@ -10,7 +10,7 @@ sprites_open of null
 # Somebody who has met every kind of hunter: for others the pool goes slower at
 # times (test_guide.eigs), and here a picture is a tick.
 old_hand is blank_record of null
-old_hand.learned is [g.id for g in GUIDE if g.slow > 0 or g.kind >= 0]
+old_hand.learned is [g.id for g in GUIDE if g.press >= SOFT]
 app is new_app of [13, old_hand, load_minds of null]
 app_resize of [1024, 640]
 
@@ -273,47 +273,66 @@ define divide_at(bar, ate) as:
 me.bar is DIVIDE_FROM - 1.0
 tap of "e"
 run of 1
-assert of [app.game.water == 0 and app.guide.now == "early", f"E below two thirds of the bar is told why not ({app.guide.now})"]
-# the button says how many parts there are, not how many there might be
-define divide_label() as:
-    app.game.me.bar is BAR_FULL
-    app.game.me.full is 1
+assert of [app.game.water == 0 and app.guide.now == "early", f"E below three quarters of the bar is told why not ({app.guide.now})"]
+# the button says what you will grow, and nothing when there is nothing left
+define divide_label(full) as:
+    app.game.me.bar is 95.0
+    app.game.me.full is full
     frame of null
     local r is ([q for q in _ui.hot if q.id == "divide"])[0]
     return ([o.a[2] for o in (draw_ops of null) if o.op == "text" and o.a[0] >= r.x and o.a[0] < r.x + r.w and o.a[1] >= r.y and o.a[1] < r.y + r.h])[0]
-for q in [[0, "divide, grow two"], [1, "divide, grow one"], [PARTS, "divide"]]:
-    # all but this many are grown already
+for q in [[PARTS, 1, "E   divide, grow it double"], [PARTS, 0, "E   divide, grow a part"], [1, 1, "E   divide, grow it double"], [1, 0, "E   divide, grow a part"], [0, 1, "E   divide"], [0, 0, "E   divide"]]:
+    # so many are not grown yet
     app.game.water is 2
     app.game.ate is []
     app.game.me.parts is [1 for i in range of PARTS]
-    if q[0] == 0:
+    if q[0] == PARTS:
         app.game.me.parts is [0 for i in range of PARTS]
     elif q[0] == 1:
         app.game.me.parts[JAW] is 0
-    label is divide_label of null
-    offered is len of (offer_parts of [app.game, app.game.water])
-    assert of [ends_with of [str_lower of label, q[1]], f"'{label}' with {offered} parts to grow"]
+    label is divide_label of (q[1])
+    assert of [label == q[2], f"'{label}' with {q[0]} parts to grow, full {q[1]}"]
 app.game.water is 0
 app.game.me.parts is [0 for i in range of PARTS]
 app.game.me.full is 0
 divide_at of [DIVIDE_FROM + 1.0, [GREEN, GRAZER, SNAPPER]]
 offer is [p for p in app.game.offer]
-assert of [(len of offer) == 3 and app.game.picks == 1, "three cards for three kinds eaten, and one to take"]
+assert of [(len of offer) == 3 and app.game.grows == 1, "three cards for three kinds eaten, and one to take"]
+# The cards say who came and who left, and what is food now. That has been read
+# then, and is not said once more over the pool.
+define all_words() as:
+    frame of null
+    return join of [[o.a[2] for o in (draw_ops of null) if o.op == "text"], " "]
+define told_once(family) as:
+    local text is all_words of null
+    assert of [contains of [text, family], f"the cards say '{family}' ({text})"]
+    assert of [contains of [text, outgrown_line of app.game.ladder[app.game.water - 1]], f"and what is food now ({text})"]
+define not_again(family) as:
+    local text is all_words of null
+    assert of [not (contains of [text, family]) and not (contains of [text, "food now"]), f"and nobody says it again over the pool ({text})"]
+first is name_in of [app.story, app.game.kin[0].id]
+told_once of f"{first} swims with you."
+assert of [not (contains of [all_words of null, "her own way"]), "nobody has left yet"]
 click of "part1"
+not_again of f"{first} swims with you."
 assert of [app.game.me.parts[offer[1]] == 1 and app.screen == "play", "a click takes the part under it"]
 assert of [app.tally.parts == [offer[1]], "and it is written down"]
 assert of [(len of app.game.kin) == 1, "a daughter swims with you"]
-# full: two parts, one after the other
+# full: one part again, but double
 app_resize of [800, 600]
 divide_at of [BAR_FULL, [LANCER, ANGLER, GREEN, GRAZER]]
 offer is [p for p in app.game.offer]
-click of "part2"
 frame of null
-assert of [app.game.me.parts[offer[2]] == 1 and app.screen == "part" and (len of app.game.offer) == 2, "whoever was full chooses again"]
-run of UNREAD
-offer is [p for p in app.game.offer]
-tap of "1"
-assert of [app.game.me.parts[offer[0]] == 1 and app.screen == "play", "the second by the number on the card"]
+for part in offer:
+    assert of [(len of [o for o in (draw_ops of null) if o.op == "text" and o.a[2] == (part_title of [part, 2])]) == 1, f"the card says that it is double: {part_title of [part, 2]}"]
+family is f"{first} goes her own way. {name_in of [app.story, app.game.kin[0].id]} swims with you."
+app_resize of [1366, 768]
+told_once of family
+tap of "3"
+not_again of family
+app_resize of [800, 600]
+assert of [app.game.me.parts[offer[2]] == 2 and app.screen == "play" and (len of app.game.offer) == 0, "whoever was full grows one part double, here by the number on its card"]
+assert of [app.game.kin[0].parts[offer[2]] == 1, "and her daughter grows it with her"]
 assert of [(len of app.game.kin) == 1 and (len of app.game.leavers) == 1, "one daughter at a time: the one before her leaves"]
 run of 2
 assert of [app.game.me.thr == 0.0, "a click on a card is not a wish to swim"]
@@ -334,6 +353,32 @@ for key in ["return", "space"]:
     assert of [_ui.focus == "part1", f"an arrow goes to the next card ({_ui.focus})"]
     tap of key
     assert of [app.game.me.parts[offer[1]] == 1 and app.game.me.parts[offer[0]] == 0 and app.screen == "play", f"{key} takes the card that is lit"]
+# What your line does as you do stands on the cards. When it has turned round, that
+# is said once: the next time it is as if it had always been so.
+define on_the_cards(share) as:
+    app.line.took[HUNTS] is 18.0 * share
+    app.line.had[HUNTS] is 18.0
+    app.game.water is 2
+    app.game.me.parts is [0 for i in range of PARTS]
+    divide_at of [DIVIDE_FROM + 1.0, [GREEN]]
+    frame of null
+    frame of null
+    local text is join of [[o.a[2] for o in (draw_ops of null) if o.op == "text"], " "]
+    tap of "1"
+    return text
+for q in [[0.9, " hunt grazers"], [0.0, "no longer hunt grazers"], [0.0, "leave grazers alone"], [0.9, "hunt grazers now"], [0.9, " hunt grazers"]]:
+    text is on_the_cards of q[0]
+    assert of [contains of [text, q[1]] and (contains of [text, "no longer"]) == (contains of [q[1], "no longer"]) and (contains of [text, "grazers now"]) == (contains of [q[1], "now"]), f"after {q[0]} of the grazers: '{q[1]}' in '{text}'"]
+# The leviathan loses one life a bite, whatever bites it, and nobody else is left in
+# the last water: there the Jaw's card promises more meat and no more than that.
+for q in [[0, 76.0, "takes two lives"], [0, 100.0, "takes three lives"], [3, 76.0, "tears off more meat"], [3, 100.0, "tears off much more meat"]]:
+    app.game.water is q[0]
+    app.game.me.parts is [0 for i in range of PARTS]
+    divide_at of [q[1], [SNAPPER]]
+    text is all_words of null
+    assert of [contains of [text, q[2]], f"the Jaw's card in water {q[0] + 2}, with a bar of {q[1]}: '{q[2]}' in '{text}'"]
+    assert of [(contains of [text, "Your bite takes"]) == (q[0] == 0), f"it says how many lives a bite takes where there are any to take ({text})"]
+    tap of "1"
 # until there is nothing left to grow
 app.game.water is 2
 app.game.me.parts is [1 for i in range of PARTS]
@@ -457,6 +502,15 @@ define caught(yours) as:
 app.story.deed_t is app.game.tick
 caught of 1
 assert of [(index_of of [app.story.news, "as you do"]) < 0, "not while there was news of her a moment ago"]
+# any cell dashes at food: that she has it from you is not the first thing to tell
+define she_dashed() as:
+    app.minds[f"{her.id}"].yours[S_PREY * 2 + 1] is app.game.tick
+    app.story.deed_t is app.game.tick - DEED_EVERY
+    app.story.news is ""
+    caught of 0
+    app.minds[f"{her.id}"].yours[S_PREY * 2 + 1] is -1000
+    return app.story.news
+assert of [(she_dashed of null) == "", f"a dash of hers is not told first ('{app.story.news}')"]
 app.story.deed_t is app.game.tick - DEED_EVERY
 _view.thread is -1000
 caught of 1
@@ -466,7 +520,9 @@ app.story.news is ""
 app.story.deed_t is app.game.tick - DEED_EVERY
 caught of 1
 assert of [app.story.news == "", f"once in a run ('{app.story.news}')"]
+assert of [(she_dashed of null) == f"{hers} dashed at her food, as you do.", f"but it is, once something else has been ('{app.story.news}')"]
 _view.thread is -1000
+app.story.news is ""
 app.story.yours is []
 app.line.took is [0.0, 0.0, 0.0]
 app.line.had is [0.0, 0.0, 0.0]
@@ -621,7 +677,7 @@ print of "  watching: ok"
 
 # 9. somebody who presses everything, everywhere, for five minutes
 app.quit is 0
-KEYS is ["w", "a", "s", "d", "up", "down", "left", "right", "space", "e", "return", "tab", "escape", "p", "m", "1", "2", "3", "q", "f1"]
+EVERY_KEY is ["w", "a", "s", "d", "up", "down", "left", "right", "space", "e", "return", "tab", "escape", "p", "m", "1", "2", "3", "q", "f1"]
 dice is {"s": 4242}
 define pick(count) as:
     dice.s is (dice.s * 48271) % 2147483647
@@ -631,9 +687,9 @@ runs is app.record.runs
 for i in range of 2000:
     act is pick of 12
     if act < 4:
-        down of KEYS[pick of (len of KEYS)]
+        down of EVERY_KEY[pick of (len of EVERY_KEY)]
     elif act < 8:
-        up of KEYS[pick of (len of KEYS)]
+        up of EVERY_KEY[pick of (len of EVERY_KEY)]
     elif act == 8 and (len of _ui.hot) > 0:
         click of (_ui.hot[pick of (len of _ui.hot)].id)
         if app.quit == 0 and (len of _ui.hot) > 0:

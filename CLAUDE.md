@@ -60,7 +60,7 @@ path. These work from any directory:
 ```bash
 make build    # build the hosted EigenScript binary (no SDL2 needed)
 make test     # every headless check, side by side
-make lint     # parse-check every .eigs source; does every planted fault still land?
+make lint     # parse-check every .eigs source; no name with two meanings; every planted fault still lands
 make run      # play the game (needs a display)
 make help     # everything else
 ```
@@ -71,11 +71,12 @@ Tools for working on the game, each with its options at the top of its file:
 make moments                          # every kind of moment on one sheet: moments.png
 make playtest PLAY="--pilot steady"   # scripted players play whole runs; who wins, who dies of what
 make faults FAULTS="rules mind"       # plant faults one by one: do the tests notice?
+make hints HINTS="--pilot novice"     # whole runs: which sentence came when, and was there time to read it?
 make cost COST="--window 1366x768"    # what a tick and a frame cost on this machine
 make sounds                           # every sound as a WAV file in sounds/
 make art ART="lane"                   # paint the pictures again, or just some
 
-$EIG tools/what_if.eigs "BITE_COST is 25.0" -- tools/playtest.eigs --pilot steady   # try another rule in a copy
+$EIG tools/what_if.eigs "BITE_COST is 34.0" -- tools/playtest.eigs --pilot steady   # try another rule in a copy
 $EIG tools/compare_runs.eigs a.csv b.csv      # two sets of runs, pool by pool, with an interval
 $EIG tools/dodge_window.eigs                  # when a dash saves you, lunge by lunge
 $EIG tools/same_runs.eigs                     # a fingerprint of whole runs: did a clean-up change the game?
@@ -129,7 +130,9 @@ single-element-list spread trap, the outward-mutable scope model and when to
 use `local`). What has bitten here besides:
 
 - Keep what changes while the game runs in a dictionary. A function that
-  assigns to a bare name another file defined writes to nowhere (GAP-013).
+  assigns to a bare name another file defined writes to nowhere (GAP-013), and a
+  function replaces another of the same name in any file, also for code that was
+  using it (GAP-018). `make lint` finds both (`tools/shared_names.py`).
 - Never call a function `observe`, `classify`, `eval` or `state_at`: the whole
   program gets about 16 times slower (GAP-011).
 

@@ -12,7 +12,7 @@ load_file of "tools/options.eigs"
 
 print of "=== Whole-run tests ==="
 o is read_options of [args of null, {"runs": 8, "first": 201, "depth": -1, "mash": 0}, "test_whole_runs"]
-shipped is (load_minds of null)[0].w
+shipped is (load_minds of null)[-1].w
 
 define patient() as:
     local s is {}
@@ -37,7 +37,7 @@ define whole(seed, depth) as:
                 mind_pilot of [g, k, minds[f"{k.id}"]]
             game_tick of g
             watch_tick of [g, w]
-            loop while (len of g.offer) > 0:
+            if (len of g.offer) > 0:
                 local part is g.offer[floor of ((roll of me) * (len of g.offer))]
                 take_part of [g, part]
                 watch_part of [g, w, part]

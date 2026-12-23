@@ -7,6 +7,7 @@ RED = "ASSERT FAIL"
 
 START = '"$EIGENSCRIPT" test_tools.eigs start'
 ANSWERS = '"$EIGENSCRIPT" test_tools.eigs answers'
+READING = '"$EIGENSCRIPT" test_reading.eigs novice 97101'
 
 FAULTS = [
     ("a tool calls what the game no longer has", "src/pilots.eigs", "define new_pilot(", "define make_pilot(", START),
@@ -19,4 +20,6 @@ FAULTS = [
     ("a script's daughters know everything from the start", "tools/playtest.eigs", '"kin": "taught"', '"kin": "on"', ANSWERS),
     ("a mind has to teach daughters of its own kind", "tools/playtest.eigs", 'if o.kin == "taught" and (has_key of [SKILLS, name]):', 'if o.kin == "taught":', ANSWERS),
     ("a new tool that nobody starts", "test_tools.eigs", '["bake_art", "icon_dash"], "1 pictures in"', '["sounds", "wavs", "bite"], "1 sounds in wavs"', START),
+    ("the table of wishes is measured alone, whatever was asked for", "tools/lessons.eigs", "                if beside == 1:\n", "                if false:\n", ANSWERS),
+    ("every hint counts as read", "tools/reader.eigs", "                elif up.pictures >= up.needs:\n", "                elif true:\n", READING),
 ]

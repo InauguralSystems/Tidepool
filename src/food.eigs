@@ -115,7 +115,7 @@ define eat_plants(game, c) as:
     if near == null:
         return null
     local p is game.plants[near.index]
-    if near.dist < reach:
+    if near.dist < reach or (in_jaws of [c, near.dx, near.dy, PLANT_R]):
         p.active is 0
         feed_cell of [game, c, PLANT_WORTH, GREEN]
         tell of [game, "ate_plant", p.px, p.py, c.id]
@@ -212,8 +212,11 @@ define grazer_tick(game, g) as:
 
 # a cell is near: was that its last moment?
 define _grazer_eaten(game, g, c, near) as:
-    if near.dist >= c.r * MOUTH_SHARE + g.r or (cell_faces of [c, 0.0 - near.dx, 0.0 - near.dy, near.dist, -0.17]) == 0:
-        return 0
+    local dx is 0.0 - near.dx
+    local dy is 0.0 - near.dy
+    if not (in_jaws of [c, dx, dy, g.r]):
+        if near.dist >= c.r * MOUTH_SHARE + g.r or (cell_faces of [c, dx, dy, near.dist, -0.17]) == 0:
+            return 0
     g.active is 0
     g.t is GRAZER_BACK
     feed_cell of [game, c, g.worth, g.kind]
@@ -270,7 +273,7 @@ define meat_tick(game) as:
                 local dx is torus_delta of [c.px, m.px, WORLD_W]
                 local dy is torus_delta of [c.py, m.py, WORLD_H]
                 local reach is c.r * MOUTH_SHARE + MEAT_R
-                if m.active == 1 and dx * dx + dy * dy < reach * reach:
+                if m.active == 1 and (dx * dx + dy * dy < reach * reach or (in_jaws of [c, dx, dy, MEAT_R])):
                     m.active is 0
                     feed_cell of [game, c, m.worth, m.kind]
                     tell of [game, "ate_meat", m.px, m.py, c.id]

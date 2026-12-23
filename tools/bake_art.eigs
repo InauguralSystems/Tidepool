@@ -1369,16 +1369,11 @@ define icon(shape_of) as:
 
 define bar(c, x0, y0, x1, y1, half) as:
     return d_limb of [c, x0, y0, half, x1, y1, half]
-define tadpole(c, x, y, k) as:
-    return d_melt of [d_oval of [c, x + 0.20 * k, y, 0.52 * k, 0.42 * k, 0.0], d_limb of [c, x - 0.10 * k, y, 0.18 * k, x - 1.0 * k, y + 0.10 * k, 0.05 * k], 0.12 * k]
-
 define icon_dash(c) as:
     local d is bar of [c, 0.05, -0.70, 0.80, 0.0, 0.12]
     d is d_join of [d, bar of [c, 0.80, 0.0, 0.05, 0.70, 0.12]]
     d is d_join of [d, bar of [c, -0.65, -0.70, 0.10, 0.0, 0.12]]
     return d_join of [d, bar of [c, 0.10, 0.0, -0.65, 0.70, 0.12]]
-define icon_kin(c) as:
-    return d_join of [tadpole of [c, 0.20, -0.42, 0.72], tadpole of [c, 0.06, 0.46, 0.52]]
 define icon_crown(c) as:
     local d is d_facet of [c, [[-0.72, 0.18], [0.72, 0.18], [0.66, 0.56], [-0.66, 0.56]]]
     for q in [[-0.72, -0.44], [0.0, -0.64], [0.72, -0.44]]:
@@ -1430,7 +1425,7 @@ define icon_hide(c) as:
         d is d_cut of [d, d_shell of [d_disc of [c, 0.0, y - 0.90, 1.0], 0.055]]
     return d
 
-ICONS is [["dash", icon_dash], ["kin", icon_kin], ["crown", icon_crown], ["filter", icon_filter], ["fins", icon_fins], ["jaw", icon_jaw], ["jet", icon_jet], ["spikes", icon_spikes], ["coil", icon_coil], ["poison", icon_poison], ["hide", icon_hide]]
+ICONS is [["dash", icon_dash], ["crown", icon_crown], ["filter", icon_filter], ["fins", icon_fins], ["jaw", icon_jaw], ["jet", icon_jet], ["spikes", icon_spikes], ["coil", icon_coil], ["poison", icon_poison], ["hide", icon_hide]]
 
 # ---- what to bake ------------------------------------------------------
 JOBS is [["me_body", () => paint_body of ME], ["me_fins0", () => paint_fins of [ME, 0.0]], ["me_fins1", () => paint_fins of [ME, 0.5]], ["me_fins2", () => paint_fins of [ME, 1.0]], ["kin_body", () => paint_body of KIN], ["kin_fins0", () => paint_fins of [KIN, 0.0]], ["kin_fins1", () => paint_fins of [KIN, 0.5]], ["kin_fins2", () => paint_fins of [KIN, 1.0]], ["part_spikes", () => paint_spikes of null], ["part_jaw0", () => paint_jaw of 0.0], ["part_jaw1", () => paint_jaw of 0.5], ["part_jaw2", () => paint_jaw of 1.0], ["part_jet", () => paint_jet of null], ["part_filter", () => paint_filter of null], ["part_coil", () => paint_coil of null], ["part_poison", () => paint_poison of null], ["part_hide", () => paint_hide of null], ["eyes_open", () => paint_eyes of 0], ["eyes_shut", () => paint_eyes of 1], ["dark_levi", () => mark_levi of null], ["fry_levi", () => paint_shrunk of null], ["fry_bead", () => outgrown of [paint_bead of 0, 0.0, 0.0]], ["bead0", () => paint_bead of 0], ["bead1", () => paint_bead of 1], ["graz0", () => paint_graz of -0.16], ["graz1", () => paint_graz of 0.16], ["leaf0", () => paint_leaf of 0], ["leaf1", () => paint_leaf of 1], ["leaf2", () => paint_leaf of 2], ["meat0", () => paint_meat of 0.0], ["meat1", () => paint_meat of 1.4], ["drop_me", () => paint_drop of ME], ["levi0", () => paint_levi of 0], ["levi1", () => paint_levi of 1], ["levi2", () => paint_levi of 2], ["levi_link", () => paint_link of LEVI_NEAR], ["levi_arm0", () => paint_arm of [1, LEVI_NEAR]], ["levi_arm1", () => paint_arm of [-1, LEVI_NEAR]], ["deep_levi", () => paint_levi of [1, LEVI_DEEP]], ["deep_link", () => paint_link of LEVI_DEEP], ["deep_arm0", () => paint_arm of [1, LEVI_DEEP]], ["deep_arm1", () => paint_arm of [-1, LEVI_DEEP]], ["glow_teal", () => paint_glow of [90, 255, 230]], ["glow_green", () => paint_glow of [110, 255, 120]], ["glow_amber", () => paint_glow of [255, 170, 60]], ["glow_red", () => paint_glow of [255, 70, 50]], ["glow_white", () => paint_glow of [255, 255, 255]], ["fear", () => paint_fear of [255, 70, 50]], ["ring", () => paint_ring of [200, 255, 248]], ["ring_hot", () => paint_ring of [255, 190, 90]], ["bubble", () => paint_bubble of null], ["lane", () => paint_lane of 0], ["lane_set", () => paint_lane of 1], ["shield", () => paint_shield of null], ["rays", () => paint_rays of null], ["sting", () => paint_sting of null], ["cloud", () => paint_cloud of null], ["eddy0", () => paint_eddy of 1], ["eddy1", () => paint_eddy of -1], ["title", () => paint_title of null]]

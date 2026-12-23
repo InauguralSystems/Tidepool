@@ -127,18 +127,20 @@ for n in range of 4:
 assert of [fled.lessons > 40 and (sum of fled.had) == 0.0, f"a grazer beside you with a mouth open on you is no chance ({shows of fled})"]
 too_far is tails_for of [plain_line of null, "leaves", 4, 7.5]
 assert of [too_far.had[BITES] == 0.0, f"nor is a tail too far off ({shows of too_far})"]
-# nor is anything in the last water, where everybody bites the leviathan's tail and
-# nobody has time for grazers
-last is plain_line of null
-g is empty_pool of BOSS_WATER
-h is hunter_at of [g, LEVIATHAN, 5.0, 0.0, 0.0, TIRED]
-h.t is 0
-for i in range of 200:
-    g.grazers is [new_grazer of [GRAZER, 0]]
-    g.grazers[0].px is g.me.px
-    g.grazers[0].py is wrap_coord of [g.me.py + 3.0, WORLD_H]
-    _swim of [g, last, 1.0, 0.0, 1.0]
-assert of [last.lessons == 0 and (sum of last.had) == 0.0 and (len of (keys of last.now.tails)) == 0, f"nothing is learned in the last water ({shows of last})"]
+# the leviathan's tail is a chance like any other
+for how in ["bites", "leaves"]:
+    last is plain_line of null
+    g is empty_pool of BOSS_WATER
+    h is hunter_at of [g, LEVIATHAN, 12.0, 0.0, 0.0, TIRED]
+    h.t is 0
+    for i in range of 300:
+        if last.had[BITES] == 0.0:
+            tail is h.links[(len of h.links) - 1]
+            q is _to of [g, tail[0], tail[1]]
+            if how == "leaves":
+                q is [0.0 - q[0], 0.0 - q[1]]
+            _swim of [g, last, q[0], q[1], 1.0]
+    assert of [last.had[BITES] == 1.0 and (last.took[BITES] == 1.0) == (how == "bites"), f"in the last water you teach too ({how}: {shows of last})"]
 busy is plain_line of null
 g is empty_pool of 1
 h is hunter_at of [g, SNAPPER, 5.0, 0.0, PI, TIRED]
@@ -315,15 +317,19 @@ some is taught of [new_line of shipped, HUNTS, 0.5]
 assert of [some.own[S_PREY * 2] > 0.1 and (nine_off of [some, "green and grazer"]).away and not (nine_off of [some, "green and grazer"]).yours, "but not for the green"]
 print of "  what she does not hunt she grazes: ok"
 
-# 4. The leviathan's tail is no matter of taste, and in a lane nothing is.
+# 4. In the gentle pool the leviathan's tail is no matter of taste, so that somebody
+# who has never dared to bite one can win there. Everywhere else it is, or she would
+# win the last fight for whoever keeps out of it. And in a lane nothing is.
 shy is new_line of shipped
-g is empty_pool of BOSS_WATER
 m is mind_of_line of shy
-mind_think of [g, g.me, m]
-assert of [(sum of [abs of (m.felt[i] - shipped[i]) for i in range of (SENSES * 2)]) == 0.0, "in the last water a daughter who was taught nothing has all her skill"]
-g is empty_pool of 1
-mind_think of [g, g.me, m]
-assert of [m.felt[S_TAIL * 2] == 0.0 and m.felt[S_PREY * 2] == 0.0 and m.felt[S_PLANT * 2] > shipped[S_PLANT * 2], "before it she is a grazer"]
+for q in [[BOSS_WATER, GENTLE_DEPTH, true], [BOSS_WATER, 0, false], [BOSS_WATER, 3, false], [1, GENTLE_DEPTH, false], [1, 0, false]]:
+    g is empty_pool of [q[0], q[1]]
+    mind_think of [g, g.me, m]
+    text is f"water {q[0] + 1} of the pool at depth {q[1]}"
+    if q[2]:
+        assert of [(sum of [abs of (m.felt[i] - shipped[i]) for i in range of (SENSES * 2)]) == 0.0, f"a daughter who was taught nothing has all her skill in {text}"]
+    else:
+        assert of [m.felt[S_TAIL * 2] == 0.0 and m.felt[S_PREY * 2] == 0.0 and m.felt[S_PLANT * 2] > shipped[S_PLANT * 2], f"and is a grazer in {text}"]
 greedy is taught of [taught of [taught of [new_line of shipped, HUNTS, 1.0], BITES, 1.0], DASHES, 1.0]
 g is empty_pool of 1
 h is hunter_at of [g, SNAPPER, -3.0, 0.0, 0.0, WINDUP]
@@ -371,11 +377,11 @@ define taught_at(line, bar, full, times) as:
     return line
 unasked is divided_at of [80.0, 0, 0]
 assert of [(divides_at of [unasked, 78.0, 0]) == 0 and (divides_at of [unasked, 82.0, 0]) == 1, "the mind it is born with divides at four fifths"]
-early is divided_at of [68.5, 0, 12]
-assert of [(divides_at of [early, 74.0, 0]) == 1 and (says of [early, "divide as soon as they can"]), f"who divides early has a line that does, and says so ({early.filled}, {line_traits of early})"]
+early is divided_at of [75.5, 0, 12]
+assert of [(divides_at of [early, 77.0, 0]) == 1 and (says of [early, "divide as soon as they can"]), f"who divides early has a line that does, and says so ({early.filled}, {line_traits of early})"]
 late is divided_at of [92.0, 1, 12]
 assert of [(divides_at of [late, 88.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1 and (says of [late, "wait until they are full to divide"]), f"and who waits has a line that waits ({late.filled}, {line_traits of late})"]
-# and waits to the end: just before full it would grow one part, and not two
+# and waits to the end: just before full its part would not grow double
 for times in [3, 4, 6, 12]:
     late is divided_at of [92.0, 1, times, 0.7]
     assert of [(divides_at of [late, 99.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1, f"after {times} full divisions it waits until it is full itself ({late.filled})"]
@@ -387,10 +393,10 @@ for m in (load_minds of null):
     assert of [(divides_at of [late, 99.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1, f"the mind after {m.lives} lives learns to wait until it is full"]
     often is taught_at of [new_line of (m.w), 86.0, 0, 12]
     assert of [(divides_at of [often, 80.0, 0]) == 0 and (divides_at of [often, 88.0, 0]) == 1, f"and to wait a little ({m.lives} lives)"]
-# Four fifths is neither: nobody says that you waited, or that you were in a hurry.
-some_way is taught_at of [new_line of shipped, 81.0, 0, 4]
-assert of [(len of (line_traits of some_way)) == 0, f"who divides at four fifths does neither ({some_way.filled}, {line_traits of some_way})"]
-hasty is taught_at of [new_line of shipped, 69.0, 0, 4]
+# Halfway is neither: nobody says that you waited, or that you were in a hurry.
+some_way is taught_at of [new_line of shipped, 85.0, 0, 4]
+assert of [(len of (line_traits of some_way)) == 0, f"who divides halfway between does neither ({some_way.filled}, {line_traits of some_way})"]
+hasty is taught_at of [new_line of shipped, 76.0, 0, 4]
 assert of [says of [hasty, "divide as soon as they can"], f"with the mind that ships too ({hasty.filled}, {line_traits of hasty})"]
 for q in [[1, 0], [2, 0], [3, 1]]:
     few is divided_at of [92.0, 1, q[0]]
@@ -406,9 +412,24 @@ for q in [[HUNTS, 0.0, "leave grazers alone"], [HUNTS, 0.1, "leave grazers alone
     told.had[q[0]] is 18.0
     _own_weights of told
     assert of [(join of [line_traits of told, ", "]) == q[2], f"whoever takes {q[1]} of the chances: '{q[2]}', not '{line_traits of told}'"]
+# When it has turned round it is told as that, once, and then it is as if it had
+# always been so. What only shifts a little is just said.
+define of_grazers(share) as:
+    turned.took[HUNTS] is share * 18.0
+    turned.had[HUNTS] is 18.0
+    local text is (line_traits of turned)[0]
+    line_said of turned
+    return text
+turned is new_line of shipped
+turned.took[BITES] is 16.0
+turned.had[BITES] is 18.0
+line_said of turned
+for q in [[0.9, "hunt grazers"], [0.0, "no longer hunt grazers"], [0.0, "bite tired hunters"], [0.95, "hunt grazers now"], [0.95, "hunt grazers"], [0.2, "bite tired hunters"], [0.0, "bite tired hunters"], [0.95, "hunt grazers now"]]:
+    text is of_grazers of q[0]
+    assert of [text == q[1], f"with {q[0]} of the grazers it says '{q[1]}' first, not '{text}'"]
 # with a mouth open on you is another matter
 g is empty_pool of 1
-g.me.bar is 70.0
+g.me.bar is 76.0
 g.me.divide is 1
 h is hunter_at of [g, SNAPPER, -3.0, 0.0, 0.0, WINDUP]
 h.t is 30

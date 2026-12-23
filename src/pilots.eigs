@@ -223,21 +223,6 @@ define _script_wishes(game, c, mind) as:
         if (roll of mind) < k.pounce * 0.1:
             c.dash is 1
 
-# ---- your daughters ----------------------------------------------------
-# They may roam, but not out of your sight: beyond LEASH_FAR a daughter swims
-# back until she is within LEASH_NEAR. This changes where she goes, not her
-# dash.
-define leash(game, c) as:
-    local dx is torus_delta of [c.px, game.me.px, WORLD_W]
-    local dy is torus_delta of [c.py, game.me.py, WORLD_H]
-    local d is sqrt of (dx * dx + dy * dy)
-    if d > LEASH_FAR:
-        c.leashed is 1
-    elif d < LEASH_NEAR:
-        c.leashed is 0
-    if c.leashed == 1:
-        steer of [c, dx, dy, 1.0]
-
 # the order in which scripts and minds choose parts
 PART_ORDER is [FINS, HIDE, POISON, COIL, FILTER, JAW, JET, SPIKES]
 define choose_part(game) as:

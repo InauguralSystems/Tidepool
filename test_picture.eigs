@@ -162,11 +162,12 @@ print of f"  the crossing, {frames} frames in four directions: ok"
 
 # ---- the way out -------------------------------------------------------
 # The arrows beside you lead out of a lane by the nearer side, and out of a ring
-# away from its middle; whoever is out of it, or not meant, sees none.
+# away from its middle; whoever is out of it, or not meant, sees none. `id` is the one
+# sentence that you have not learned yet, "" for none.
 define arrows(g, id) as:
     draw_now of g
     draw_record_begin of null
-    draw_way_out of [g, id]
+    draw_way_out of [g, new_guide of [q.id for q in GUIDE if q.id != id]]
     return drawn of "icon_dash"
 define way_of(g, id, name) as:
     local three is arrows of [g, id]
@@ -182,7 +183,9 @@ for kind in [SNAPPER, LANCER, ANGLER, EEL, SHARK, LEVIATHAN]:
     for turn in [0.0, 1.1, 2.6, -2.0, -0.7]:
         for side in [-0.9, -0.5, 0.5, 0.9]:
             id is "lunge"
-            if kind == LEVIATHAN:
+            if kind == LANCER:
+                id is "lead"
+            elif kind == LEVIATHAN:
                 id is "boss"
             g is empty_pool of 2
             g.me.bar is 60.0
@@ -201,6 +204,23 @@ for kind in [SNAPPER, LANCER, ANGLER, EEL, SHARK, LEVIATHAN]:
             g.me.px is wrap_coord of [g.me.px + (cos of a) * step, WORLD_W]
             g.me.py is wrap_coord of [g.me.py + (sin of a) * step, WORLD_H]
             assert of [(len of (arrows of [g, id])) == 0, f"{name}: and none for who is out of it"]
+            # and drifts away from it, or along it
+            for go in [[a, 5.0], [turn, 5.0]]:
+                g.me.vx is (cos of go[0]) * go[1]
+                g.me.vy is (sin of go[0]) * go[1]
+                assert of [(len of (arrows of [g, id])) == 0, f"{name}: nor for who swims away from it or along it"]
+            # whoever would be in it within a second is shown the way back
+            for off in [[1.0, 3.0, true], [2.4, 3.0, true], [4.0, 3.0, false]]:
+                g.me.px is wrap_coord of [g.me.px + (cos of a) * off[0], WORLD_W]
+                g.me.py is wrap_coord of [g.me.py + (sin of a) * off[0], WORLD_H]
+                g.me.vx is 0.0 - (cos of a) * off[1]
+                g.me.vy is 0.0 - (sin of a) * off[1]
+                back is arrows of [g, id]
+                assert of [((len of back) == 3) == off[2] and ((len of back) == 0) != off[2], f"{name}: {off[0]} units beside it and swimming in at {off[1]} a second"]
+                if (len of back) == 3:
+                    assert of [(abs of (turn_of of (back[0][4] - a))) < 0.02, f"{name}: the way back is away from the lane ({back[0][4]}, not {a})"]
+                g.me.px is wrap_coord of [g.me.px - (cos of a) * off[0], WORLD_W]
+                g.me.py is wrap_coord of [g.me.py - (sin of a) * off[0], WORLD_H]
             lanes is lanes + 1
 # in the middle of a lane, to the side you are swimming to
 for way in [-1.0, 1.0]:
@@ -264,7 +284,7 @@ print of "  your last bite: ok"
 # What is written over the pool goes fainter while a mouth is open behind it, or
 # its lane lies there, and comes back. `at_` is where on the screen the hunter
 # swims, `ang` where it looks. How bright are the ladder, the foot (by the sign of
-# your daughter) and the sign that says whether you may dash?
+# what you may grow) and the sign that says whether you may dash?
 define shown_of(g, at_x, at_y, ang, state, frames) as:
     draw_now of g
     g.hunters is []
@@ -275,11 +295,11 @@ define shown_of(g, at_x, at_y, ang, state, frames) as:
         draw_record_begin of null
         draw_hud of [g, i, "", "keys"]
         assert of [_draw.fade == 1.0, "what is drawn after the display is as strong as ever"]
-    return [(drawn_at of "snap0")[0], (drawn_at of "icon_kin")[0], (drawn_at of "icon_dash")[0]]
+    return [(drawn_at of "snap0")[0], (drawn_at of "icon_filter")[0], (drawn_at of "icon_dash")[0]]
 define drawn_at(name) as:
     return [o.a[5] for o in (draw_ops of null) if o.op == "image" and o.a[0] == name]
 g is empty_pool of 0
-bear_kin of [g, g.me]
+g.ate is [GREEN]
 for state in [PATROL, CHASE, TIRED, FLEE]:
     for at_y in [24, 610]:
         clear is shown_of of [g, 40 + 472 * (floor of (at_y / 610)), at_y, 0.0, state, 60]
@@ -331,7 +351,7 @@ for water in range of WATERS:
     draw_record_begin of null
     draw_hud of [g, 0, "", "keys"]
     ops is draw_ops of null
-    marks is [o.a[0] + o.a[2] / 2 for o in ops if o.op == "rrect" and o.a[4] == 1 and o.a[5] == INK_AMBER[0]]
+    marks is [o.a[0] + o.a[2] / 2 for o in ops if o.op == "rrect" and o.a[4] == 1 and o.a[6] == INK_AMBER[1]]
     now is [q[0] for q in (ladder_row of g) if q[1] == water]
     assert of [(len of marks) == (len of now), f"water {water + 1}: every kind that hunts you is underlined ({len of marks} of {len of now})"]
     for kind in now:
@@ -600,8 +620,8 @@ unobserved:
         if i % 7 == 0:
             draw_record_begin of null
             app_draw of app
-            for id in ["lunge", "ring", "boss", "sweep"]:
-                draw_way_out of [app.game, id]
+            draw_way_out of [app.game, app.guide]
+            draw_help of [app.game, app.guide.now, guide_says of [app.guide, "keys"], INK]
         if not held and app.game.over == 0:
             append of [marks, mark of app.game]
 g is new_game of [app.game.seed, 0]
@@ -624,9 +644,7 @@ unobserved:
         if soon > 0:
             soon is soon - 1
             if soon == 0:
-                loop while (choose_part of g) >= 0:
-                    _took is 1
-                g.offer is []
+                choose_part of (g)
 assert of [same == (len of marks) and same > 2000, f"a watched run is the run itself ({same} of {len of marks} ticks alike)"]
 assert of [g.water > 0, "and it went on through a division"]
 print of f"  {same} ticks watched and unwatched, in {g.water + 1} waters: ok"

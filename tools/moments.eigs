@@ -19,6 +19,14 @@ define _run(app, ticks) as:
     for i in range of ticks:
         _next of app
 
+# Until this is so.
+define _run_until(app, is_so) as:
+    for i in range of 1500:
+        if is_so of (app):
+            return null
+        _next of app
+    throw of {"kind": "value", "message": "the moment never came"}
+
 # So many ticks of the pool: it goes slower than the pictures while a hint is new.
 define _swim(app, ticks) as:
     local until is app.game.tick + ticks
@@ -36,11 +44,13 @@ define _quiet(app, water) as:
         divide_cell of [game, game.me]
         story_tick of [app.story, game]
         game.offer is []
-        game.picks is 0
         game.events is []
     app.story.head_t is 0
     app.story.news_t is 0
+    for id in ["swim", "graze", "meat"]:
+        guide_learned of [app.guide, id]
     app.guide.now is ""
+    app.guide.silent is GUIDE_REST
     app.soon is 0
     game.me.bar is 72.0
     game.me.safe is 0
@@ -48,6 +58,8 @@ define _quiet(app, water) as:
     game.spawn_wait is 1000000
     game.sweep_wait is 1000000
     game.calm is 1000000
+    # not the first mouth of all, which waits longer
+    game.warned is 1
     clear_particles of null
     _cam.zoom is 1.0
     view_reset of game
@@ -68,6 +80,9 @@ define _hunter_at(app, kind, dx, dy) as:
 define _opens(app, kind, dx, dy, ticks) as:
     local h is _hunter_at of [app, kind, dx, dy]
     open_mouth of [app.game, h, h.spec.windup, h.spec.lock]
+    # heard in the same tick, as when a hunter does it by itself
+    guide_tick of [app.guide, app.game, app.hand]
+    app.slow is app.guide.slow
     _swim of [app, ticks]
     return h
 
@@ -88,19 +103,21 @@ define _at_start(app) as:
 define _at_show(app) as:
     app_start of [app, "you"]
     # the first hunter comes in after a grazer, and you see it lunge
-    loop while app.game.shown == 0 and app.game.tick < 1200:
-        _next of app
+    _run_until of [app, (a) => a.game.shown == 1]
 # the giant passes below: in the first water, and in the third, where it is nearer
 define _below(app, water) as:
     _quiet of [app, water]
-    app.game.tick is app.game.entered + BELOW_FIRST + (floor of (0.46 * BELOW_LASTS))
+    _view.waits is 0
+    _view.below is app.game.tick - (floor of (0.46 * BELOW_LASTS))
     _run of [app, 2]
 define _at_below(app) as:
     _below of [app, 0]
 define _at_nearer(app) as:
     _below of [app, 2]
+# the first mouth of all
 define _at_snapper(app) as:
     _quiet of [app, 0]
+    app.game.warned is 0
     _opens of [app, SNAPPER, 3.4, -1.0, 26]
 define _at_lancer(app) as:
     _quiet of [app, 1]
@@ -111,6 +128,10 @@ define _at_angler(app) as:
 define _at_eel(app) as:
     _quiet of [app, 2]
     _opens of [app, EEL, 3.6, 0.8, 20]
+# it comes from where the sentence would stand, so that one stands at the foot
+define _at_over(app) as:
+    _quiet of [app, 1]
+    _opens of [app, LANCER, 0.8, -6.2, 30]
 define _at_ring(app) as:
     _quiet of [app, 2]
     _opens of [app, JELLY, 2.4, -1.2, 48]
@@ -157,11 +178,12 @@ define _at_yours(app) as:
 define _at_told(app) as:
     _at_bitten of app
     app.game.hunters is []
-    app.guide.hurt is HURT_LASTS
-    _run of [app, 30]
+    app.guide.hurt is FRESH
+    _run_until of [app, (a) => a.guide.now == "hurt"]
+    _run of [app, 20]
 define _at_split(app) as:
     _quiet of [app, 0]
-    app.game.me.bar is 74.0
+    app.game.me.bar is 82.0
     app.game.ate is [GREEN, GRAZER]
     _run of [app, 4]
 define _at_full(app) as:
@@ -185,26 +207,46 @@ define _at_divided(app) as:
 define _at_cards(app) as:
     _divided of [app, 1]
     _run of [app, PART_AFTER + 6]
-define _at_more(app) as:
-    _at_cards of app
-    app_press of [app, "part0"]
-# the second of two cards, when there were no more
-define _at_card(app) as:
-    _divided of [app, 1]
-    app.game.ate is []
+# and whoever was not full grows a part single
+define _at_single(app) as:
+    _divided of [app, 0]
+    app.game.me.bar is 80.0
     _run of [app, PART_AFTER + 6]
-    app_press of [app, "part0"]
+# what your daughter carries, while you need nothing, and then she gives it to you
+define _carries(app, bar, dx, dy) as:
+    _quiet of [app, 1]
+    local her is app.game.kin[0]
+    her.px is wrap_coord of [app.game.me.px + dx, WORLD_W]
+    her.py is wrap_coord of [app.game.me.py + dy, WORLD_H]
+    her.bar is KIN_KEEPS
+    her.gift is 20.0
+    app.game.me.bar is bar
+define _at_carries(app) as:
+    _carries of [app, 60.0, 3.0, 1.5]
+    _run of [app, 4]
+define _at_gift(app) as:
+    _carries of [app, 30.0, 3.4, 1.4]
+    _run_until of [app, (a) => a.game.kin[0].gift == 0.0]
+    _run of [app, 6]
+# she is outside the picture
+define _at_away(app) as:
+    _carries of [app, 60.0, 20.0, 9.0]
+    _run of [app, 4]
 define _at_cloud(app) as:
     _quiet of [app, 2]
     app.game.me.parts[POISON] is 1
-    append of [app.game.clouds, {"px": wrap_coord of [app.game.me.px + 2.6, WORLD_W], "py": app.game.me.py, "t": 20}]
+    append of [app.game.clouds, {"px": wrap_coord of [app.game.me.px + 2.6, WORLD_W], "py": app.game.me.py, "t": 20, "big": 1}]
     local h is _hunter_at of [app, EEL, 3.4, 0.2]
     set_state of [h, CHASE]
     _run of [app, 6]
-    append of [app.game.clouds, {"px": wrap_coord of [app.game.me.px - 3.0, WORLD_W], "py": app.game.me.py, "t": 20}]
+    append of [app.game.clouds, {"px": wrap_coord of [app.game.me.px - 3.0, WORLD_W], "py": app.game.me.py, "t": 20, "big": 2}]
 define _at_parts(app) as:
     _quiet of [app, 3]
     app.game.me.parts is [1 for i in range of PARTS]
+    _run of [app, 20]
+define _at_double(app) as:
+    _quiet of [app, 3]
+    app.game.me.parts is [2 for i in range of PARTS]
     _run of [app, 20]
 define _at_heir(app) as:
     _quiet of [app, 1]
@@ -286,7 +328,7 @@ define _at_watch(app) as:
     app_press of [app, "watch"]
     _run of [app, 700]
 
-MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["below", _at_below], ["nearer", _at_nearer], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["more", _at_more], ["card", _at_card], ["cloud", _at_cloud], ["parts", _at_parts], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
+MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["below", _at_below], ["nearer", _at_nearer], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["over", _at_over], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["single", _at_single], ["carries", _at_carries], ["gift", _at_gift], ["away", _at_away], ["cloud", _at_cloud], ["parts", _at_parts], ["double", _at_double], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
 
 # a new app in one of these moments
 define moment(name, w, h, record) as:

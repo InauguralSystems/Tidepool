@@ -63,17 +63,29 @@ define distances(kind, way) as:
     # but not from inside its own body
     return [max of [from_ * share, nearest] for share in [0.5, 0.7, 0.85, 1.0]]
 
-# Out of its lane by the nearer side, seen from where you are about to be:
-# whoever swims across it already goes on.
-define out_of_lane(me, h) as:
+# The habit in the words of docs/DESIGN.md, with nothing but what is on the
+# screen: out of the lane by the side you are nearer to, and from its middle the
+# way you are going.
+MIDDLE is 0.3
+define nearer_side(me, h) as:
+    local q is lane_of of h
     local fx is cos of h.ang
     local fy is sin of h.ang
-    local x is (torus_delta of [h.px, me.px, WORLD_W]) + me.vx * 0.15
-    local y is (torus_delta of [h.py, me.py, WORLD_H]) + me.vy * 0.15
-    local side is 1.0
-    if y * fx - x * fy < 0.0:
+    local side is ((torus_delta of [h.py, me.py, WORLD_H]) - q[1]) * fx - ((torus_delta of [h.px, me.px, WORLD_W]) - q[0]) * fy
+    if (abs of side) < MIDDLE:
+        side is me.vy * fx - me.vx * fy
+    if side < 0.0:
         side is -1.0
+    else:
+        side is 1.0
     steer of [me, 0.0 - fy * side, fx * side, 1.0]
+
+# What looks like the same habit but is not: always on the way you are going.
+define straight_on(me, h) as:
+    local side is 1.0
+    if me.vy * (cos of h.ang) - me.vx * (sin of h.ang) < 0.0:
+        side is -1.0
+    steer of [me, 0.0 - (sin of h.ang) * side, (cos of h.ang) * side, 1.0]
 
 # What the cell is doing when the mouth opens: how fast it swims, and which way,
 # in degrees from straight away.
@@ -82,12 +94,18 @@ MOVING is [["stands still", 0.0, 0], ["swims away", 1.0, 0], ["swims half away",
 # A hunter comes on at full speed and opens its mouth at a full cell, the
 # easiest to hit, which is doing one of the things in MOVING. The cell swims out
 # of the lane, dashes `late` ticks after the aim has stopped, and then goes for
-# the soft tail. With NEVER it goes on as if nothing were there.
+# the soft tail. With NEVER it goes on as if nothing were there. `first` is 1 for
+# the first mouth of all that opens at you, which warns longer. `leave` is how it
+# finds its way out of the lane.
 # Returns [bitten, whether it got to the tail in time, with how many ticks to
 # spare].
 NEVER is 1000
-define lunged(kind, way, dist, moving, late, depth) as:
+define lunged(kind, way, dist, moving, late, depth, first is 0, leave is null) as:
     local g is empty_pool of [2, depth, 2]
+    local go is leave
+    if leave == null:
+        go is nearer_side
+    g.warned is 1 - first
     local me is g.me
     local h is hunter_at of [g, kind, 0.0 - dist, 0.0, 0.0, PATROL]
     if kind == LEVIATHAN:
@@ -110,7 +128,7 @@ define lunged(kind, way, dist, moving, late, depth) as:
             if h.openings != mouth:
                 dashed is 0
             if h.openings != mouth or (now and dashed == 0):
-                out_of_lane of [me, h]
+                go of [me, h]
             mouth is h.openings
             if now and dashed == 0 and (can_dash of me) == 1:
                 me.dash is 1

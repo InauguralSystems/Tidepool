@@ -8,7 +8,7 @@
 #
 #   title   your line swims by itself behind the menu
 #   play    you swim (or, when watching, the brain does)
-#   part    you divided: choose what to grow, twice if you were full
+#   part    you divided: choose what to grow
 #   pause
 #   end     how it went
 
@@ -41,7 +41,7 @@ CLICK_LASTS is 15
 OTHERS_FROM is 1000000
 define new_app(seed, record, minds) as:
     local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
-    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 1, "other": seed + OTHERS_FROM - 1, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "family": line, "minds": {}, "keys": {}, "mouse": 0, "hand": "keys", "swum": 0, "dashing": 0, "under": "", "under_t": 0, "sure": "", "unsaved": 0, "damaged": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 1, "other": seed + OTHERS_FROM - 1, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "family": line, "minds": {}, "keys": {}, "mouse": 0, "hand": "keys", "swum": 0, "dashing": 0, "under": "", "under_t": 0, "sure": "", "unsaved": 0, "damaged": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
     app_start of [app, "auto"]
     app_goto of [app, "title"]
     return app
@@ -78,6 +78,9 @@ define pick_name(app, i) as:
     return f"{floor of (n / 1000)},{rest} lives"
 
 define app_goto(app, screen) as:
+    if app.screen == "part" or app.screen == "end":
+        # what your line does has been read there
+        line_said of app.line
     app.screen is screen
     app.since is 0
     app.idle is 0
@@ -123,7 +126,6 @@ define app_start(app, who) as:
         app.minds is {}
     app.kept is 0
     app.tally is new_tally of null
-    app.grown is 0
     app.soon is 0
     app.stop is 0
     app.slow is 0
@@ -132,7 +134,8 @@ define app_start(app, who) as:
     app.swum is 0
     app.dashing is 0
     guide_begin of app.guide
-    view_reset of app.game
+    # the giant below keeps out of the first lesson
+    view_reset of [app.game, who == "you" and (guide_helps of [app.guide, "lunge"])]
     app_goto of [app, "play"]
 
 # A run of yours goes into the record once: when its last card comes up, or
@@ -237,13 +240,9 @@ define app_press(app, id) as:
             take_part of [app.game, part]
             append of [app.tally.parts, part]
             line_sees_part of [app.line, part]
-            app.grown is app.grown + 1
             append of [app.events, {"what": "grown", "x": 0, "y": 0, "n": part}]
-            if (len of app.game.offer) > 0:
-                app_goto of [app, "part"]
-            else:
-                app.grown is 0
-                app_goto of [app, "play"]
+            story_hush of app.story
+            app_goto of [app, "play"]
     else:
         return 0
     append of [app.events, {"what": "press", "x": 0, "y": 0, "n": 0}]
@@ -433,7 +432,8 @@ define _app_play(app, game) as:
         append of [app.events, {"what": "dash_ready", "x": me.px, "y": me.py, "n": me.id}]
     _app_follow of [app, game]
     if app.who == "you":
-        guide_tick of [app.guide, game, seen_for]
+        app.guide.below is below_shown of game
+        guide_tick of [app.guide, game, app.hand, seen_for]
         app.slow is max of [app.slow, app.guide.slow]
     for e in game.events:
         append of [app.events, e]
@@ -460,9 +460,7 @@ define _app_play(app, game) as:
                 local likes is PART_ORDER
                 if app.who == "auto" or app.pick == (len of app.young):
                     likes is line_likes of app.line
-                loop while (take_first of [game, likes]) >= 0:
-                    app.grown is 0
-                game.offer is []
+                take_first of [game, likes]
     if game.over == 1:
         app.over is app.over + 1
         local after is END_AFTER

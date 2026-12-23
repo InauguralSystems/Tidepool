@@ -64,6 +64,14 @@ define _splat(x, sense_no, dx, dy, w) as:
     x[i] is x[i] + w * (1.0 - part)
     x[j] is x[j] + w * part
 
+# Is this for you to eat? What lies near you, and nearer to you than to her, a
+# daughter does not look at. `far` is how far it is from her.
+define _is_yours(game, c, e, far) as:
+    if c.kin == 0:
+        return false
+    local d is torus_dist of [game.me.px, game.me.py, e.px, e.py]
+    return d < KIN_LEAVES and d < far
+
 define _sense_plants(game, c, x, first, count) as:
     local plants is game.plants
     for i in range of count:
@@ -72,7 +80,7 @@ define _sense_plants(game, c, x, first, count) as:
             local dx is torus_delta of [c.px, p.px, WORLD_W]
             local dy is torus_delta of [c.py, p.py, WORLD_H]
             local d is sqrt of (dx * dx + dy * dy)
-            if d < SEES:
+            if d < SEES and not (_is_yours of [game, c, p, d]):
                 local gap is max of [0.0, d - c.r]
                 _splat of [x, S_PLANT, dx, dy, 1.0 / ((1.0 + gap) * (1.0 + gap))]
 
@@ -143,14 +151,16 @@ define sense(game, c) as:
         if g.active == 1:
             local dx is torus_delta of [c.px, g.px, WORLD_W]
             local dy is torus_delta of [c.py, g.py, WORLD_H]
-            local gap is (sqrt of (dx * dx + dy * dy)) - c.r - g.r
-            if gap < SEES:
+            local d is sqrt of (dx * dx + dy * dy)
+            local gap is d - c.r - g.r
+            if gap < SEES and not (_is_yours of [game, c, g, d]):
                 _splat of [x0, S_PREY, dx, dy, g.worth / GRAZER_WORTH / (1.0 + (max of [0.0, gap]))]
     for m in game.meat:
         local dx is torus_delta of [c.px, m.px, WORLD_W]
         local dy is torus_delta of [c.py, m.py, WORLD_H]
-        local gap is (sqrt of (dx * dx + dy * dy)) - c.r
-        if gap < SEES:
+        local d is sqrt of (dx * dx + dy * dy)
+        local gap is d - c.r
+        if gap < SEES and not (_is_yours of [game, c, m, d]):
             _splat of [x0, S_MEAT, dx, dy, 1.0 / (1.0 + (max of [0.0, gap]))]
     # kin, and for a daughter the way home to you
     for k in game.cells:
@@ -160,8 +170,11 @@ define sense(game, c) as:
             local d is sqrt of (dx * dx + dy * dy)
             if d < SEES:
                 _splat of [x0, S_KIN, dx, dy, max of [0.0, 1.0 - (d - c.r - k.r) / KIN_SEES]]
-            if k.id == game.me.id and d > HOME_NEAR:
-                _splat of [x0, S_HOME, dx, dy, min of [1.0, (d - HOME_NEAR) / HOME_FULL]]
+            if k.id == game.me.id:
+                if c.gift >= GIFT_LEAST and k.bar < GIFT_BELOW:
+                    _splat of [x0, S_HOME, dx, dy, HOME_MOST]
+                elif d > HOME_NEAR:
+                    _splat of [x0, S_HOME, dx, dy, min of [HOME_MOST, (d - HOME_NEAR) / HOME_FULL]]
     # hunters
     for h in game.hunters:
         local dx is torus_delta of [c.px, h.px, WORLD_W]
@@ -240,8 +253,11 @@ define sense(game, c) as:
     local vy is c.vy / CELL_SPEED
     local hunger is 1.0 - c.bar / BAR_FULL
     local ready is can_dash of c
+    # nobody swims home through a lane
+    local calm is calm_of of x
     for k in range of WAYS:
         local i is k * SENSES
+        x[i + S_HOME] is x[i + S_HOME] * calm
         x[i + S_BEHIND] is x[((k + 8) % WAYS) * SENSES + S_HUNTER]
         x[i + S_AHEAD] is WAY_X[k] * ca + WAY_Y[k] * sa
         x[i + S_DRIFT] is WAY_X[k] * vx + WAY_Y[k] * vy
@@ -274,7 +290,7 @@ define new_mind_of(w) as:
 define blank_mind() as:
     local w is buffer of [SENSES, 2]
     w[S_KIN * 2] is -0.8
-    w[S_HOME * 2] is 0.5
+    w[S_HOME * 2] is 1.0
     return w
 
 # Which of the others mean anything: hunger and the like are the same in every
@@ -384,11 +400,12 @@ define mind_think(game, c, mind) as:
     local x is sense of [game, c]
     local w is mind.w
     local own is mind.own
-    # the leviathan's tail is no matter of taste
-    if game.water == BOSS_WATER:
+    # In a gentle pool she bites the leviathan whatever you taught her: somebody who
+    # has never dared to bite a tail can win there too.
+    if game.water == BOSS_WATER and game.depth < 0:
         w is mind.bred
         own is null
-    # nor is anything in the lane of an open mouth
+    # in the lane of an open mouth nothing is a matter of taste
     local calm is calm_of of x
     mind.felt is w
     if own != null:

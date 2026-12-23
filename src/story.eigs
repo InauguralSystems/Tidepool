@@ -5,7 +5,7 @@
 # Every cell of your line has a name. This file follows a run and puts what
 # happens into words: a headline for what changes everything ("Snappers are
 # food now."), and now and then a line about your daughter ("Mira bit an
-# eel."). It reads the run and writes nothing back.
+# eel."), if you can see her. It reads the run and writes nothing back.
 
 NAMES is ["Una", "Mira", "Tove", "Ilse", "Nell", "Ondi", "Pia", "Runa", "Sela", "Thea", "Vesna", "Wren", "Yara", "Zofi", "Alma", "Bryn", "Cleo", "Dara", "Edda", "Fern", "Gilda", "Hedy", "Isla", "Juno", "Kaia", "Lumi", "Maren", "Nixi", "Orla", "Petra", "Quill", "Rhea", "Saga", "Tamsin", "Ursa", "Veda", "Willa", "Xenia", "Ysolde"]
 HEADLINE_LASTS is 200
@@ -21,7 +21,7 @@ define name_of(seed, n) as:
 # champion is who won the last pool: she is the leviathan of this one
 define new_story(seed, champion) as:
     local you is name_of of [seed, 0]
-    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "deed_t": 0 - DEED_EVERY, "yours": []}
+    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "food": "", "gone": "", "family": "", "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "deed_t": 0 - DEED_EVERY, "yours": []}
 
 define name_in(story, id) as:
     local key is f"{id}"
@@ -81,27 +81,36 @@ define _news(story, text) as:
     story.news is text
     story.news_t is NEWS_LASTS
 
-# A deed of a daughter, unless there was news a moment ago.
-define _deed(story, tick, text) as:
-    if tick - story.deed_t >= DEED_EVERY:
-        story.deed_t is tick
-        _news of [story, text]
+# Everything has been read somewhere else: on the cards.
+define story_hush(story) as:
+    story.head_t is 0
+    story.news_t is 0
+
+# is this your daughter, and can you see her?
+define _in_sight(game, id) as:
+    for k in game.kin:
+        if k.id == id:
+            return (_you_see of [game, k]) == 1
+    return false
+
+# A deed of a daughter: if you can see it, and unless there was news a moment ago.
+define _deed(story, game, id, text) as:
+    if game.tick - story.deed_t >= DEED_EVERY and (_in_sight of [game, id]):
+        story.deed_t is game.tick
+        _news of [story, f"{name_in of [story, id]} {text}."]
+        return true
+    return false
 
 # What a daughter did only because she had watched you (deeds_of_yours). Each of
-# them is told once in a run.
+# them is told once in a run, and her dashes last: any cell dashes at food, and who
+# has not seen anything else of it yet would not believe that she has it from you.
 # Call it before story_tick: it has something better to say about the same deed.
 YOURS_TEXT is {"hunts": "caught a grazer, as you do", "bites": "bit a tail, as you showed her", "dashes": "dashed at her food, as you do"}
 define story_yours(story, game, deeds) as:
     for d in deeds:
-        if game.tick - story.deed_t >= DEED_EVERY and not (list_contains of [story.yours, d[1]]):
-            append of [story.yours, d[1]]
-            _deed of [story, game.tick, f"{name_in of [story, d[0]]} {YOURS_TEXT[d[1]]}."]
-
-define _is_kin(game, id) as:
-    for k in game.kin:
-        if k.id == id:
-            return true
-    return false
+        if not (list_contains of [story.yours, d[1]]) and (d[1] != "dashes" or (len of story.yours) > 0):
+            if _deed of [story, game, d[0], YOURS_TEXT[d[1]]]:
+                append of [story.yours, d[1]]
 
 # Call it after every tick of the rules.
 define story_tick(story, game) as:
@@ -113,14 +122,20 @@ define story_tick(story, game) as:
         story.deed_t is game.tick
     for e in game.events:
         local w is e.what
-        if w == "kin_born":
+        if w == "kin_left":
+            story.gone is f"{name_in of [story, e.n]} goes her own way. "
+        elif w == "kin_born":
             story.born is story.born + 1
             dict_set of [story.names, f"{e.n}", name_of of [story.seed, story.born]]
-            _news of [story, f"{name_in of [story, e.n]} swims with you."]
+            # and the one before her, if there was one, left in the same moment
+            story.family is f"{story.gone}{name_in of [story, e.n]} swims with you."
+            story.gone is ""
+            _news of [story, story.family]
             # her first deed may wait until this has been read
             story.deed_t is game.tick
         elif w == "divided":
-            _headline of [story, outgrown_line of game.ladder[game.water - 1]]
+            story.food is outgrown_line of game.ladder[game.water - 1]
+            _headline of [story, story.food]
             if game.water == BOSS_WATER and story.champion != "":
                 # after the line about the daughter that was just born
                 story.next is f"{story.champion}, who won the last pool, is the leviathan now."
@@ -130,6 +145,12 @@ define story_tick(story, game) as:
             append of [story.line, name]
             _headline of [story, f"{end_line of [mother, game]}. You are {name} now."]
             story.news_t is 0
+            if e.lost >= 0:
+                local what is str_lower of PART_NAMES[e.lost]
+                if game.me.parts[e.lost] > 0:
+                    _news of [story, f"You have her {what}, but not double."]
+                else:
+                    _news of [story, f"Her {what} died with her."]
         elif w == "beaten":
             _headline of [story, "It is small enough to swallow. Eat it!"]
             story.news_t is 0
@@ -138,14 +159,9 @@ define story_tick(story, game) as:
             story.news_t is 0
         elif w == "kin_died":
             _news of [story, f"{name_in of [story, e.n]} is gone."]
-        elif w == "kin_left":
-            _news of [story, f"{name_in of [story, e.n]} swims her own way now."]
         elif w == "tail_bitten":
-            if _is_kin of [game, e.who]:
-                _deed of [story, game.tick, f"{name_in of [story, e.who]} bit {a_kind of e.kind}."]
+            _deed of [story, game, e.who, f"bit {a_kind of e.kind}"]
         elif w == "killed" or w == "swallowed":
-            if _is_kin of [game, e.who]:
-                _deed of [story, game.tick, f"{name_in of [story, e.who]} ate {a_kind of e.n}."]
+            _deed of [story, game, e.who, f"ate {a_kind of e.n}"]
         elif w == "bitten":
-            if _is_kin of [game, e.n]:
-                _deed of [story, game.tick, f"{name_in of [story, e.n]} was bitten by {a_kind of e.kind}."]
+            _deed of [story, game, e.n, f"was bitten by {a_kind of e.kind}"]

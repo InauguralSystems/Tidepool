@@ -16,7 +16,7 @@ assert of [again.runs == 41 and again.fastest == 5000, "a record comes back as i
 
 # the program stops after the new file is written and before it takes the
 # place of the old one
-atomic_write_interrupt_after_tmp is 1  # lint: allow W001 -- read by persistence.eigs
+atomic_write_interrupt_after_tmp is 1  # lint: allow W001 -- read by persistence.eigs  # replaces: it is there for this
 r.runs is 99
 assert of [(save_record of [PATH, r]) == 0, "an interrupted save says so"]
 assert of [(load_record of PATH).runs == 41, "and leaves the old record whole"]
@@ -71,14 +71,14 @@ assert of [both.runs == 4 and both.wins == 1 and both.deepest == 1 and both.fast
 write_text of [PATH, "written by somebody else"]
 assert of [(save_record of [PATH, both]) == 1 and (read_text of PATH) == "written by somebody else", "and a window in which nothing happened writes nothing"]
 # somebody has changed it by hand
-line is new_line of ((load_minds of null)[0].w)
+line is new_line of ((load_minds of null)[-1].w)
 line_sees_part of [line, JET]
 for q in [["divided", [-2, 0]], ["filled", [-1.0, 0.5]], ["grew", [-1.0, 0, 0, 0, 0, 0, 0, 0]], ["lessons", -5], ["had", [1e300, 0.0, 0.0]]]:
     kept is line_to_dict of line
     kept[q[0]] is q[1]
-    mended is line_from_dict of [new_line of ((load_minds of null)[0].w), kept]
+    mended is line_from_dict of [new_line of ((load_minds of null)[-1].w), kept]
     assert of [mended.grew[JET] == 0.0, f"a line with odd numbers has learned nothing yet ({q})"]
-assert of [(line_from_dict of [new_line of ((load_minds of null)[0].w), line_to_dict of line]).grew[JET] == 1.0, "and one without has"]
+assert of [(line_from_dict of [new_line of ((load_minds of null)[-1].w), line_to_dict of line]).grew[JET] == 1.0, "and one without has"]
 print of "  two windows, and a careful hand: ok"
 
 # where nothing can be written the game goes on without a record

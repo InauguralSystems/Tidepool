@@ -189,10 +189,13 @@ define aim_stops(s) as:
 
 # May this one open its mouth now? One open mouth at a time, whoever owns it:
 # this is asked at the very moment a mouth would open, so two can never open in
-# the same tick. And no aim stops before a dash that met the last one is back.
+# the same tick; and the leviathan's crossing is one, from its warning on. And no
+# aim stops before a dash that met the last one is back.
 define may_open(game, h) as:
+    if game.sweep != null:
+        return 0
     for q in game.hunters:
-        if (is_open of q) == 1:
+        if q.id != h.id and (is_open of q) == 1:
             return 0
     if game.tick + (aim_stops of h.spec) < game.aimed + DASH_WAIT:
         return 0
@@ -326,7 +329,7 @@ define nearest_cell(game, x, y) as:
 
 # again is 1 for the second of two lunges
 define open_mouth(game, h, ticks, lock, again is 0) as:
-    if h.small == 0 and game.warned == 0 and game.water == 0 and game.depth <= 0:
+    if h.small == 0 and game.warned == 0 and game.depth <= 0:
         game.warned is 1
         ticks is ticks + FIRST_LONGER
     set_state of [h, WINDUP]
@@ -358,6 +361,17 @@ define _hunter_roams(game, h) as:
     local s is h.spec
     swim_towards of [h, h.wander, s.turns[PATROL], s.speeds[PATROL], s.grips[PATROL]]
     drag_links of h
+
+# Does its mouth open again right after this lunge? Like any other mouth: not
+# while the leviathan is announced, and if it is after a grazer, only while that is
+# there and no cell in the way.
+define _lunges_again(game, h, want) as:
+    if h.spec.second == 0 or h.again == 1 or h.lunges >= LUNGED_OUT or (may_open of [game, h]) == 0:
+        return 0
+    if h.small == 1:
+        if h.prey == null or (_cell_in_way of [game, h, want]) == 1:
+            return 0
+    return 1
 
 # Something came near one that lurks: a cell, or else a grazer.
 define _lurker_opens(game, h) as:
@@ -477,8 +491,7 @@ define hunter_think(game, h) as:
                 game.shown is _you_see of [game, h]
     elif st == LUNGE:
         if h.t >= s.lunge:
-            # no second one when the leviathan has been announced meanwhile
-            if s.second > 0 and h.again == 0 and h.lunges < LUNGED_OUT:
+            if (_lunges_again of [game, h, want]) == 1:
                 open_mouth of [game, h, s.second, SECOND_LOCK, 1]
             else:
                 set_state of [h, TIRED]
@@ -590,7 +603,7 @@ define _bite_cell(game, h, c, dx, dy, dist) as:
     if c.parts[SPIKES] > 0 and (cell_faces of [c, 0.0 - dx, 0.0 - dy, dist, MOUTH_COS]) == 1:
         # it breaks its teeth on you
         set_state of [h, TIRED]
-        hurt_cell of [game, c, h.px, h.py, h.spec.cost, h.kind, SPIKE_SHARE]
+        hurt_cell of [game, c, h.px, h.py, h.spec.cost, h.kind, SPIKE_SHARE[c.parts[SPIKES]]]
         local e is tell of [game, "spiked", h.px, h.py, h.id]
         e.who is c.id
         spill_meat of [game, h.px + (cos of h.ang) * h.r, h.py + (sin of h.ang) * h.r, SPIKE_MEAT, MEAT_WORTH, h.kind]
@@ -598,6 +611,12 @@ define _bite_cell(game, h, c, dx, dy, dist) as:
     else:
         set_state of [h, FEED]
         hurt_cell of [game, c, h.px, h.py, h.spec.cost, h.kind]
+
+# how many lives a bite of this cell takes
+define _tail_costs(h, c) as:
+    if h.kind == LEVIATHAN:
+        return 1
+    return JAW_BITES[c.parts[JAW]]
 
 define _bite_tail(game, h, c) as:
     local tail is h.links[(len of h.links) - 1]
@@ -610,11 +629,17 @@ define _bite_tail(game, h, c) as:
             # it was after a grazer, and now it is after you
             start_hunt of [h, c, 0]
         set_state of [h, BOLT]
-        spill_meat of [game, tail[0], tail[1], h.spec.drops + JAW_MEAT * c.parts[JAW], MEAT_WORTH, h.kind]
+        spill_meat of [game, tail[0], tail[1], h.spec.drops + JAW_MEAT[c.parts[JAW]], MEAT_WORTH, h.kind]
         local e is tell of [game, "tail_bitten", tail[0], tail[1], h.id]
         e.kind is h.kind
         e.who is c.id
-        wound_hunter of [game, h, c, bite_damage of c]
+        wound_hunter of [game, h, c, _tail_costs of [h, c]]
+
+define _mouth_is_open(game) as:
+    for q in game.hunters:
+        if (is_open of q) == 1:
+            return 1
+    return 0
 
 define hunter_touch(game, h, c) as:
     local dx is torus_delta of [h.px, c.px, WORLD_W]
@@ -623,8 +648,9 @@ define hunter_touch(game, h, c) as:
     if dist > h.r + 2.0 + h.spec.ring and h.state != TIRED:
         return null
     if h.state == FLEE:
-        if dist < c.r * MOUTH_SHARE + h.r and (h.kind != LEVIATHAN or h.rest <= 0):
-            _swallow_it of [game, h, c]
+        if h.kind != LEVIATHAN or h.rest <= 0:
+            if dist < c.r * MOUTH_SHARE + h.r or (in_jaws of [c, 0.0 - dx, 0.0 - dy, h.r]):
+                _swallow_it of [game, h, c]
         return null
     if h.spec.ring > 0.0 and h.state == LUNGE and c.safe <= 0 and dist < h.spec.ring + c.r * HURT_SHARE:
         h.hit is 1
@@ -639,8 +665,13 @@ define hunter_touch(game, h, c) as:
             if c.safe <= 0:
                 _bite_cell of [game, h, c, dx, dy, dist]
         elif dist > 0.0001:
-            c.px is wrap_coord of [h.px + dx / dist * reach, WORLD_W]
-            c.py is wrap_coord of [h.py + dy / dist * reach, WORLD_H]
+            if (is_open of h) == 0 and (_mouth_is_open of game) == 1:
+                # it may not shove you into the lane of another
+                h.px is wrap_coord of [c.px - dx / dist * reach, WORLD_W]
+                h.py is wrap_coord of [c.py - dy / dist * reach, WORLD_H]
+            else:
+                c.px is wrap_coord of [h.px + dx / dist * reach, WORLD_W]
+                c.py is wrap_coord of [h.py + dy / dist * reach, WORLD_H]
     if h.state == TIRED and c.bite_wait <= 0 and h.active == 1:
         _bite_tail of [game, h, c]
 
@@ -683,17 +714,18 @@ define clouds_tick(game) as:
     local gone is 0
     for q in game.clouds:
         q.t is q.t + 1
+        local lasts is CLOUD_LIFE[q.big]
         for h in game.hunters:
-            if q.t <= CLOUD_LIFE and h.sick == 0 and h.state >= NOTICE and h.state <= LUNGE:
-                if (torus_dist of [q.px, q.py, h.px, h.py]) < CLOUD_R + h.r * 0.5:
+            if q.t <= lasts and h.sick == 0 and h.state >= NOTICE and h.state <= LUNGE:
+                if (torus_dist of [q.px, q.py, h.px, h.py]) < CLOUD_R[q.big] + h.r * 0.5:
                     h.sick is CLOUD_SICK
                     set_state of [h, TIRED]
                     tell of [game, "poisoned", h.px, h.py, h.id]
-                    q.t is CLOUD_LIFE + 1
-        if q.t > CLOUD_LIFE:
+                    q.t is lasts + 1
+        if q.t > lasts:
             gone is 1
     if gone == 1:
-        game.clouds is [q for q in game.clouds if q.t <= CLOUD_LIFE]
+        game.clouds is [q for q in game.clouds if q.t <= CLOUD_LIFE[q.big]]
 
 # ---- the director ------------------------------------------------------
 # Decides when the next hunt starts, who comes and whom it is after. While

@@ -13,11 +13,11 @@
 #
 # Limits are written out here as numbers and not taken from the constants they
 # belong to: a check that reads its limit from the game would follow it anywhere.
-KNOWN is ["ate_plant", "ate_grazer", "ate_meat", "tasted", "full", "dash", "bitten", "spiked", "poisoned", "notice", "windup", "lock", "lunge", "missed", "hunter_ate", "tail_bitten", "killed", "swallowed", "beaten", "won", "sweep_warning", "sweep", "divided", "kin_born", "kin_left", "kin_died", "died", "became_kin"]
+KNOWN is ["ate_plant", "ate_grazer", "ate_meat", "tasted", "full", "dash", "bitten", "spiked", "poisoned", "notice", "windup", "lock", "lunge", "missed", "hunter_ate", "tail_bitten", "killed", "swallowed", "beaten", "won", "sweep_warning", "sweep", "divided", "gift", "kin_born", "kin_left", "kin_died", "died", "became_kin"]
 
 define new_watch(g) as:
     cam_jump of [g.me.px, g.me.py]
-    return {"seen": {}, "ids": {}, "kinds": {}, "bites": {}, "warned": -1000, "aimed": -1000, "full": {}, "me": g.me.id, "ate": [], "shown": 0, "hunted": 0, "shows": 0, "lates": 0, "water": 0, "entered": 0, "mine": [p for p in g.me.parts], "hers": null, "first": 1, "edge": 1000.0, "calm": g.calm}
+    return {"seen": {}, "ids": {}, "kinds": {}, "bites": {}, "warned": -1000, "aimed": -1000, "full": {}, "me": g.me.id, "ate": [], "shown": 0, "hunted": 0, "shows": 0, "lates": 0, "water": 0, "entered": 0, "mine": [p for p in g.me.parts], "hers": null, "grows": 1, "edge": 1000.0, "calm": g.calm, "bar": g.me.bar}
 
 define _fail(g, text) as:
     throw of {"kind": "value", "message": f"ASSERT FAIL: {text} (seed {g.seed}, depth {g.depth}, tick {g.tick}, water {g.water})"}
@@ -33,9 +33,9 @@ define _outside(x, y) as:
     local dy is (abs of (torus_delta of [_cam.y, y, WORLD_H])) - 9.5
     return max of [dx, dy]
 
-# every aim is held two ticks less for each pool, and at most eight
+# every aim is held a tick less for each pool, and at most eight
 define _quicker(g) as:
-    return min of [8, 2 * g.depth]
+    return min of [8, g.depth]
 
 define _watch_cells(g, w) as:
     for c in g.cells:
@@ -50,8 +50,11 @@ define _watch_cells(g, w) as:
         _fail of [g, "you are one of the cells"]
     if (len of g.kin) > 1 or (len of g.cells) != 1 + (len of g.kin):
         _fail of [g, f"your daughter is the only other one ({len of g.cells} cells, {len of g.kin} daughters)"]
-    # what you grew is yours, and she has what you had, with the first part of
-    # whoever was full
+    for k in g.kin:
+        if k.bar > 50.0 or k.gift < 0.0 or k.gift > 25.0:
+            _fail of [g, f"a daughter keeps two quarters of a bar, and carries one more at most ({k.bar}, {k.gift})"]
+    # what you grew is yours, and she has what you had, with the part single that
+    # you grew double
     if g.me.id != w.me:
         if w.hers == null:
             _fail of [g, "you go on as your daughter and as nobody else"]
@@ -59,11 +62,11 @@ define _watch_cells(g, w) as:
         w.hers is null
         w.me is g.me.id
     if g.me.parts != w.mine:
-        _fail of [g, f"your parts are the ones you grew, less the last one if you died ({g.me.parts}, not {w.mine})"]
+        _fail of [g, f"your parts are the ones you grew, less the last one, or half of it, if you died ({g.me.parts}, not {w.mine})"]
     if (len of g.kin) == 0:
         w.hers is null
     elif g.kin[0].parts != w.hers:
-        _fail of [g, f"your daughter has what you had before you divided, and the first of two parts ({g.kin[0].parts}, not {w.hers})"]
+        _fail of [g, f"your daughter has what you had before you divided, and a double part single ({g.kin[0].parts}, not {w.hers})"]
 
 define _watch_hunters(g, w) as:
     local quicker is _quicker of g
@@ -170,17 +173,30 @@ define _watch_events(g, w) as:
             w.warned is g.tick
         elif what == "sweep" and g.tick - w.warned < 150:
             _fail of [g, f"the leviathan's lane is seen for two seconds and a half before it comes ({g.tick - w.warned})"]
+        elif what == "gift":
+            if e.worth < 10.0 or e.worth > 25.0:
+                _fail of [g, f"a gift is worth a quarter of the bar at most ({e.worth})"]
+            # (the bar before this tick, in which a dash may have cost two more)
+            if w.bar >= 52.1:
+                _fail of [g, f"and is for whoever has less than half of one ({w.bar})"]
+        elif what == "became_kin":
+            local lost is -1
+            for p in range of PARTS:
+                if w.hers != null:
+                    if w.mine[p] > w.hers[p]:
+                        lost is p
+            if e.lost != lost:
+                _fail of [g, f"the part you are told you lost is the one you lost ({e.lost}, not {lost})"]
         elif what == "divided":
             # twice what is left to her is what there was
-            local own is 0
+            w.grows is 1
             if w.full[f"{g.me.id}"] == 1 and g.me.bar * 2.0 >= 90.0:
-                own is 1
-            if g.me.bar * 2.0 < 68.0 or g.water != w.water + 1:
-                _fail of [g, f"you divide with two thirds of the bar and are one water further ({g.me.bar * 2.0})"]
-            if g.picks != 1 + own:
-                _fail of [g, f"two parts for whoever was full, and one for whoever was not ({g.picks}, {g.me.bar * 2.0})"]
+                w.grows is 2
+            if g.me.bar * 2.0 < 75.0 or g.water != w.water + 1:
+                _fail of [g, f"you divide with three quarters of the bar and are one water further ({g.me.bar * 2.0})"]
+            if g.grows != w.grows:
+                _fail of [g, f"your part grows double if you were full, and else not ({g.grows}, {g.me.bar * 2.0})"]
             w.hers is [p for p in g.me.parts]
-            w.first is 1
             w.water is g.water
             w.entered is g.tick
             w.shown is 0
@@ -232,10 +248,12 @@ define watch_tick(g, w) as:
     _watch_hunters of [g, w]
     _watch_food of [g, w]
     w.calm is g.calm
+    w.bar is g.me.bar
 
 # A part is grown: `part` was taken from the cards. Call it after take_part.
 define watch_part(g, w, part) as:
-    w.mine[part] is 1
-    if w.first == 1 and g.picks == 1 and w.hers != null:
+    w.mine[part] is w.grows
+    if w.grows == 2 and w.hers != null:
         w.hers[part] is 1
-    w.first is 0
+    if (len of g.offer) > 0:
+        _fail of [g, f"one part for each division ({g.offer} still to be had)"]

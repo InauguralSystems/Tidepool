@@ -16,9 +16,7 @@
 # remembers how full you were when you divided, and what you grew.
 #
 # In the lane of an open mouth nothing is counted, and there the habits are silent:
-# no teacher can take from a daughter what keeps her alive. The same is true of the
-# last water: biting the leviathan's tail is no matter of taste, and whoever is busy
-# with it does not choose to leave the grazers alone.
+# no teacher can take from a daughter what keeps her alive.
 
 HUNTS is 0
 BITES is 1
@@ -38,16 +36,18 @@ DASH_FROM is 2.0
 # thing as much as it takes to do as you do. A stronger wish than the last does not
 # get her more of what is near, only of what is far. Whoever dashes catches more, so
 # there is a row for those who save their dashes and one for those who dash.
-# Measured, not chosen: tools/lessons.eigs --takes 1 does it again, which is needed
-# when another mind ships.
+# Measured, not chosen: the mean of a cell of your line that swims alone and of
+# daughters who swim beside you, who leave you some of what is near and come home.
+# tools/lessons.eigs --takes 1 does the first again, and with --beside 1 the second,
+# which is needed when another mind ships or a rule about food or daughters changes.
 TAKES is [
     [
-        [[0.0, 0.35], [0.1, 0.39], [0.2, 0.45], [0.3, 0.54], [0.4, 0.64], [0.5, 0.73], [0.6, 0.78], [0.8, 0.84]],
-        [[0.0, 0.09], [0.1, 0.17], [0.2, 0.30], [0.3, 0.42], [0.4, 0.57], [0.5, 0.63]]
+        [[0.0, 0.45], [0.1, 0.49], [0.2, 0.53], [0.3, 0.61], [0.4, 0.67], [0.5, 0.75], [0.6, 0.80], [0.8, 0.84]],
+        [[0.0, 0.13], [0.1, 0.21], [0.2, 0.34], [0.3, 0.45], [0.4, 0.58], [0.5, 0.63]]
     ],
     [
-        [[0.0, 0.70], [0.1, 0.75], [0.2, 0.79], [0.3, 0.85], [0.4, 0.90], [0.5, 0.93], [0.6, 0.96]],
-        [[0.0, 0.13], [0.1, 0.21], [0.2, 0.36], [0.3, 0.55], [0.4, 0.67], [0.5, 0.73]]
+        [[0.0, 0.71], [0.1, 0.76], [0.2, 0.81], [0.3, 0.84], [0.4, 0.88], [0.5, 0.92], [0.6, 0.94]],
+        [[0.0, 0.15], [0.1, 0.26], [0.2, 0.40], [0.3, 0.53], [0.4, 0.67], [0.5, 0.73]]
     ]
 ]
 
@@ -86,7 +86,7 @@ define new_line(w) as:
     buf_copy of [w, 0, born, 0, SENSES * 2]
     born[S_PREY * 2] is 0.0
     born[S_TAIL * 2] is 0.0
-    local line is {"w": w, "born": born, "own": buffer of [SENSES, 2], "young": buffer of [SENSES, 2], "took": [0.0, 0.0, 0.0], "had": [0.0, 0.0, 0.0], "keep": KEEP, "habits": [0.0, 0.0, 0.0], "now": _looks_anew of [-1, -1], "lessons": 0, "filled": [], "divided": [0, 0], "grew": [0.0 for p in range of PARTS]}
+    local line is {"w": w, "born": born, "own": buffer of [SENSES, 2], "young": buffer of [SENSES, 2], "took": [0.0, 0.0, 0.0], "had": [0.0, 0.0, 0.0], "keep": KEEP, "habits": [0.0, 0.0, 0.0], "said": [-1, -1, -1], "now": _looks_anew of [-1, -1], "lessons": 0, "filled": [], "divided": [0, 0], "grew": [0.0 for p in range of PARTS]}
     line.filled is _born_filled of line
     _own_weights of line
     buf_copy of [line.own, 0, line.young, 0, SENSES * 2]
@@ -145,7 +145,7 @@ define line_dashes(line, dashes) as:
             line.own[q[0] * 2 + 1] is (min of [bred, back]) - bred
 
 # Whoever divides where a full bar still counts as one teaches her to wait until
-# hers is full: just before that she would grow one part and not two.
+# hers is full: just before that her part would not grow double.
 define _fills_up(line, i) as:
     return line.filled[i] >= FULL_UNTIL / BAR_FULL
 
@@ -215,7 +215,7 @@ define _looks_anew(id, tick) as:
 # Your line watches a cell that somebody flies. Call it before every tick, when the
 # wishes for it are written: the events are still those of the tick before.
 define line_watches(line, game, c) as:
-    if c.active == 0 or game.water == BOSS_WATER:
+    if c.active == 0:
         return null
     if line.now.id != c.id or line.now.tick + 1 != game.tick:
         line.now is _looks_anew of [c.id, game.tick]
@@ -291,16 +291,38 @@ TRAITS is [["leave grazers alone", "hunt a grazer now and then", "hunt grazers"]
 TRAITS_FROM is [[0.15, 0.5], [0.15, 0.4], [0.25, 0.5]]
 # no fuller than this: in a hurry to divide
 HURRIED is DIVIDE_FROM / BAR_FULL + 0.05
+define _words_for(line, i) as:
+    if line.had[i] < SEEN_ENOUGH:
+        return -1
+    local much is line.took[i] / line.had[i]
+    if much < TRAITS_FROM[i][0]:
+        return 0
+    if much >= TRAITS_FROM[i][1]:
+        return 2
+    return 1
+
+# Whoever has read these words: from now on the opposite is told as a change, once
+# and before all the rest. "They hunt grazers" and a minute later "they leave grazers
+# alone" sounds like a mistake.
+define line_said(line) as:
+    for i in range of HABITS:
+        local words is _words_for of [line, i]
+        if words >= 0:
+            line.said[i] is words
+
 define line_traits(line) as:
     local found is []
     for i in range of HABITS:
-        if line.had[i] >= SEEN_ENOUGH:
+        local words is _words_for of [line, i]
+        if words >= 0:
             local much is line.took[i] / line.had[i]
-            local text is TRAITS[i][1]
-            if much < TRAITS_FROM[i][0]:
-                text is TRAITS[i][0]
-            elif much >= TRAITS_FROM[i][1]:
-                text is TRAITS[i][2]
+            local text is TRAITS[i][words]
+            if words == 0 and line.said[i] == 2:
+                much is 2.0
+                text is f"no longer {TRAITS[i][2]}"
+            elif words == 2 and line.said[i] == 0:
+                much is 2.0
+                text is f"{TRAITS[i][2]} now"
             if text != "":
                 append of [found, [much, text]]
     if line.divided[0] > 2:

@@ -6,11 +6,11 @@ load_file of "src/all.eigs"
 load_file of "tools/promises.eigs"
 
 print of "=== Run tests ==="
-shipped is (load_minds of null)[0].w
+shipped is (load_minds of null)[-1].w
 
 seen is {}
 dice is {"s": 1}
-define toss() as:
+define luck() as:
     dice.s is (dice.s * 48271) % 2147483647
     return dice.s / 2147483647.0
 
@@ -26,8 +26,8 @@ define play(seed, depth, ticks, fly) as:
                 w is new_watch of g
             game_tick of g
             watch_tick of [g, w]
-            loop while (len of g.offer) > 0:
-                local part is g.offer[floor of ((toss of null) * (len of g.offer))]
+            if (len of g.offer) > 0:
+                local part is g.offer[floor of ((luck of null) * (len of g.offer))]
                 take_part of [g, part]
                 watch_part of [g, w, part]
             if g.over == 1:
@@ -41,13 +41,13 @@ define play(seed, depth, ticks, fly) as:
 define masher(g, t) as:
     for c in g.cells:
         if t % 7 == 0:
-            local a is (toss of null) * TAU
+            local a is (luck of null) * TAU
             c.wx is cos of a
             c.wy is sin of a
-            c.thr is toss of null
-        if (toss of null) < 0.05:
+            c.thr is luck of null
+        if (luck of null) < 0.05:
             c.dash is 1
-        if (toss of null) < 0.05:
+        if (luck of null) < 0.05:
             c.divide is 1
     # it would never get that far by itself
     if t % 700 == 699:
@@ -75,8 +75,9 @@ runs is 0
 wins is 0
 quiet is KNOWN
 loop while ((len of quiet) > 0 or wins == 0 or wins == runs) and runs < 14:
-    who_ is [EXPERT, SPIKY, RECKLESS][runs % 3]
-    g is play of [37 + runs, [0, 4, 4][runs % 3], 24000, flown_by of who_]
+    # (the third is often so hungry that its daughter feeds it)
+    who_ is [EXPERT, SPIKY, SKILLS["casual"], RECKLESS][runs % 4]
+    g is play of [37 + runs, [0, 4, 0, 4][runs % 4], 24000, flown_by of who_]
     runs is runs + 1
     wins is wins + g.won
     quiet is [k for k in KNOWN if seen[k] == null]

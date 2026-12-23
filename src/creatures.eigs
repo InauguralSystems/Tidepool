@@ -12,6 +12,7 @@ HUNT_BAKED is 56.0
 GRAZ_BAKED is 24.0
 LEVI_BAKED is 84.0
 LINK_BAKED is 62.0
+SHIELD_BAKED is 66.0
 
 # ---- tails -------------------------------------------------------------
 # A swimmer's tail is three sections, each painted for every bend it can have,
@@ -75,8 +76,10 @@ define draw_tail(who, x, y, r, ang, t, alpha) as:
 
 # ---- the swimmer and its kin -------------------------------------------
 # who is "me" or "kin"; look holds what it wears and what it is doing:
-#   parts   1 for each part it has, in the order of PART_NAMES
+#   parts   for each part, in the order of PART_NAMES: 0, 1, or 2 where it has
+#           grown double, and is drawn that much bigger
 #   gape 0..1, shut 1 with eyes closed, flash 0..1 lit white, alpha 0..255
+GROWN_SHOWN is [0.0, 1.0, 1.32]
 define draw_swimmer(who, x, y, r, ang, t, look) as:
     local k is r / SWIM_BAKED
     local alpha is look.alpha
@@ -84,22 +87,13 @@ define draw_swimmer(who, x, y, r, ang, t, look) as:
     draw_tail of [who, x, y, r, ang, t, alpha]
     if has[FINS] > 0:
         local beat is 1.0 + (sin of (t.beat * 0.5)) * (0.5 + 0.5 * t.effort)
-        sprite of [f"{who}_fins{(min of [2, floor of (beat * 1.5)])}", x, y, k, ang, alpha]
+        sprite of [f"{who}_fins{(min of [2, floor of (beat * 1.5)])}", x, y, k * GROWN_SHOWN[has[FINS]], ang, alpha]
     if has[JET] > 0:
-        sprite of ["part_jet", x, y, k, ang, alpha]
+        sprite of ["part_jet", x, y, k * GROWN_SHOWN[has[JET]], ang, alpha]
     sprite of [f"{who}_body", x, y, k, ang, alpha]
-    if has[COIL] > 0:
-        sprite of ["part_coil", x, y, k, ang, alpha]
-    if has[HIDE] > 0:
-        sprite of ["part_hide", x, y, k, ang, alpha]
-    if has[POISON] > 0:
-        sprite of ["part_poison", x, y, k, ang, alpha]
-    if has[SPIKES] > 0:
-        sprite of ["part_spikes", x, y, k, ang, alpha]
-    if has[FILTER] > 0:
-        sprite of ["part_filter", x, y, k, ang, alpha]
-    if has[JAW] > 0:
-        sprite of [f"part_jaw{(min of [2, floor of (look.gape * 3)])}", x, y, k, ang, alpha]
+    for q in [[COIL, "part_coil"], [HIDE, "part_hide"], [POISON, "part_poison"], [SPIKES, "part_spikes"], [FILTER, "part_filter"], [JAW, f"part_jaw{(min of [2, floor of (look.gape * 3)])}"]]:
+        if has[q[0]] > 0:
+            sprite of [q[1], x, y, k * GROWN_SHOWN[has[q[0]]], ang, alpha]
     if look.shut == 1:
         sprite of ["eyes_shut", x, y, k, ang, alpha]
     else:
@@ -109,6 +103,12 @@ define draw_swimmer(who, x, y, r, ang, t, look) as:
         sprite of [f"{who}_body", x, y, k, ang, floor of (255 * look.flash)]
         sprite of [f"{who}_body", x, y, k, ang, floor of (255 * look.flash)]
         draw_blend_mode of "alpha"
+
+# The sign that stands for your daughter: she herself, small, in a bubble.
+define draw_kin_sign(x, y, r, ang) as:
+    sprite of ["shield", x, y, r / SHIELD_BAKED, 0, 200]
+    for pic in ["kin_body", "eyes_open"]:
+        sprite of [pic, x, y, r * 0.6 / SWIM_BAKED, ang, 240]
 
 # ---- hunters -----------------------------------------------------------
 # The tail of a hunter runs from its body to its soft spot, which the rules put

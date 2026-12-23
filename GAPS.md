@@ -43,7 +43,7 @@ arithmetic, and an image under 1 us at any size. So creatures are pictures.
 A function that assigns to a name which a `load_file`d file defined writes to
 nowhere, without a word, unless its own file assigns that name too. Everything
 that changes while the game runs is kept in dictionaries (`_cam`, `_view`,
-`_ui`).
+`_ui`), and `make lint` looks for the rest (`tools/shared_names.py`).
 
 ### GAP-014: "No event" can mean that one was not understood
 
@@ -76,8 +76,8 @@ only works on a dark ground.
 
 [EigenScript#3239](https://github.com/InauguralSystems/EigenScript/issues/3239).
 All files share one scope, and the later definition replaces the earlier one
-without a word, also for code that was using it. Look for the name before you
-write a helper in a tool or a test.
+without a word, also for code that was using it. `make lint` finds them
+(`tools/shared_names.py`); a line that means it says so with `# replaces: why`.
 
 ### GAP-019: No index straight after a list comprehension
 

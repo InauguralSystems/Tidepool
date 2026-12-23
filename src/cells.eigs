@@ -10,36 +10,28 @@ define cell_radius(bar) as:
     return CELL_THIN + CELL_FAT * bar / BAR_FULL
 
 define new_cell(id, x, y, bar) as:
-    return {"id": id, "active": 1, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": 0.0, "bar": bar, "r": cell_radius of bar, "wx": 1.0, "wy": 0.0, "thr": 0.0, "dash": 0, "divide": 0, "dash_wait": 0, "full": 0, "safe": 0, "bite_wait": 0, "cause": "", "parts": [0 for i in range of PARTS], "kin": 0, "born": 0, "swept": 0, "leashed": 0}
+    return {"id": id, "active": 1, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": 0.0, "bar": bar, "r": cell_radius of bar, "wx": 1.0, "wy": 0.0, "thr": 0.0, "dash": 0, "divide": 0, "dash_wait": 0, "full": 0, "safe": 0, "bite_wait": 0, "cause": "", "parts": [0 for i in range of PARTS], "kin": 0, "gift": 0.0, "born": 0, "swept": 0}
 
 # ---- what the parts do -------------------------------------------------
+# c.parts has for each part 0, or 1 if it is grown, or 2 if it is grown double.
 define cell_speed(c) as:
-    return CELL_SPEED * (1.0 + FIN_GAIN * c.parts[FINS])
+    return CELL_SPEED * FIN_SPEED[c.parts[FINS]]
 define dash_speed(c) as:
-    return DASH_SPEED + JET_GAIN * c.parts[JET]
+    return JET_SPEED[c.parts[JET]]
 # a dash never takes the last point: the one that saves you must not kill you
 define dash_cost(c) as:
-    local cost is DASH_COST
-    if c.parts[COIL] > 0:
-        cost is cost * COIL_SHARE
-    return min of [cost, max of [0.0, c.bar - 1.0]]
+    return min of [DASH_COST * COIL_SHARE[c.parts[COIL]], max of [0.0, c.bar - 1.0]]
 define dash_rest(c) as:
-    if c.parts[COIL] > 0:
-        return COIL_WAIT
-    return DASH_WAIT
-define bite_damage(c) as:
-    return 1 + c.parts[JAW]
+    return COIL_WAIT[c.parts[COIL]]
 define plant_pull(c) as:
-    if c.parts[FILTER] > 0:
-        return FILTER_PULL
-    return PLANT_PULL
+    return FILTER_PULL[c.parts[FILTER]]
 
 define can_dash(c) as:
     if c.dash_wait > 0:
         return 0
     return 1
 
-# Whether you grow two parts may not hang on a last bite of food: whoever has
+# Whether a part grows double may not hang on a last bite of food: whoever has
 # been full still counts as full until a good part of it is gone.
 define _keep_full(c) as:
     if c.bar < FULL_UNTIL:
@@ -64,7 +56,7 @@ define cell_swim(game, c) as:
             c.dash_wait is dash_rest of c
             c.bar is c.bar - (dash_cost of c)
             if c.parts[POISON] > 0:
-                append of [game.clouds, {"px": c.px, "py": c.py, "t": 0}]
+                append of [game.clouds, {"px": c.px, "py": c.py, "t": 0, "big": c.parts[POISON]}]
             tell of [game, "dash", c.px, c.py, c.id]
     local speed is (cell_speed of c) * c.thr
     c.vx is c.vx + ((cos of c.ang) * speed - c.vx) * CELL_GRIP * TICK
@@ -77,15 +69,20 @@ define cell_swim(game, c) as:
         c.safe is c.safe - 1
     if c.bite_wait > 0:
         c.bite_wait is c.bite_wait - 1
-    c.bar is c.bar - game.drain * TICK
+    c.bar is c.bar - BAR_DRAIN * TICK
     c.r is cell_radius of (max of [c.bar, 0.0])
     _keep_full of c
 
 # ---- eating and being eaten --------------------------------------------
 # Everything a cell eats goes through here. What you eat yourself is also what
 # you may grow: game.ate has the kinds whose part you do not have yet, the last
-# one eaten at its end, and game.diet how much of your food was green.
+# one eaten at its end, and game.diet how much of your food was green. A daughter
+# carries for you what goes beyond her own two quarters.
 define feed_cell(game, c, amount, kind) as:
+    if c.kin == 1 and c.bar + amount > KIN_KEEPS:
+        local over is min of [amount, c.bar + amount - KIN_KEEPS]
+        c.gift is min of [GIFT_MOST, c.gift + over]
+        amount is amount - over
     c.bar is min of [BAR_FULL, c.bar + amount]
     c.r is cell_radius of c.bar
     if c.full == 0 and c.bar >= BAR_FULL:
@@ -106,6 +103,12 @@ define feed_cell(game, c, amount, kind) as:
                 tell of [game, "tasted", c.px, c.py, kind]
             append of [game.ate, kind]
 
+# Does a thing of this size touch the jaws? (dx, dy) points from the cell to it.
+define in_jaws(c, dx, dy, size) as:
+    local ahead is dx - (cos of c.ang) * c.r * MOUTH_AHEAD
+    local aside is dy - (sin of c.ang) * c.r * MOUTH_AHEAD
+    return ahead * ahead + aside * aside < (c.r + size) * (c.r + size)
+
 # is this point in front of the cell, within the cosine given?
 define cell_faces(c, dx, dy, dist, least) as:
     if dist < 0.0001:
@@ -117,10 +120,7 @@ define cell_faces(c, dx, dy, dist, least) as:
 # what a bite takes from a cell here and now; `share` is what its spikes let
 # through
 define bite_price(game, c, cost, share is 1.0) as:
-    cost is (cost + (min of [DEEP_BITE_MOST, game.depth * DEEP_BITE])) * share
-    if c.parts[HIDE] > 0:
-        cost is cost * HIDE_SHARE
-    return cost
+    return (cost + (min of [DEEP_BITE_MOST, game.depth * DEEP_BITE])) * share * HIDE_SHARE[c.parts[HIDE]]
 
 # what the next bite would take from it, whoever comes: in the last water, and
 # while it crosses the one before, that is the leviathan

@@ -80,7 +80,7 @@ loop while app.screen != "end" and pictures < 60000:
             at_hand.down is 0
     elif app.game.over == 0:
         me is app.game.me
-        skill.dash is told of (["lunge"])
+        skill.dash is told of ["lunge", "graze"]
         skill.hunt is told of ["tail", "boss"]
         script_pilot of [app.game, me, pilot]
         dash is me.dash

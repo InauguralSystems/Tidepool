@@ -13,15 +13,16 @@ pictures can differ. All commands run in the root of the repository.
 |---|---|
 | see any moment | `make moments MOMENTS="ring cards"`: one name gives the whole picture, none gives the sheet of all |
 | see the painted pictures | `make art-sheet`; repaint one with `make art ART="lane"` |
-| know what a rule would do | `$EIG tools/what_if.eigs "BITE_COST is 25.0" -- tools/playtest.eigs --pilot steady --out /abs/new.csv` |
+| know what a rule would do | `$EIG tools/what_if.eigs "BITE_COST is 34.0" -- tools/playtest.eigs --pilot steady --out /abs/new.csv` |
 | know whether that is luck | the same run without the change, then `$EIG tools/compare_runs.eigs old.csv new.csv` |
 | know who wins and who dies of what | `make playtest PLAY="--pilot casual,expert --depth 3 --runs 100"`; a pilot can also be a mind, by its file |
 | know whether a lunge is fair | `$EIG tools/dodge_window.eigs --kind eel --depth 4` |
+| know whether the hints can be read | `make hints HINTS="--pilot casual --runs 4"`: for every sentence how often it came, how long it stood and why it went |
 | tidy up without changing the game | `$EIG tools/same_runs.eigs` before and after: the same lines |
 | know what a frame costs | `make cost COST="--window 1366x768"` with nothing else running |
 | hear the sounds | `make sounds` writes them to `sounds/` |
 | judge a mind | `$EIG eval_policy.eigs --minds a.txt --first N` on pools nobody has used |
-| know what a line learns | `$EIG tools/lessons.eigs`; after breeding another mind first `--takes 1` |
+| know what a line learns | `$EIG tools/lessons.eigs`, and `--beside 1` for daughters in whole runs; after breeding another mind first `--takes 1`, with and without `--beside 1` |
 | know whether the tests would notice | `make faults FAULTS="rules mind"` |
 | play the real program from a list of keys and clicks | `tools/drive.sh -b` of [eigs-gfx-testkit](https://github.com/InauguralSystems/eigs-gfx-testkit) |
 

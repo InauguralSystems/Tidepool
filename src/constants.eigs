@@ -36,10 +36,10 @@ BAR_START is 50.0
 BAR_FULL is 100.0
 # what living costs a second
 BAR_DRAIN is 0.5
-# The bar has three thirds. A bite costs one (BITE_COST). From two on a cell may
-# divide, into two equal halves, and grow one part; whoever waits until all
-# three are full grows two, and her daughter the first of them.
-DIVIDE_FROM is 68.0
+# The bar has four quarters. A bite costs one (BITE_COST). From three on a cell may
+# divide, into two equal halves, and grow a part; whoever waits until all four are
+# full grows it double, and her daughter grows it single.
+DIVIDE_FROM is 75.0
 # it still counts as full until the bar falls below this
 FULL_UNTIL is 90.0
 DASH_SPEED is 10.0
@@ -52,8 +52,11 @@ SAFE_AFTER_RETURN is 120
 HURT_SHARE is 0.8
 # how fast a bite throws you
 THROWN_SPEED is 9.0
-# a mouth reaches a little past the skin
+# A mouth reaches a little past the skin. In front it reaches as far as the jaws
+# are drawn: whatever touches a second circle as big as the body, so many radii
+# ahead of its middle, is eaten too.
 MOUTH_SHARE is 1.1
+MOUTH_AHEAD is 0.55
 
 # ---- the kinds ---------------------------------------------------------
 GRAZER is 0
@@ -88,30 +91,37 @@ PART_OF is [FINS, JAW, JET, SPIKES, COIL, POISON, HIDE, -1, FILTER, -1]
 # every division offers at least two cards, so that there is something to choose
 OFFER_LEAST is 2
 OFFER_MOST is 3
-# green comes to you from this far
-FILTER_PULL is 2.0
-FIN_GAIN is 0.10
-# a bite in a tail takes one life more and tears off this much more meat
-JAW_MEAT is 1
-JET_GAIN is 5.0
+# What a part does: a cell without it, one that grew it, and one that grew it
+# double.
+# green drifts into your mouth from this far
+FILTER_PULL is [0.35, 2.0, 3.0]
+# how many times as fast you swim
+FIN_SPEED is [1.0, 1.10, 1.16]
+# how many lives a bite in a tail takes, and how much more meat it tears off; the
+# leviathan loses one life a bite, whatever the jaw
+JAW_BITES is [1, 2, 3]
+JAW_MEAT is [0, 1, 2]
+# how hard a dash pushes
+JET_SPEED is [DASH_SPEED, 16.0, 19.0]
 # Spikes meet a lunge only if you face it: the bite costs this share, and
-# whoever bites loses a life and this much meat.
-SPIKE_SHARE is 0.25
+# whoever bites loses a life and some meat.
+SPIKE_SHARE is [1.0, 0.25, 0.10]
 SPIKE_MEAT is 1
-# a dash comes back sooner and costs this share
-COIL_WAIT is 24
-COIL_SHARE is 0.5
-HIDE_SHARE is 0.67
-# A cloud waits behind a dash for the first hunter that swims into it. The same
-# hunter cannot be poisoned again for this long.
-CLOUD_R is 1.3
-CLOUD_LIFE is 180
+# how soon a dash comes back, and what share of its price it costs
+COIL_WAIT is [DASH_WAIT, 24, 16]
+COIL_SHARE is [1.0, 0.5, 0.25]
+# the share of a bite that comes through
+HIDE_SHARE is [1.0, 0.60, 0.45]
+# A cloud waits behind a dash for the first hunter that swims into it: how big it
+# is and how long it lasts. The same hunter cannot be poisoned again for
+# CLOUD_SICK.
+CLOUD_R is [0.0, 1.3, 1.8]
+CLOUD_LIFE is [0, 180, 300]
 CLOUD_SICK is 600
 
 # ---- food --------------------------------------------------------------
 PLANT_R is 0.28
 PLANT_WORTH is 1.0
-PLANT_PULL is 0.35
 PLANT_PULL_SPEED is 6.0
 BLOOMS is 4
 BLOOM_PLANTS is 8
@@ -170,10 +180,9 @@ LOCK_TICKS is 22
 MOUTH_COS is 0.7
 FEED_TICKS is 60
 BOLT_TICKS is 24
-# A bite costs a third of the bar, so a full cell survives two of them. After
-# dividing as early as you may, the next one kills; after dividing full you can
-# take one.
-BITE_COST is 34.0
+# A bite costs a quarter of the bar, so a full cell survives three of them. After
+# dividing you can take one, however early you divide.
+BITE_COST is 25.0
 # a second lunge right after the first: its aim turns fast and stands still
 # this long
 SECOND_LOCK is 14
@@ -222,38 +231,36 @@ SHOW_Y is 8.0
 SHOW_IN is 1.5
 SHOW_ASIDE is 8.5
 SHOW_HURRY is 6.0
-# The very first mouth that opens at you in the first water of the first pool,
-# or of the gentle one, warns this much longer.
+# The very first mouth that opens at you in the first pool, or in the gentle one,
+# warns this much longer, whichever water you are in by then.
 FIRST_LONGER is 30
 
 # ---- deeper pools ------------------------------------------------------
 # Whoever wins goes on in a deeper pool, so that the game finds the place where
 # it is hard for this player. With each pool every aim is held DEEP_QUICKER
-# ticks less, a bite costs DEEP_BITE more, living costs DEEP_HUNGER of itself
-# more, and the calm is a little shorter. An aim is never held less than
-# DEEP_QUICKEST ticks short of its length: a dash as it stops still saves you,
-# and two aims never stop closer together than a dash takes to come back. And
-# one bite never kills the cell you begin with.
-DEEP_QUICKER is 2
+# ticks less, a bite costs DEEP_BITE more, and the calm is a little shorter. An
+# aim is never held less than DEEP_QUICKEST ticks short of its length: a dash as
+# it stops still saves you, and two aims never stop closer together than a dash
+# takes to come back. And one bite never kills the cell you begin with.
+DEEP_QUICKER is 1
 DEEP_QUICKEST is 8
 DEEP_BITE is 1.5
-DEEP_BITE_MOST is 10.0
-DEEP_HUNGER is 0.05
-DEEP_CALM is 0.85
+DEEP_BITE_MOST is 20.0
+DEEP_CALM is 0.92
 # Counting waters and pools together, every so many steps down one more may hunt
-# you at once: first in the fourth water of the sixth pool, then in the third
-# water of the seventh, and so on upwards. The leviathan always comes alone.
-DEEP_STEP is 8
+# you at once: first in the fourth water of the tenth pool, then in the third
+# water of the eleventh, and so on upwards. The leviathan always comes alone.
+DEEP_STEP is 12
 # A pool for the first tries lies this deep: every aim is held longer, a bite
-# costs less, living is cheaper and the calm is long.
-GENTLE_DEPTH is -6
+# costs half as much and the calm is twice as long.
+GENTLE_DEPTH is -8
 
 # ---- the leviathan -----------------------------------------------------
 # One creature. Each division halves the world, so it is half as big each time
 # you meet it: half a pool long at first, three and a half times you at last.
 LEVI_R is [38.4, 19.2, 9.6, 4.8, 2.4]
-# what its bite costs, and being in its way when it crosses
-LEVI_COST is 45.0
+# what its bite costs, and being in its way when it crosses: a quarter and a half
+LEVI_COST is 37.5
 SWEEP_WATER is 3
 SWEEP_FIRST is 480
 SWEEP_WARNING is 150
@@ -275,12 +282,23 @@ BOSS_GAP is 0.9
 # again she goes her own way, and the new one takes her place.
 FAMILY_MOST is 1
 LEAVE_SPEED is 7.0
-LEASH_FAR is 10.0
-LEASH_NEAR is 5.0
-# a daughter begins to feel the way home this far from you, and feels it
-# fully after as much again
-HOME_NEAR is 5.0
-HOME_FULL is 5.0
+# She keeps two quarters of a bar for herself. What she eats beyond that she
+# carries, up to one quarter, and it is for you: when you have less than two
+# yourself she brings it, from GIFT_LEAST on, and gives it to you this near, skin
+# to skin.
+KIN_KEEPS is 50.0
+GIFT_MOST is 25.0
+GIFT_LEAST is 10.0
+GIFT_BELOW is 50.0
+GIFT_GAP is 1.0
+# She begins to feel the way home this far from you, and feels it more the
+# further she is: by 1 for each HOME_FULL more, up to HOME_MOST. With something for
+# you and you in need of it she feels it that much wherever she is.
+HOME_NEAR is 6.0
+HOME_FULL is 4.0
+HOME_MOST is 3.0
+# what lies this near to you, and nearer to you than to her, she leaves to you
+KIN_LEAVES is 4.0
 # How far apart you and your daughter are kept, skin to skin, and how much of
 # what is missing she gives way in a tick. You never give way.
 KIN_ROOM is 0.3

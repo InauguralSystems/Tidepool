@@ -28,8 +28,9 @@ load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
 load_file of "tools/run_stats.eigs"
 
-COLUMNS is ["seed", "pilot", "water", "won", "seconds", "bitten", "dodged", "bites", "kills", "swallowed", "plants", "grazers", "meat", "dashes", "daughters", "daughters_lost", "lives", "end", "parts", "crossings"]
-# and for each water: seconds in it, lunges dodged and bites taken there
+COLUMNS is ["seed", "pilot", "water", "won", "seconds", "bitten", "dodged", "bites", "kills", "swallowed", "plants", "grazers", "meat", "dashes", "daughters", "daughters_lost", "lives", "end", "parts", "crossings", "deaths"]
+# (deaths: what killed each of your cells) and for each water: seconds in it, lunges
+# dodged and bites taken there
 PER_WATER is ["secs", "dodged", "bitten"]
 for _q in PER_WATER:
     for _w in range of WATERS:
@@ -81,7 +82,7 @@ define one_run(o, name, seed, brain) as:
         local p is new_pilot of [skill, seed]
         fly is (game, c) => script_pilot of [game, c, p]
     # count by water, from the events of the tick before
-    local by is {"secs": [0 for w in range of WATERS], "dodged": [0 for w in range of WATERS], "bitten": [0 for w in range of WATERS], "crossings": 0}
+    local by is {"secs": [0 for w in range of WATERS], "dodged": [0 for w in range of WATERS], "bitten": [0 for w in range of WATERS], "crossings": 0, "deaths": []}
     local watched is (game, c) => _count_and_fly of [game, c, fly, by, line]
     local r is whole_run of [watched, seed, line, o.secs, chooser of o, o.depth]
     local g is r.game
@@ -98,7 +99,7 @@ define one_run(o, name, seed, brain) as:
     local called is f"{seed}"
     if (index_of of [o.pilot, ","]) >= 0:
         called is f"{name}-{seed}"
-    local row is [called, name, g.water + 1, g.won, floor of (g.tick / 60), t.bitten, t.dodged, t.bites, t.kills, t.swallowed, t.plants, t.grazers, t.meat, t.dashes, t.daughters, t.daughters_lost, t.lives, ending, worn, by.crossings]
+    local row is [called, name, g.water + 1, g.won, floor of (g.tick / 60), t.bitten, t.dodged, t.bites, t.kills, t.swallowed, t.plants, t.grazers, t.meat, t.dashes, t.daughters, t.daughters_lost, t.lives, ending, worn, by.crossings, join of [by.deaths, " "]]
     for q in PER_WATER:
         for w in range of WATERS:
             local v is by[q][w]
@@ -124,6 +125,8 @@ define _count_water(game, by) as:
             by.bitten[game.water] is by.bitten[game.water] + 1
         elif e.what == "sweep":
             by.crossings is by.crossings + 1
+        elif e.what == "died":
+            append of [by.deaths, game.cause]
 
 # a skill with its own idea of when to divide, or the one that was asked for
 define dict_merge_of(skill, split_at) as:

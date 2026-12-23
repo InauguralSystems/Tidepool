@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Parse-check every source with the runtime's linter, side by side. Errors
-# fail; warnings are printed and do not. Without files it also asks whether every
-# planted fault (make faults) still finds its text, or the list would go stale
-# unseen.
+# fail; warnings are printed and do not. Without files it also asks whether a name
+# has two meanings in one program, and whether every planted fault (make faults)
+# still finds its text, or the list would go stale unseen.
 #
 #   tools/lint.sh EIGENSCRIPT [file...]
 set -uo pipefail
@@ -13,6 +13,7 @@ shift
 bad=0
 if [ $# = 0 ]; then
     set -- ./*.eigs src/*.eigs tools/*.eigs
+    said=$(EIGENSCRIPT=$EIG python3 tools/shared_names.py "$@") || { printf '  LINT FAIL\n%s\n' "$said"; bad=1; }
     if [ -e .git ]; then
         for f in tools/faults/*.py; do
             said=$(python3 tools/plant.py "$f" --lands) || { printf '  LINT FAIL %s\n%s\n' "$f" "$said"; bad=1; }

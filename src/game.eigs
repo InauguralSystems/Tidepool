@@ -10,10 +10,6 @@
 # also `kind` (of hunter or food) and `who` (the cell that did it). The
 # picture, the sound and the statistics read that list and write nothing back.
 
-# what living costs a second, here and now
-define set_drain(game) as:
-    game.drain is BAR_DRAIN * (1.0 + DEEP_HUNGER * game.depth)
-
 define tell(game, what, x, y, n) as:
     local e is {"what": what, "x": x, "y": y, "n": n}
     append of [game.events, e]
@@ -51,8 +47,7 @@ define ladder_of(seed, depth) as:
 define new_game(seed, depth is 0) as:
     seed_random of seed
     local me is new_cell of [1, WORLD_W * 0.5, WORLD_H * 0.5, BAR_START]
-    local game is {"seed": seed, "depth": depth, "tick": 0, "water": 0, "drain": 0.0, "me": me, "cells": [me], "kin": [], "leavers": [], "next_id": 10, "blooms": [], "plants": [], "grazers": [], "hunters": [], "meat": [], "clouds": [], "ladder": ladder_of of [seed, depth], "calm": FIRST_CALM, "shown": 0, "entered": 0, "back": 0 - RETURN_HOLDS, "hunts": 0, "warned": 0, "spawn_wait": FIRST_SPAWN, "spawned": 0, "sweep": null, "sweep_wait": SWEEP_FIRST, "sweeps": 0, "mouths": 0, "aimed": -1000, "ate": [], "diet": {"green": 0.0, "flesh": 0.0}, "offer": [], "picks": 0, "events": [], "over": 0, "won": 0, "cause": ""}
-    set_drain of game
+    local game is {"seed": seed, "depth": depth, "tick": 0, "water": 0, "me": me, "cells": [me], "kin": [], "leavers": [], "next_id": 10, "blooms": [], "plants": [], "grazers": [], "hunters": [], "meat": [], "clouds": [], "ladder": ladder_of of [seed, depth], "calm": FIRST_CALM, "shown": 0, "entered": 0, "back": 0 - RETURN_HOLDS, "hunts": 0, "warned": 0, "spawn_wait": FIRST_SPAWN, "spawned": 0, "sweep": null, "sweep_wait": SWEEP_FIRST, "sweeps": 0, "mouths": 0, "aimed": -1000, "ate": [], "diet": {"green": 0.0, "flesh": 0.0}, "offer": [], "grows": 1, "events": [], "over": 0, "won": 0, "cause": ""}
     for i in range of BLOOMS:
         append of [game.blooms, null]
     for i in range of (BLOOMS * BLOOM_PLANTS + STRAYS):
@@ -104,8 +99,7 @@ define may_divide(game, c) as:
 # what hunted you is now small enough to eat.
 define divide_cell(game, c) as:
     game.water is game.water + 1
-    set_drain of game
-    game.picks is 1 + c.full
+    game.grows is 1 + c.full
     c.bar is c.bar * 0.5
     c.r is cell_radius of c.bar
     c.full is 0
@@ -180,6 +174,19 @@ define kin_gives_way(game) as:
             k.px is wrap_coord of [k.px + dx / d * short * KIN_YIELDS, WORLD_W]
             k.py is wrap_coord of [k.py + dy / d * short * KIN_YIELDS, WORLD_H]
 
+# When you have less than two quarters of your bar left, she gives you what she
+# has eaten beyond her own two, skin to skin (feed_cell, and S_HOME in mind.eigs).
+define bring_gifts(game) as:
+    local me is game.me
+    if me.bar >= GIFT_BELOW:
+        return null
+    for k in game.kin:
+        if k.gift >= GIFT_LEAST and (torus_dist of [me.px, me.py, k.px, k.py]) < me.r + k.r + GIFT_GAP:
+            local e is tell of [game, "gift", k.px, k.py, k.id]
+            e.worth is k.gift
+            feed_cell of [game, me, k.gift, SCRAPS]
+            k.gift is 0.0
+
 # She swims off, out of your sight, and nothing in this pool touches her.
 define _leavers_tick(game) as:
     if (len of game.leavers) == 0:
@@ -206,36 +213,37 @@ define offer_parts(game, w) as:
         w is w - 1
     return offer
 
-# how many parts you would grow if you divided now
-define parts_ahead(game) as:
-    return min of [1 + game.me.full, len of (offer_parts of [game, game.water])]
+# What you would grow if you divided now: 1 a part, 2 one that is double, or 0 if
+# there is none left that you do not have.
+define growth_ahead(game) as:
+    if (len of (offer_parts of [game, game.water])) == 0:
+        return 0
+    return 1 + game.me.full
 
 # Grow the part on one of the cards. It is yours alone: your daughter stays as
 # you were before, and if you die you go on without it. But whoever divided full
-# grows two, and the first of them her daughter grows with her. The other cards
-# stay on the table while there is still a pick left.
+# grows it double, and her daughter grows it single.
 define take_part(game, part) as:
     if not (list_contains of [game.offer, part]):
         return 0
-    game.me.parts[part] is 1
-    if game.picks > 1:
+    game.me.parts[part] is game.grows
+    if game.grows == 2:
         for k in game.kin:
             k.parts[part] is 1
     game.ate is [k for k in game.ate if PART_OF[k] != part]
-    game.picks is game.picks - 1
-    game.offer is [p for p in game.offer if p != part and game.picks > 0]
+    game.offer is []
     return 1
 
 # ---- dying -------------------------------------------------------------
 define settle_deaths(game) as:
-    local lost is 0
+    local dead is 0
     for c in game.cells:
         if c.bar <= 0.0:
             c.active is 0
-            lost is 1
+            dead is 1
             if c.cause == "":
                 c.cause is "hunger"
-    if lost == 0 or game.won == 1:
+    if dead == 0 or game.won == 1:
         return null
     game.cells is [c for c in game.cells if c.active == 1]
     for k in game.kin:
@@ -249,16 +257,25 @@ define settle_deaths(game) as:
     if (len of game.kin) == 0:
         game.over is 1
         return null
-    # you go on as your daughter
+    # you go on as your daughter, and what she carried is yours
     local k is game.kin[0]
+    # the part that dies with your old cell, or half dies: -1 when there is none
+    local lost is -1
+    for p in range of PARTS:
+        if game.me.parts[p] > k.parts[p]:
+            lost is p
     k.kin is 0
+    k.bar is k.bar + k.gift
+    k.gift is 0.0
+    k.r is cell_radius of k.bar
     k.safe is SAFE_AFTER_RETURN
     game.me is k
     game.kin is []
     game.back is game.tick
     game.calm is max of [game.calm, RETURN_CALM]
     game.spawn_wait is max of [game.spawn_wait, RETURN_HOLDS]
-    tell of [game, "became_kin", k.px, k.py, k.id]
+    local e is tell of [game, "became_kin", k.px, k.py, k.id]
+    e.lost is lost
 
 # ---- the tick ----------------------------------------------------------
 # `unobserved` tells the runtime to keep no history of the values assigned in
@@ -280,6 +297,7 @@ define _tick(game) as:
         eddy_carries of [game, c]
         eat_plants of [game, c]
     kin_gives_way of game
+    bring_gifts of game
     turn_blooms of game
     regrow_plants of game
     meat_tick of game

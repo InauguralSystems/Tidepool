@@ -118,6 +118,7 @@ define every_card(size) as:
     app.story.news_t is 100
     # every order of the kinds, and every headline that a division can bring
     local heads is {}
+    local every_food is []
     for q in every_ladder:
         app.game.ladder is q
         app.game.water is seen.frames % WATERS
@@ -126,6 +127,7 @@ define every_card(size) as:
             local head is outgrown_line of hunted
             if heads[head] == null:
                 dict_set of [heads, head, 1]
+                append of [every_food, head]
                 app.story.head is head
                 look of [app, f"'{head}'", size]
         if app.story.head == "":
@@ -133,6 +135,8 @@ define every_card(size) as:
     for g in GUIDE:
         for hand in ["keys", "mouse"]:
             app.guide.now is g.id
+            app.guide.short is false
+            app.guide.log is [g.id, GUIDE[0].id]
             app.hand is hand
             app.story.news is "Tamsin was bitten by the leviathan."
             look of [app, f"hint {g.id} for {hand}", size]
@@ -147,13 +151,15 @@ define every_card(size) as:
         _see_yourself of [app, f"pause in water {water + 1} at {size[0]}x{size[1]}"]
     app.game.kin is []
     for first in range of PARTS:
-        for picks in [1, 2]:
-            for own in [0, 1]:
-                app.game.picks is picks
+        for grows in [1, 2]:
+            for own in [0, 1, 2]:
+                app.game.grows is grows
                 app.game.offer is [first, (first + 3) % PARTS, (first + 5) % PARTS]
                 app.game.me.parts is [own for i in range of PARTS]
+                app.story.food is every_food[(first * 6 + own * 2 + grows) % (len of every_food)]
+                app.story.family is "Tamsin goes her own way. Ysolde swims with you."
                 app_goto of [app, "part"]
-                look of [app, f"part {PART_NAMES[first]} picks {picks}", size]
+                look of [app, f"part {PART_NAMES[first]} grows {grows}, with {own}", size]
     app.game.offer is []
     app.game.depth is 98
     app.game.water is WATERS - 1

@@ -6,6 +6,7 @@ make faults plants each in a copy and demands that the test beside it goes red
 RED = "ASSERT FAIL|GFX ORACLE MISMATCH"
 
 PICTURE = '"$EIGENSCRIPT" test_picture.eigs'
+DISPLAY = '"$EIGENSCRIPT" test_display.eigs'
 # real pixels, in a window that nobody sees
 PIXELS = 'SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIGENSCRIPT" tools/gfx_oracle.eigs'
 
@@ -55,11 +56,11 @@ FAULTS = [
     ("the picture throws the dice of the pool", VIEW, "    _view.frame is _view.frame + 1\n", "    _view.frame is _view.frame + 1\n    _unlucky is random_int of [0, 9]\n", PICTURE),
     ("the story throws the dice of the pool", STORY, "define story_tick(story, game) as:\n", "define story_tick(story, game) as:\n    _unlucky is random_int of [0, 9]\n", PICTURE),
     ("the picture feeds you", VIEW, "    _view.frame is _view.frame + 1\n", "    _view.frame is _view.frame + 1\n    game.me.bar is game.me.bar + 0.001\n", PICTURE),
-    ("the hints throw the dice of the pool", GUIDE, "    guide.slow is 0\n    _guide_listens of [guide, game]\n", "    guide.slow is random_int of [0, 0]\n    _guide_listens of [guide, game]\n", PICTURE),
+    ('the hints throw the dice of the pool', GUIDE, '    guide.slow is 0\n    guide.time is guide.time + frames\n', '    guide.slow is random_int of [0, 0]\n    guide.time is guide.time + frames\n', PICTURE),
     ("the arrows lead through the lane", VIEW, "    if side < 0.0:\n        return ang - PI * 0.5\n", "    if side > 0.0:\n        return ang - PI * 0.5\n", PICTURE),
-    ("the arrows go on beside the lane", VIEW, "    if (abs of aside) > half + me.r:\n        return null\n", "", PICTURE),
-    ("the arrows are for every mouth", VIEW, "        if (is_open of h) == 1 and h.small == 0:\n            local dx", "        if (is_open of h) == 1:\n            local dx", PICTURE),
-    ("the arrows turn you round in the middle of a lane", VIEW, "        side is me.vy * (cos of ang) - me.vx * (sin of ang)\n", "        side is me.vx * (sin of ang) - me.vy * (cos of ang)\n", PICTURE),
+    ('the arrows are for whoever is beside the lane too', VIEW, '        if aside * over >= 0.0 or (abs of aside) > half + me.r + INTO * (abs of over):\n            return null\n', '        side is aside\n', PICTURE),
+    ('the arrows are for every mouth', VIEW, '        if (is_open of h) == 1 and h.small == 0 and (guide_helps of [guide, mouth_hint of h]):\n', '        if (is_open of h) == 1 and (guide_helps of [guide, mouth_hint of h]):\n', PICTURE),
+    ('the arrows turn you round in the middle of a lane', VIEW, '        side is over\n', '        side is 0.0 - over\n', PICTURE),
     ("the arrows lead into the ring", VIEW, "                    a is atan2 of [dy, dx]\n", "                    a is atan2 of [0.0 - dy, 0.0 - dx]\n", PICTURE),
     ("the arrows stay when the leviathan has passed", VIEW, "        if q[0] > 0.0:\n            a is _out_of_lane", "        if true:\n            a is _out_of_lane", PICTURE),
     ("the display hides an open mouth behind it", HUD, "STEPPED_BACK is 0.45", "STEPPED_BACK is 1.0", PICTURE),
@@ -72,7 +73,7 @@ FAULTS = [
     ("in a tall window the menu lies over you", "src/screens.eigs", "        menu_y is y + (px of 8)\n", "", SCREENS),
     ("a staged lunge stops before its aim does", "tools/moments.eigs", "    loop while app.game.tick < until and app.screen == \"play\" and app.game.over == 0:\n        _next of app\n", "    for i in range of ticks:\n        _next of app\n", SCREENS),
     ("the display steps back at once", HUD, "    now is now + (goal - now) * 0.2\n", "    now is goal\n", PICTURE),
-    ("the whole display steps back for a corner of it", HUD, '    draw_fade of (_steps_back of [game, "foot", left, y - (px of 6), w - left, px of 46])\n', "", PICTURE),
+    ('the whole display steps back for a corner of it', HUD, '    draw_fade of (_steps_back of [game, "foot", left, y - (px of 6), w - left, px of 48])\n', '', PICTURE),
     ("the pool stays faint behind the display", HUD, "        _draw_divide of [game, frame, hand, x + bw + (px of 105), y + bh / 2]\n    draw_fade of 1.0\n", "        _draw_divide of [game, frame, hand, x + bw + (px of 105), y + bh / 2]\n", PICTURE),
     ("food is shown to whoever needs none", VIEW, "    if me.active == 0 or me.bar > (next_bite of [game, me]):\n        return null\n", "", PICTURE),
     ("the nearest food is shown where there is some in sight", VIEW, "        if (on_screen of [x, y, 0]) == 0:\n            _edge_glow of [\"glow_green\"", "        if true:\n            _edge_glow of [\"glow_green\"", PICTURE),
@@ -81,4 +82,28 @@ FAULTS = [
     ("the bite that kills you is not counted", "src/tally.eigs", "you_in of [game.events, game]", "game.me.id", PICTURE),
     ("the bite that kills you does not shake the picture", VIEW, "(you_in of [game.events, game])", "game.me.id", PICTURE),
     ("the bite that kills you is not heard", "src/audio.eigs", "you_in of [events, game]", "game.me.id", PICTURE),
+    ('nobody shows the way back to whoever swims into a lane', VIEW, '        if aside * over >= 0.0 or (abs of aside) > half + me.r + INTO * (abs of over):\n            return null\n', '        return null\n', PICTURE),
+    ('the arrows are for whoever knows the way', VIEW, ' and (guide_helps of [guide, mouth_hint of h]):\n', ':\n', PICTURE),
+    ('the red line under the bar forgets who bites here', HUD, '    return min of [BAR_FULL, next_bite of [game, me]]\n', '    return bite_price of [game, me, BITE_COST]\n', DISPLAY),
+    ('the bar is red as soon as it is short', HUD, '    if me.bar <= danger:\n        c is INK_RED\n', '    if me.bar <= danger + 10.0:\n        c is INK_RED\n', DISPLAY),
+    ('the bar shows more than you have', HUD, '        local frac is clamp of [me.bar * QUARTERS / BAR_FULL - i, 0.0, 1.0]\n', '        local frac is clamp of [me.bar * QUARTERS / BAR_FULL - i + 0.2, 0.0, 1.0]\n', DISPLAY),
+    ('the last drops of the bar are not seen', HUD, '            frac is max of [frac, (h - 2.0) / (wide - 4.0)]\n', '            frac is frac\n', DISPLAY),
+    ('the bar says divide when you may not', HUD, '        if me.bar >= DIVIDE_FROM:\n            ink is INK\n', '        if me.bar >= DIVIDE_FROM - 5.0:\n            ink is INK\n', DISPLAY),
+    ('the bar says double to whoever is not full', HUD, '        ink is INK_DIM\n        if me.full == 1:\n            ink is INK\n', '        ink is INK_DIM\n        if me.bar >= DIVIDE_FROM:\n            ink is INK\n', DISPLAY),
+    ('the words stand under the wrong quarters', HUD, 'ui_text_mid of [x + (w * 2.5 - gap * 2) / QUARTERS, under', 'ui_text_mid of [x + (w * 1.5 - gap * 2) / QUARTERS, under', DISPLAY),
+    ('the last water speaks of dividing', HUD, '    if game.water < WATERS - 1:\n        local ink', '    if game.water < WATERS:\n        local ink', DISPLAY),
+    ("your daughter's bar is measured by yours", HUD, '(d.bar * 2.0 / KIN_KEEPS) - i, ink]', '(d.bar * 2.0 / BAR_FULL) - i, ink]', DISPLAY),
+    ('nobody sees what your daughter carries', HUD, '    _thin_gauge of [gx + 2 * (wide + gap), y, wide, px of 7, d.gift / GIFT_MOST, INK_GREEN]\n', '    _thin_gauge of [gx + 2 * (wide + gap), y, wide, px of 7, 0.0, INK_GREEN]\n', DISPLAY),
+    ('your daughter is about to die and nobody says so', HUD, '    if d.bar <= (next_bite of [game, d]):\n        ink is INK_RED\n', '', DISPLAY),
+    ('the sign at the edge stays when your daughter is in sight', VIEW, '        if (on_screen of [x, y, d.r * _cam.k]) == 0:\n            local ex', '        if true:\n            local ex', DISPLAY),
+    ('the sign at the edge looks away from your daughter', VIEW, 'draw_kin_sign of [ex, ey, px of 17, atan2 of [y - ey, x - ex]]', 'draw_kin_sign of [ex, ey, px of 17, atan2 of [ey - y, ex - x]]', DISPLAY),
+    ('a gift flies away from you', VIEW, 'dx * 3.0 * (1.0 - t), dy * 3.0 * (1.0 - t), 34 + 2 * i, q[1]]', 'dx * -3.0 * (1.0 - t), dy * -3.0 * (1.0 - t), 34 + 2 * i, q[1]]', DISPLAY),
+    ('a sentence hides the hunter it is about', HUD, '        _help.low is (_hides of [game, box.x, low, box.w, box.h]) < (_hides of [game, box.x, top, box.w, box.h])\n', '        _help.low is false\n', DISPLAY),
+    ('a sentence jumps while you read it', HUD, '    if _help.id != id:\n', '    if true:\n', DISPLAY),
+    ('somebody new sees the giant before the first lunge', VIEW, '        _view.waits is game.tick + BELOW_WAITS\n', '        _view.waits is 0\n', DISPLAY),
+    ('somebody new never sees the giant', VIEW, '        if game.tick > _view.waits:\n            _view.waits is 0\n', '', DISPLAY),
+    ('the giant is spoken of when only its tail is in the window', VIEW, '    return on_screen of [b.x, b.y, 0]\n', '    return on_screen of [b.x, b.y, 9.0 * b.r]\n', DISPLAY),
+    ('what your daughter does out of sight is told', STORY, '            return (_you_see of [game, k]) == 1\n    return false\n', '            return true\n    return false\n', DISPLAY),
+    ('nobody says which part died with you', STORY, '            if e.lost >= 0:\n', '            if e.lost >= PARTS:\n', DISPLAY),
+    ('half a part is called a dead one', STORY, '                if game.me.parts[e.lost] > 0:\n', '                if game.me.parts[e.lost] > 9:\n', DISPLAY),
 ]

@@ -35,6 +35,6 @@ for q in RUNS:
                 line is line + f" {k.px} {k.bar}"
             mark.n is mixed of [mark.n, line]
         script_pilot of [g, c, pilot]
-    r is whole_run of [watched, q[1], bred_line of ((load_minds of null)[0].w), o.secs, choose_part, q[2]]
+    r is whole_run of [watched, q[1], bred_line of ((load_minds of null)[-1].w), o.secs, choose_part, q[2]]
     g is r.game
     print of f"pool {q[1]} depth {q[2]}: {g.tick} ticks, water {g.water + 1}, won {g.won}, {mark.n}"
