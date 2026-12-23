@@ -28,6 +28,11 @@ paths:
   lunge that follows, a ring lies where the sting will be (`test_picture.eigs`),
   and a body is painted as big as it bites (`tools/gfx_oracle.eigs` measures it
   in the window). A prettier size that lies about the danger is a bug.
+- **A frame is paid for twice**: the processor pays for every call, and whatever
+  paints for every pixel, however often it is painted over. `test_screens.eigs`
+  holds a budget for both. When a machine cannot paint in time, the water gives
+  up its layers of light one by one (`LAYERS` in `src/scene.eigs`; when, says
+  `src/pacing.eigs`). Only decoration may go like that, never what shows a rule.
 - **The picture only reads.** Particles, the camera and the story throw their
   own dice, never the simulation's, so a watched run is the same run
   (`test_picture.eigs` compares the two).
@@ -50,10 +55,11 @@ make cost COST="--window 1366x768"  # what a frame costs here
 
 A new screen or state gets an entry in `tools/moments.eigs`: the sheet shows it
 and `test_screens.eigs` then checks it at seven window sizes for text that leaves
-the window, overlaps or is covered, and for the budget of draw calls.
+the window, overlaps or is covered, and for the budget of draw calls and of paint
+(how often a frame paints the whole window over).
 
 To play the real program from a list of keys and clicks and keep pictures, use
-`tools/drive.sh` of
+`tools/drive.sh -b` of
 [eigs-gfx-testkit](https://github.com/InauguralSystems/eigs-gfx-testkit).
 
 The bar for the look is a picture: `docs/concept-2026-09-20.png`

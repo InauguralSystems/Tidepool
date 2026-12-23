@@ -1,0 +1,76 @@
+# lint: allow-file W013 -- standing in for the window, its events and the clock is what this file is for
+# test-writes: The program ran and ended
+# The program itself, from its first picture to the closing of its window. The
+# window, what happens in it, the sounds and the clock are played by the few
+# functions below; everything else is tidepool.eigs as it is.
+world is {"ms": 0.0, "paints": 0.0, "pictures": 0, "events": [], "said": {}, "open": 0, "freed": 0}
+
+define gfx_open(_) as:
+    world.open is 1
+    draw_record_begin of null
+    return true
+define gfx_close(_) as:
+    world.open is 0
+define gfx_poll(_) as:
+    if (len of world.events) > 0:
+        if world.events[0][0] <= world.pictures:
+            local ev is world.events[0][1]
+            list_remove_at of [world.events, 0]
+            return ev
+    return null
+define gfx_present(_) as:
+    world.pictures is world.pictures + 1
+    world.ms is world.ms + 16.0
+    for o in (draw_ops of null):
+        if o.op == "text":
+            dict_set of [world.said, f"{world.pictures} {o.a[2]}", 1]
+    draw_record_begin of null
+define gfx_delay(ms) as:
+    world.ms is world.ms + ms
+define gfx_ticks(_) as:
+    return floor of world.ms
+define monotonic_ns(_) as:
+    return floor of (world.ms * 1000000.0)
+# to wait for the picture takes as long as this machine paints
+define gfx_read(_) as:
+    world.ms is world.ms + world.paints
+    return [0, 0, 0]
+define gfx_image_free(_) as:
+    world.freed is world.freed + 1
+define audio_open(_) as:
+    return 0
+define audio_music_play(_) as:
+    return false
+
+# Start it, press these keys, each at its picture, and close the window after so
+# many, on a machine that needs `paints` ms for one.
+define run_program(paints, keys_at, pictures) as:
+    world.paints is paints
+    world.pictures is 0
+    world.said is {}
+    world.freed is 0
+    world.events is []
+    for k in keys_at:
+        append of [world.events, [k[0], {"type": "keydown", "key": k[1]}]]
+        append of [world.events, [k[0] + 1, {"type": "keyup", "key": k[1]}]]
+    append of [world.events, [pictures, {"type": "quit"}]]
+    load_file of "tidepool.eigs"
+    assert of [world.pictures == pictures + 1 and world.open == 0, f"it ends when its window is closed ({world.pictures} pictures)"]
+    assert of [world.freed == (len of SPRITE_NAMES), f"and gives back its pictures ({world.freed})"]
+    assert of [has_key of [world.said, "20 Swim"] and not (has_key of [world.said, "20 Pause"]), "it begins with the title"]
+
+# The sound is switched in every run: the second one can only switch it on again
+# if it remembers the first.
+define sound_kept() as:
+    return (json_decode of (read_text of "saves/record.json")).sound
+
+run_program of [5.0, [[30, "return"], [300, "m"]], 420]
+assert of [has_key of [world.said, "90 Pause"] and not (has_key of [world.said, "90 Swim"]), "ENTER begins a run"]
+assert of [(sound_kept of null) == 0, "what you changed is written down when the window closes"]
+assert of [_light.less == 0, f"a machine that paints in time has all of its light ({_light.less} layers less)"]
+run_program of [40.0, [[30, "return"], [300, "m"]], 420]
+assert of [_light.less == 3, f"one that does not goes without most of it ({_light.less} layers less)"]
+assert of [(sound_kept of null) == 1, "and is there again in the next one"]
+run_program of [5.0, [[30, "m"]], 60]
+assert of [(sound_kept of null) == 0, "also when nobody has swum"]
+print of "The program ran and ended"

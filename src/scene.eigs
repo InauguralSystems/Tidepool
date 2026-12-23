@@ -13,6 +13,8 @@ VIEW_AREA is 409.6
 _cam is {"x": 0.0, "y": 0.0, "w": 1024, "h": 640, "base": 40.0, "k": 40.0, "zoom": 1.0, "lean_x": 0.0, "lean_y": 0.0, "shake": 0.0, "sx": 512.0, "sy": 320.0, "with": 0}
 
 define cam_resize(w, h) as:
+    if w != _cam.w or h != _cam.h:
+        _light.less is 0
     _cam.w is w
     _cam.h is h
     _cam.base is max of [sqrt of (w * h / VIEW_AREA), w / VIEW_W, h / VIEW_H]
@@ -90,12 +92,14 @@ define toss() as:
 # From the bottom up: the colour of this water (each has its own picture), then
 # whatever swims far below, then the light and the dust in the water between.
 define draw_pool(water) as:
-    draw_blend_mode of "alpha"
+    # there is nothing under it to shine through
+    draw_blend_mode of "none"
     # more than one, side by side, where one would be too wide for the runtime
     local n is ceil of (_cam.w / IMAGE_MOST)
     local wide is ceil of (_cam.w / n)
     for i in range of n:
         draw_image of [_sprites[f"pool{water}"].img, i * wide, 0, wide, _cam.h, 255, 0]
+    draw_blend_mode of "alpha"
 
 # Fill the window with a picture that goes on over its edges.
 define _tile(name, size, ox, oy, alpha) as:
@@ -112,18 +116,45 @@ define _tile(name, size, ox, oy, alpha) as:
 
 # Two webs of light that slide over each other, and dust at two depths: how you
 # see that you are moving. From the third water down the light is blue.
+#   pic, size   the picture, and how large it is at 40 pixels a unit
+#   along       how far it goes with the camera: 1 is as near as the cells
+#   x, y        how it drifts by itself, in pixels a picture
+#   bright      and how much of that is lost with every water
+# Each of them paints the whole window. The one that is missed least comes first.
+LAYERS is []
+define _layer(pic, size, along, x, y, bright, lost) as:
+    append of [LAYERS, {"pic": pic, "size": size, "along": along, "x": x, "y": y, "bright": bright, "lost": lost}]
+_layer of ["web", 1180, 0.35, 0.22, -0.12, 92, 8]
+_layer of ["dust0", 420, 0.50, 0.10, 0.05, 210, 0]
+_layer of ["web", 660, 0.62, -0.30, 0.18, 176, 20]
+_layer of ["dust1", 560, 0.92, -0.15, 0.07, 235, 0]
+
+# A machine that cannot paint all of it in time goes without the first `less` of
+# them (tidepool.eigs finds out). They fade within a second, and come back when
+# the window gets another size.
+LAYER_FADES is 1.0 / 60
+_light is {"less": 0, "shown": [1.0 for i in range of (len of LAYERS)]}
+define light_less() as:
+    # the nearest dust stays
+    _light.less is min of [_light.less + 1, (len of LAYERS) - 1]
+
 define draw_light(frame, water) as:
-    local web is "web"
-    if water > 1:
-        web is "web_deep"
     local cx is _cam.x * _cam.k
     local cy is _cam.y * _cam.k
     local size is _cam.base / 40.0 * _cam.zoom
     draw_blend_mode of "add"
-    _tile of [web, floor of (1180 * size), cx * 0.35 + frame * 0.22 + 300, cy * 0.35 - frame * 0.12, 92 - 8 * water]
-    _tile of [web, floor of (660 * size), cx * 0.62 - frame * 0.30, cy * 0.62 + frame * 0.18, 176 - 20 * water]
-    _tile of ["dust0", floor of (420 * size), cx * 0.50 + frame * 0.10, cy * 0.50 + frame * 0.05, 210]
-    _tile of ["dust1", floor of (560 * size), cx * 0.92 - frame * 0.15, cy * 0.92 + frame * 0.07, 235]
+    for i in range of (len of LAYERS):
+        if i < _light.less:
+            _light.shown[i] is max of [0.0, _light.shown[i] - LAYER_FADES]
+        else:
+            _light.shown[i] is min of [1.0, _light.shown[i] + LAYER_FADES]
+        local bright is round of ((LAYERS[i].bright - LAYERS[i].lost * water) * _light.shown[i])
+        if bright > 0:
+            local l is LAYERS[i]
+            local pic is l.pic
+            if pic == "web" and water > 1:
+                pic is "web_deep"
+            _tile of [pic, floor of (l.size * size), cx * l.along + frame * l.x, cy * l.along + frame * l.y, bright]
     draw_blend_mode of "alpha"
 
 # ---- particles ---------------------------------------------------------

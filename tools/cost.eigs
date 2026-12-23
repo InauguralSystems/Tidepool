@@ -4,6 +4,8 @@
 #   eigenscript tools/cost.eigs --window 1366x768   a real window: the whole frame
 #
 #   --ticks N    how long to play in each water, in ticks            (900)
+#   --less N     without the first N of the layers of light, up to 3, as the game
+#                goes on when a machine cannot paint them all in time  (0)
 #   --limit MS   end with 1 if a whole frame is slower than this in one of the
 #                waters, counting the 99th of 100 frames               (none)
 #
@@ -49,6 +51,7 @@ define swims_about(app) as:
 define measure(o, w, h, water) as:
     local app is new_app of [9, blank_record of null, load_minds of null]
     app_resize of [w, h]
+    _light.less is o.less
     app_start of [app, "you"]
     loop while app.game.water < water:
         app.game.me.bar is 90.0
@@ -96,7 +99,7 @@ define machine() as:
     local load is (split of [(exec_capture of (["cat", "/proc/loadavg"]))[1], " "])[0]
     return f"on {count} x {name}, load {load}"
 
-o is read_options of [args of null, {"window": "", "ticks": 900, "limit": ""}, "cost"]
+o is read_options of [args of null, {"window": "", "ticks": 900, "less": 0, "limit": ""}, "cost"]
 print of (machine of null)
 w is 1366
 h is 768

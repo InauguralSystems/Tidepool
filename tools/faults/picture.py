@@ -9,18 +9,28 @@ PICTURE = '"$EIGENSCRIPT" test_picture.eigs'
 # real pixels, in a window that nobody sees
 PIXELS = 'SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIGENSCRIPT" tools/gfx_oracle.eigs'
 
+SCREENS = '"$EIGENSCRIPT" test_screens.eigs'
+
 VIEW = "src/view.eigs"
+SCENE = "src/scene.eigs"
 HUNTERS = "src/hunters.eigs"
 CREATURES = "src/creatures.eigs"
 STORY = "src/story.eigs"
 HUD = "src/hud.eigs"
 GUIDE = "src/guide.eigs"
 
+DUST = '    _tile of ["dust1", floor of (560 * size), cx * 0.92 - frame * 0.15, cy * 0.92 + frame * 0.07, 235]\n'
+
 FAULTS = [
     ("the lane forgets that it still swims", HUNTERS, "    return [go[0] - along * fx, go[1] - along * fy, along + (lunge_reach of h) + h.r]", "    return [0.0, 0.0, (lunge_reach of h) + h.r]", PICTURE),
     ("the lane forgets an older speed", HUNTERS, "    local slide is keeps * (1.0 - (pow of [keeps, ticks])) / (1.0 - keeps)", "    local slide is 0.0", PICTURE),
     ("the lane ends at the middle of the mouth", HUNTERS, "along + (lunge_reach of h) + h.r]", "along + (lunge_reach of h)]", PICTURE),
     ("the lane is drawn too wide", CREATURES, "long, half * 2.0 * 64 / 60, ang, alpha]", "long, half * 2.4 * 64 / 60, ang, alpha]", PICTURE),
+    ("the dust is painted over and over", SCENE, DUST, DUST * 6, SCREENS),
+    ("the near dust goes too", SCENE, "(len of LAYERS) - 1]\n", "len of LAYERS]\n", PICTURE),
+    ("a layer of light goes from one picture to the next", SCENE, "LAYER_FADES is 1.0 / 60\n", "LAYER_FADES is 1.0\n", PICTURE),
+    ("another window does not get its light back", SCENE, "        _light.less is 0\n", "        _light.less is _light.less\n", PICTURE),
+    ("the giant in the deep may be larger than the runtime paints", VIEW, "    r is min of [r, IMAGE_MOST * LEVI_BAKED / (HEAD_SHOWN * _sprites[\"deep_levi\"].w)]\n", "", SCREENS),
     ("a jelly drifts away from its ring", HUNTERS, "        h.vx is 0.0\n        h.vy is 0.0\n    tell of [game, \"windup\"", "    tell of [game, \"windup\"", PICTURE),
     ("the lane of the crossing goes when the warning is over", VIEW, "    if to_ - from_ > 1.0:", "    if to_ - from_ > 1.0 and set == 0:", PICTURE),
     ("the lane of the crossing does not get shorter", VIEW, "    local from_ is s.along\n", "    local from_ is 0.0 - SWEEP_REACH\n", PICTURE),

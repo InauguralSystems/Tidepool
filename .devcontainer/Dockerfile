@@ -13,7 +13,6 @@ RUN apt-get update \
         libpng16-16t64 \
         libsdl2-2.0-0 \
         libsdl2-ttf-2.0-0 \
-        fonts-dejavu-core \
         xvfb \
         x11-apps \
         python3 \
@@ -23,7 +22,8 @@ RUN apt-get update \
 # Full EigenScript source at a pinned ref; build the hosted release. SDL2 is
 # dlopen'd at runtime, so building gfx needs no -dev headers — only libsdl2 to
 # *run* it. eigenscript resolves its stdlib relative to the binary (../lib).
-# The bolt renderer uses the graphics blend mode and optional line/point alpha.
+# The game brings its own font and pictures; light is painted with the additive
+# blend mode.
 ARG EIGS_REF=v0.49.0
 RUN mkdir -p /opt/eigenscript && cd /opt/eigenscript && git init -q \
  && git remote add origin https://github.com/InauguralSystems/EigenScript.git \

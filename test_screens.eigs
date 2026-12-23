@@ -2,21 +2,24 @@
 # Every screen, and every moment of the game (tools/moments.eigs), at seven
 # window sizes, drawn without a window: all text fits and can be read, every
 # button is inside the window and clear of the others, and no frame needs more
-# draw calls than a slow laptop can make, or a larger picture than the runtime
-# paints.
+# draw calls or more paint than a slow laptop has, or a larger picture than the
+# runtime paints.
 load_file of "src/all.eigs"
 load_file of "tools/moments.eigs"
 load_file of "tools/gfx_layout.eigs"
 load_file of "tools/gfx_cost.eigs"
 
 MOST_CALLS is 250
+# how often a frame may paint the whole window over: what a small graphics chip
+# feels, where a processor feels the calls
+MOST_PAINT is 10.0
 SIZES is [[1366, 768], [1024, 640], [800, 600], [640, 480], [1920, 1080], [480, 720], [2560, 1440]]
 # in these some pictures would be larger than the runtime paints
 HUGE is [[3840, 2160], [5120, 1440]]
 
 draw_record_begin of null
 sprites_open of null
-seen is {"frames": 0, "problems": [], "calls": 0, "at": ""}
+seen is {"frames": 0, "problems": [], "calls": 0, "at": "", "paint": 0.0, "paint_at": ""}
 
 define look(app, name, size) as:
     draw_record_begin of null
@@ -31,6 +34,9 @@ define look(app, name, size) as:
     if cost.calls > seen.calls:
         seen.calls is cost.calls
         seen.at is where
+    if cost.screens > seen.paint:
+        seen.paint is cost.screens
+        seen.paint_at is where
     local hot is _ui.hot
     for i in range of (len of hot):
         local a is hot[i]
@@ -188,6 +194,7 @@ define every_card(size) as:
     app_start of [app, "you"]
     app.idle is AWAY_AFTER
     look of [app, "away", size]
+    app.line.lessons is LINE_KNOWS
     app_press of [app, "watch"]
     app.young[0].lives is 1234567
     _run of [app, 1]
@@ -204,6 +211,7 @@ for p in seen.problems:
     print of f"  {p}"
 assert of [(len of seen.problems) == 0, f"{len of seen.problems} problems in {seen.frames} frames"]
 assert of [seen.calls <= MOST_CALLS, f"{seen.at} needs {seen.calls} draw calls"]
+assert of [seen.paint <= MOST_PAINT, f"{seen.paint_at} paints the window {seen.paint} times over"]
 assert of [_draw.cut == 0, f"{_draw.cut} pictures were larger than the runtime paints, and are cut"]
 
 unobserved:
@@ -219,5 +227,5 @@ for size in [[1024, 640], [1366, 768], [1920, 1080], [1280, 1024], [1024, 768], 
     y is _cam.h / 2 / _cam.k
     assert of [x + LEAN + HUNTER_R <= UNSEEN_X and y + LEAN + HUNTER_R <= UNSEEN_Y, f"{size[0]}x{size[1]} shows {x} x {y} units each way"]
     assert of [x * y * 4 > 0.6 * VIEW_AREA or x / y > 3.0 or y / x > 1.3, f"{size[0]}x{size[1]} shows enough ({x * 2} x {y * 2})"]
-print of f"  {seen.frames} frames, none with a problem; the heaviest is {seen.at} with {seen.calls} draw calls"
+print of f"  {seen.frames} frames, none with a problem; most draw calls: {seen.calls}, {seen.at}; most paint: {(round of (seen.paint * 10)) / 10} windows, {seen.paint_at}"
 print of "All screen tests passed"

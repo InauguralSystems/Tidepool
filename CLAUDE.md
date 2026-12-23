@@ -136,7 +136,9 @@ use `local`). What has bitten here besides:
 ## Performance
 
 This project targets slow hardware; `game_tick`, the minds and the number of
-pictures drawn are what a frame costs.
+pictures drawn are what a frame costs the processor. How often the window is
+painted over is what it costs the graphics chip, or the processor again where
+there is none.
 - Hoist module globals into function locals in hot loops so the JIT's inline
   caches fire (see `benchmarks/BASELINE.md` "hoist sweep").
 - Compare on distance-squared where it is enough, and use `nearest_in_range`

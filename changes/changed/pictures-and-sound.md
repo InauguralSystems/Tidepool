@@ -1,0 +1,1 @@
+- Everything in the pool is painted: translucent creatures that show which way they look and what they are up to, a colour for each water, lanes and rings exactly where the bite will be. A machine that cannot paint all of it sixty times a second goes without some of the light, by itself. Sounds are made by the program itself and come from where they happen.

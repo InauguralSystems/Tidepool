@@ -89,6 +89,8 @@ define play(seed) as:
     local debt is 0.0
     local before is gfx_ticks of null
     local muted is -1
+    local pictures is 0
+    local probes is {"last": []}
     loop while app.quit == 0:
         app_listen of [app, gfx_poll]
         local now is gfx_ticks of null
@@ -97,7 +99,17 @@ define play(seed) as:
         debt is run[1]
         for i in range of run[0]:
             app_tick of app
-        app_draw of app
+        if pictures % PROBE_EVERY == 0:
+            # what was still under way does not count
+            gfx_read of [0, 0]
+            local began is monotonic_ns of null
+            app_draw of app
+            gfx_read of [0, 0]
+            if (paints_too_long of [probes, ((monotonic_ns of null) - began) / 1000000.0]) == 1:
+                light_less of null
+        else:
+            app_draw of app
+        pictures is pictures + 1
         gfx_present of null
         if muted != 1 - app.sound:
             muted is 1 - app.sound

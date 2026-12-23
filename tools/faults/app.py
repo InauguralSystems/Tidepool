@@ -4,7 +4,7 @@ make faults plants each in a copy and demands that the test beside it goes red
 (tools/plant.py)."""
 
 # a key that calls a function nobody wrote stops the program by itself (#98)
-RED = "ASSERT FAIL|undefined variable 'app_dash'|write_text: "
+RED = "ASSERT FAIL|pacing tests FAILED|undefined variable 'app_dash'|write_text: "
 
 APP = '"$EIGENSCRIPT" test_app.eigs'
 
@@ -19,6 +19,8 @@ SCREENS_TEST = '"$EIGENSCRIPT" test_screens.eigs'
 SCENE = "src/scene.eigs"
 GUIDE_TEST = '"$EIGENSCRIPT" test_guide.eigs'
 GUIDE = "src/guide.eigs"
+MAIN = "tidepool.eigs"
+LOOP = '"$EIGENSCRIPT" test_loop.eigs'
 
 FAULTS = [
     ("hover listens for a name that is never sent", APP_SRC, 'elif kind == "mousemove":', 'elif kind == "mousemotion":', APP),
@@ -55,8 +57,22 @@ FAULTS = [
     ("a death goes by unseen", APP_SRC, "            app.stop is DEATH_HOLDS\n", "", APP),
     ("the card covers the win", APP_SRC, "            after is WIN_AFTER\n", "            after is END_AFTER\n", APP),
     ("the newest mind is not the one that swims", APP_SRC, "minds[(len of minds) - 1].w", "minds[0].w", APP),
+    ("a window of no size is taken at its word", APP_SRC, "    if w < 1 or h < 1:\n        return 0\n", "", APP),
+    ("a line that knows nothing is offered to watch", APP_SRC, "    if app.line.lessons < LINE_KNOWS:\n        return len of app.young\n", "", APP),
+    ("the button promises a line that is not there", SCREENS, "    if (app_picks of app) > (len of app.young):\n", "    if true:\n", APP),
+    ("nobody hears what she has from you", STORY, '                _deed of [story, game.tick, f"{name_in of [story, d[0]]} {YOURS_TEXT[d[1]]}."]\n', "", APP),
+    ("it is told every time", STORY, "                append of [story.yours, d[1]]\n", "", APP),
+    ("no light runs to her", "src/view.eigs", "                    _view.thread is game.tick\n", "", APP),
+    ("a line grows what the scripts grow", APP_SRC, "                    likes is line_likes of app.line\n", "                    likes is PART_ORDER\n", APP),
+    ("nobody notes what you grow", APP_SRC, "            line_sees_part of [app.line, part]\n", "", APP),
     ("a click does not dash", APP_SRC, "            if ev.button != 1:\n                app.dashing is DASH_KEPT\n", "            if ev.button != 1:\n                app.dashing is 0\n", '"$EIGENSCRIPT" test_hands.eigs mouse'),
     ("nobody can divide with the mouse", "src/hud.eigs", '    ui_button of ["divide", x, top, tw, th, label, c]\n', '    ui_button of ["none", x, top, tw, th, label, c]\n', '"$EIGENSCRIPT" test_hands.eigs mouse'),
+    ("a slow machine keeps all of its light", MAIN, "                light_less of null\n", "                probes.last is []\n", LOOP),
+    ("one slow picture is enough to lose light", "src/pacing.eigs", "times[floor of (PROBES / 2)]", "times[PROBES - 1]", '"$EIGENSCRIPT" test_pacing.eigs'),
+    ("what was learned is lost when the window closes", MAIN, "    keep of app.record\n    audio_end", "    audio_end", LOOP),
+    ("the pictures are not given back", MAIN, "    sprites_close of null\n", "", LOOP),
+    ("a beginner is not told how to divide", GUIDE, '    if id == "full" or id == "divide":\n        return ', '    if id == "full" or id == "divide":\n        return false and ', '"$EIGENSCRIPT" test_hands.eigs keys'),
+    ("a beginner is not told about the tail", GUIDE, '    if id == "tail":\n        return h.state == TIRED\n', '    if id == "tail":\n        return false\n', '"$EIGENSCRIPT" test_hands.eigs mouse'),
     ("the arrows do not steer", APP_SRC, 'if x != 0 or y != 0:\n        steer', 'if x > 5:\n        steer', '"$EIGENSCRIPT" test_hands.eigs keys'),
     ("nobody says who the leviathan is", STORY,
      'if game.water == BOSS_WATER and story.champion != "":', 'if game.water == BOSS_WATER and story.champion == "":', APP),

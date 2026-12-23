@@ -27,3 +27,23 @@ define sim_catchup(left_over, elapsed, step_ms, max_steps, stall_clamp) as:
     if steps > max_steps:
         return [max_steps, 0.0]
     return [steps, rest]
+
+# ---- a machine that cannot paint in time -------------------------------
+# Every so many pictures the program waits until one is really finished and
+# writes down how long that took. PICTURE_MOST leaves the rules their share of
+# the 16.7 ms that one of 60 pictures a second has.
+# lint: allow W001 -- read by tidepool.eigs
+PROBE_EVERY is 20
+PROBES is 5
+PICTURE_MOST is 13.0
+# Only the middle one of several counts, because now and then one is slow on every
+# machine. `probes.last` holds those since the last answer.
+define paints_too_long(probes, ms) as:
+    append of [probes.last, ms]
+    if (len of probes.last) < PROBES:
+        return 0
+    local times is sort of probes.last
+    probes.last is []
+    if times[floor of (PROBES / 2)] > PICTURE_MOST:
+        return 1
+    return 0

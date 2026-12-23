@@ -88,6 +88,20 @@ for hz in [30.0, 50.0, 75.0, 144.0]:
     q is uneven_frames of [hz, 1]
     check of [f"{hz} Hz: on time ({q[1]} steps, {round of q[2]} wanted)", (abs of (q[1] - q[2])) < 1.5]
 
+# A machine that cannot paint in time is found out, and one that stumbles now and
+# then is not taken for one. A picture may take 13 ms.
+define gives_up(times) as:
+    local probes is {"last": []}
+    local n is 0
+    for ms in times:
+        n is n + (paints_too_long of [probes, ms])
+    return n
+check of ["too slow every time: a layer less after five pictures", (gives_up of ([14.0, 14.0, 14.0, 14.0])) == 0 and (gives_up of ([14.0, 14.0, 14.0, 14.0, 14.0])) == 1]
+check of ["still too slow: another one after five more", (gives_up of ([30.0 for i in range of 14])) == 2]
+check of ["in time: nothing is given up", (gives_up of ([12.9 for i in range of 50])) == 0]
+check of ["two hiccups of five are no reason", (gives_up of ([5.0, 90.0, 5.0, 90.0, 5.0])) == 0]
+check of ["and are not counted again", (gives_up of ([5.0, 5.0, 5.0, 90.0, 90.0, 90.0, 5.0, 5.0, 5.0, 5.0])) == 0]
+
 if fails == 0:
     print of "All pacing tests passed"
 else:

@@ -4,6 +4,7 @@
 # and a run that is watched is the run it would have been unseen.
 load_file of "src/all.eigs"
 load_file of "tools/stage.eigs"
+load_file of "tools/gfx_cost.eigs"
 
 print of "=== Picture tests ==="
 draw_record_begin of null
@@ -270,6 +271,45 @@ g.plants[1].active is 0
 g.me.bar is 60.0
 assert of [(len of (green_glows of g)) == 0, "nor while a bite can be borne"]
 print of "  food beyond the edge: ok"
+
+# ---- less light for a slow machine -------------------------------------
+# The water gives up one layer of light after the other, each softly, and never
+# the near dust, by which you see that you move. Another window begins anew.
+define paint_of(g) as:
+    draw_now of g
+    return (gfx_cost of [[[o.op, o.a] for o in (draw_ops of null)], _cam.w, _cam.h]).screens
+define light_there(name) as:
+    local bright is 0
+    for o in (draw_ops of null):
+        if o.op == "image" and o.a[0] == name:
+            bright is bright + o.a[5]
+    return bright
+g is empty_pool of [0, 0, 5]
+all_of_it is paint_of of g
+had is all_of_it
+for name in ["web", "dust0", "web"]:
+    light_less of null
+    bright is light_there of name
+    for i in range of 60:
+        paint is paint_of of g
+        now is light_there of name
+        assert of [now <= bright, f"{name} only gets darker ({bright}, {now})"]
+        assert of [bright - now <= 60, f"{name} does not go at once ({bright}, {now})"]
+        bright is now
+    assert of [had - paint > 0.9 and had - paint < 1.4, f"one layer of {name} less to paint ({had}, then {paint} windows)"]
+    had is paint
+light_less of null
+for i in range of 60:
+    paint is paint_of of g
+assert of [paint == had and (light_there of "dust1") > 0, "the near dust stays, however slow the machine"]
+cam_resize of [1024, 640]
+assert of [(paint_of of g) == had, "the same window: nothing new to find out"]
+cam_resize of [800, 600]
+cam_resize of [1024, 640]
+for i in range of 60:
+    paint is paint_of of g
+assert of [(abs of (paint - all_of_it)) < 0.3, f"another window has all its light again ({all_of_it}, {paint})"]
+print of f"  less light for a slow machine ({(round of (all_of_it * 10)) / 10} windows of paint, at least {(round of (had * 10)) / 10}): ok"
 
 # ---- nobody looking changes nothing ------------------------------------
 # The same pool twice: once as the program runs it, with the camera, the
