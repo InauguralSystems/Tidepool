@@ -56,7 +56,9 @@ make cost COST="--window 1366x768"  # what a frame costs here
 A new screen or state gets an entry in `tools/moments.eigs`: the sheet shows it
 and `test_screens.eigs` then checks it at seven window sizes for text that leaves
 the window, overlaps or is covered, and for the budget of draw calls and of paint
-(how often a frame paints the whole window over).
+(how often a frame paints the whole window over). A test that plays looks at its
+frames in the same way with `tools/look.eigs`: `test_watch.eigs` at whole runs of
+the brain, because the dearest frames are not the staged ones.
 
 To play the real program from a list of keys and clicks and keep pictures, use
 `tools/drive.sh -b` of

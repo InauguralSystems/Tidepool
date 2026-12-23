@@ -10,7 +10,7 @@ define new_tally() as:
 
 # Call it after every tick of the rules.
 define tally_tick(t, game) as:
-    local me is game.me.id
+    local me is you_in of [game.events, game]
     for e in game.events:
         local w is e.what
         if w == "ate_plant":

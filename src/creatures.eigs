@@ -177,8 +177,8 @@ define draw_grazer(x, y, r, ang, tick, alpha) as:
 # ---- the leviathan -----------------------------------------------------
 # An arm rooted at x, y that reaches along `turn` and curls to one side. The
 # numbers are the way from its root to the middle of its picture, in radii.
-ARM_X is 1.06
-ARM_Y is 0.34
+ARM_X is 0.80
+ARM_Y is 0.23
 define _draw_arm(dress, way, x, y, r, turn, alpha) as:
     local ct is cos of turn
     local st is sin of turn

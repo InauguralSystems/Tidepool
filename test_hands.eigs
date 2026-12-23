@@ -4,9 +4,13 @@
 # A whole run, from the title to the win and back, with nothing but the keys, or
 # with nothing but the mouse. A scripted player decides what to do, and does it
 # with events. It has never played before: it is quick, but it neither dashes nor
-# divides nor bites a tail before the game has told it that it can.
+# divides nor bites a tail before the game has told it that it can. And every
+# tenth picture it sees is looked at: does all of it fit, and is it cheap enough?
 load_file of "src/all.eigs"
 load_file of "tools/hands.eigs"
+load_file of "tools/gfx_layout.eigs"
+load_file of "tools/gfx_cost.eigs"
+load_file of "tools/look.eigs"
 
 draw_record_begin of null
 sprites_open of null
@@ -100,6 +104,9 @@ loop while app.screen != "end" and pictures < 60000:
     pictures is pictures + 1
     if app.guide.now != "":
         dict_set of [said, app.guide.now, 1]
+    if pictures % 10 == 0:
+        look of [app, f"picture {pictures}", [1024, 640]]
+looked_well of null
 assert of [app.screen == "end" and app.game.won == 1, f"the run is won (water {app.game.water + 1}, '{app.game.cause}')"]
 took is app.game.tick
 assert of [dashes >= 5, f"and not without dashing ({dashes} times)"]

@@ -107,10 +107,11 @@ define _count_and_fly(game, c, fly, by) as:
 
 define _count_water(game, by) as:
     by.secs[game.water] is by.secs[game.water] + 1
+    local you is you_in of [game.events, game]
     for e in game.events:
-        if e.what == "missed" and e.who == game.me.id:
+        if e.what == "missed" and e.who == you:
             by.dodged[game.water] is by.dodged[game.water] + 1
-        elif e.what == "bitten" and e.n == game.me.id:
+        elif e.what == "bitten" and e.n == you:
             by.bitten[game.water] is by.bitten[game.water] + 1
         elif e.what == "sweep":
             by.crossings is by.crossings + 1

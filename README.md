@@ -78,7 +78,7 @@ tests and the pictures work without any setup.
 ## Change it
 
 ```bash
-make test        # every check, side by side, in about a minute
+make test        # every check, side by side, in under a minute
 make lint        # parse-check every source
 make moments     # every kind of moment in the game on one sheet: moments.png
 make playtest    # scripted players play whole runs: who wins, who dies of what
@@ -89,8 +89,8 @@ make help        # the rest
 Each tool explains its options at the top of its file in `tools/`.
 [CLAUDE.md](CLAUDE.md) is the guide to the code, for people as well.
 
-To train a mind and to judge it (no window needed; an hour or two on four
-processors):
+To train a mind and to judge it (no window needed; about half an hour and a
+quarter of an hour on four processors):
 
 ```bash
 EIG=../EigenScript/src/eigenscript

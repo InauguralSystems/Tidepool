@@ -875,8 +875,8 @@ LEVI_EYES is [[0.54, -0.42, 0.24, 0.45], [0.54, 0.42, 0.24, -0.45], [0.16, -0.70
 # One of its arms, rooted at the left and curling to one side (way 1 or -1):
 # the further along, the tighter it curls.
 define paint_arm(way, k) as:
-    local w is 2 * (floor of (LEVI_R * 1.44))
-    local h is 2 * (floor of (LEVI_R * 1.04))
+    local w is 2 * (floor of (LEVI_R * 1.17))
+    local h is 2 * (floor of (LEVI_R * 0.79))
     # its root lies ARM_X and ARM_Y from the middle (src/creatures.eigs)
     local c is canvas_new of [w, h, w * 0.5 - ARM_X * LEVI_R, h * 0.5 - way * ARM_Y * LEVI_R, LEVI_R]
     local pts is []
@@ -977,8 +977,8 @@ define mark_levi() as:
     return out
 
 define paint_link(k) as:
-    local w is 2 * (floor of (62 * 1.72))
-    local c is wide of [w, w, 62]
+    # no wider than it has to be: nine of them make the giant below the pool
+    local c is wide of [150, 2 * (floor of (62 * 1.72)), 62]
     local d is d_oval of [c, 0.0, 0.0, 0.96, 1.0, 0.0]
     for s in [-1.0, 1.0]:
         d is d_melt of [d, d_limb of [c, -0.05, 0.86 * s, 0.17, -0.42, 1.34 * s, 0.04], 0.14]
@@ -996,6 +996,15 @@ define paint_glow(colour) as:
     local c is wide of [96, 96, 46]
     local t is v_01 of (subtract of [1.0, v_len of [c.x, c.y]])
     lay of [c, multiply of [multiply of [t, t], 0.95], colour]
+    return c
+
+# Three drops in a row, smaller towards the end: what a mind fears.
+define paint_fear(colour) as:
+    local c is wide of [192, 56, 24]
+    for i in range of 3:
+        local far is divide of [v_len of [subtract of [c.x, 2.5 * (i - 1)], c.y], 1.1 - 0.12 * i]
+        local t is v_01 of (subtract of [1.0, far])
+        lay of [c, multiply of [multiply of [t, t], 0.95], colour]
     return c
 
 define paint_ring(colour) as:
@@ -1093,7 +1102,8 @@ define paint_cloud() as:
     wipe of [c, v_step of [0.92, 1.04, out]]
     return c
 
-# An eddy: three arms of light winding out from a bloom, for water that turns.
+# An eddy: three arms of light winding out from a bloom, for water that turns,
+# over the soft green light of the bloom itself.
 # way is 1 or -1. Pictures cannot be mirrored when they are drawn, so there is
 # one for each way.
 define paint_eddy(way) as:
@@ -1109,6 +1119,8 @@ define paint_eddy(way) as:
             local fine is 0.5 + 0.5 * (cos of (7.0 * a + r * 5.0))
             local rim is (min of [1.0, r * 2.2]) * (1.0 - r) * (1.0 - r) * 2.4
             light[i] is rim * ((pow of [arm, 9]) * 0.85 + (pow of [fine, 12]) * 0.28)
+    local near is v_01 of (subtract of [1.0, multiply of [v_len of [c.x, c.y], 1.15]])
+    lay of [c, multiply of [multiply of [near, near], 0.52], [110, 255, 120]]
     lay of [c, v_01 of light, [120, 255, 205]]
     return c
 
@@ -1408,7 +1420,7 @@ define icon_hide(c) as:
 ICONS is [["dash", icon_dash], ["kin", icon_kin], ["crown", icon_crown], ["filter", icon_filter], ["fins", icon_fins], ["jaw", icon_jaw], ["jet", icon_jet], ["spikes", icon_spikes], ["coil", icon_coil], ["poison", icon_poison], ["hide", icon_hide]]
 
 # ---- what to bake ------------------------------------------------------
-JOBS is [["me_body", () => paint_body of ME], ["me_fins0", () => paint_fins of [ME, 0.0]], ["me_fins1", () => paint_fins of [ME, 0.5]], ["me_fins2", () => paint_fins of [ME, 1.0]], ["kin_body", () => paint_body of KIN], ["kin_fins0", () => paint_fins of [KIN, 0.0]], ["kin_fins1", () => paint_fins of [KIN, 0.5]], ["kin_fins2", () => paint_fins of [KIN, 1.0]], ["part_spikes", () => paint_spikes of null], ["part_jaw0", () => paint_jaw of 0.0], ["part_jaw1", () => paint_jaw of 0.5], ["part_jaw2", () => paint_jaw of 1.0], ["part_jet", () => paint_jet of null], ["part_filter", () => paint_filter of null], ["part_coil", () => paint_coil of null], ["part_poison", () => paint_poison of null], ["part_hide", () => paint_hide of null], ["eyes_open", () => paint_eyes of 0], ["eyes_shut", () => paint_eyes of 1], ["dark_levi", () => mark_levi of null], ["fry_levi", () => paint_shrunk of null], ["fry_bead", () => outgrown of [paint_bead of 0, 0.0, 0.0]], ["bead0", () => paint_bead of 0], ["bead1", () => paint_bead of 1], ["graz0", () => paint_graz of -0.16], ["graz1", () => paint_graz of 0.16], ["leaf0", () => paint_leaf of 0], ["leaf1", () => paint_leaf of 1], ["leaf2", () => paint_leaf of 2], ["meat0", () => paint_meat of 0.0], ["meat1", () => paint_meat of 1.4], ["drop_me", () => paint_drop of ME], ["levi0", () => paint_levi of 0], ["levi1", () => paint_levi of 1], ["levi2", () => paint_levi of 2], ["levi_link", () => paint_link of LEVI_NEAR], ["levi_arm0", () => paint_arm of [1, LEVI_NEAR]], ["levi_arm1", () => paint_arm of [-1, LEVI_NEAR]], ["deep_levi", () => paint_levi of [1, LEVI_DEEP]], ["deep_link", () => paint_link of LEVI_DEEP], ["deep_arm0", () => paint_arm of [1, LEVI_DEEP]], ["deep_arm1", () => paint_arm of [-1, LEVI_DEEP]], ["glow_teal", () => paint_glow of [90, 255, 230]], ["glow_green", () => paint_glow of [110, 255, 120]], ["glow_amber", () => paint_glow of [255, 170, 60]], ["glow_red", () => paint_glow of [255, 70, 50]], ["glow_white", () => paint_glow of [255, 255, 255]], ["ring", () => paint_ring of [200, 255, 248]], ["ring_hot", () => paint_ring of [255, 190, 90]], ["bubble", () => paint_bubble of null], ["lane", () => paint_lane of 0], ["lane_set", () => paint_lane of 1], ["shield", () => paint_shield of null], ["rays", () => paint_rays of null], ["sting", () => paint_sting of null], ["cloud", () => paint_cloud of null], ["eddy0", () => paint_eddy of 1], ["eddy1", () => paint_eddy of -1], ["title", () => paint_title of null]]
+JOBS is [["me_body", () => paint_body of ME], ["me_fins0", () => paint_fins of [ME, 0.0]], ["me_fins1", () => paint_fins of [ME, 0.5]], ["me_fins2", () => paint_fins of [ME, 1.0]], ["kin_body", () => paint_body of KIN], ["kin_fins0", () => paint_fins of [KIN, 0.0]], ["kin_fins1", () => paint_fins of [KIN, 0.5]], ["kin_fins2", () => paint_fins of [KIN, 1.0]], ["part_spikes", () => paint_spikes of null], ["part_jaw0", () => paint_jaw of 0.0], ["part_jaw1", () => paint_jaw of 0.5], ["part_jaw2", () => paint_jaw of 1.0], ["part_jet", () => paint_jet of null], ["part_filter", () => paint_filter of null], ["part_coil", () => paint_coil of null], ["part_poison", () => paint_poison of null], ["part_hide", () => paint_hide of null], ["eyes_open", () => paint_eyes of 0], ["eyes_shut", () => paint_eyes of 1], ["dark_levi", () => mark_levi of null], ["fry_levi", () => paint_shrunk of null], ["fry_bead", () => outgrown of [paint_bead of 0, 0.0, 0.0]], ["bead0", () => paint_bead of 0], ["bead1", () => paint_bead of 1], ["graz0", () => paint_graz of -0.16], ["graz1", () => paint_graz of 0.16], ["leaf0", () => paint_leaf of 0], ["leaf1", () => paint_leaf of 1], ["leaf2", () => paint_leaf of 2], ["meat0", () => paint_meat of 0.0], ["meat1", () => paint_meat of 1.4], ["drop_me", () => paint_drop of ME], ["levi0", () => paint_levi of 0], ["levi1", () => paint_levi of 1], ["levi2", () => paint_levi of 2], ["levi_link", () => paint_link of LEVI_NEAR], ["levi_arm0", () => paint_arm of [1, LEVI_NEAR]], ["levi_arm1", () => paint_arm of [-1, LEVI_NEAR]], ["deep_levi", () => paint_levi of [1, LEVI_DEEP]], ["deep_link", () => paint_link of LEVI_DEEP], ["deep_arm0", () => paint_arm of [1, LEVI_DEEP]], ["deep_arm1", () => paint_arm of [-1, LEVI_DEEP]], ["glow_teal", () => paint_glow of [90, 255, 230]], ["glow_green", () => paint_glow of [110, 255, 120]], ["glow_amber", () => paint_glow of [255, 170, 60]], ["glow_red", () => paint_glow of [255, 70, 50]], ["glow_white", () => paint_glow of [255, 255, 255]], ["fear", () => paint_fear of [255, 70, 50]], ["ring", () => paint_ring of [200, 255, 248]], ["ring_hot", () => paint_ring of [255, 190, 90]], ["bubble", () => paint_bubble of null], ["lane", () => paint_lane of 0], ["lane_set", () => paint_lane of 1], ["shield", () => paint_shield of null], ["rays", () => paint_rays of null], ["sting", () => paint_sting of null], ["cloud", () => paint_cloud of null], ["eddy0", () => paint_eddy of 1], ["eddy1", () => paint_eddy of -1], ["title", () => paint_title of null]]
 WATER is [["web", () => paint_web of ["web", 768, 5, [52, 196, 176], [162, 244, 220]]], ["web_deep", () => paint_web of ["web_deep", 768, 5, [92, 112, 214], [190, 204, 255]]], ["dust0", () => paint_dust of ["dust0", 512, 8, 300, 5, 1.0]], ["dust1", () => paint_dust of ["dust1", 640, 21, 90, 2, 2.0]], ["pool0", () => paint_pool of 0], ["pool1", () => paint_pool of 1], ["pool2", () => paint_pool of 2], ["pool3", () => paint_pool of 3], ["pool4", () => paint_pool of 4]]
 
 # how solid a picture still is where it ends

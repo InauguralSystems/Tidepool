@@ -8,44 +8,14 @@ load_file of "src/all.eigs"
 load_file of "tools/moments.eigs"
 load_file of "tools/gfx_layout.eigs"
 load_file of "tools/gfx_cost.eigs"
+load_file of "tools/look.eigs"
 
-MOST_CALLS is 250
-# how often a frame may paint the whole window over: what a small graphics chip
-# feels, where a processor feels the calls
-MOST_PAINT is 10.0
 SIZES is [[1366, 768], [1024, 640], [800, 600], [640, 480], [1920, 1080], [480, 720], [2560, 1440]]
 # in these some pictures would be larger than the runtime paints
 HUGE is [[3840, 2160], [5120, 1440]]
 
 draw_record_begin of null
 sprites_open of null
-seen is {"frames": 0, "problems": [], "calls": 0, "at": "", "paint": 0.0, "paint_at": ""}
-
-define look(app, name, size) as:
-    draw_record_begin of null
-    app_draw of app
-    draw_record_end of null
-    local where is f"{name} at {size[0]}x{size[1]}"
-    local ops is [[o.op, o.a] for o in (draw_ops of null)]
-    seen.frames is seen.frames + 1
-    for p in (gfx_layout_problems of [ops, size[0], size[1]]):
-        append of [seen.problems, f"{where}: {p}"]
-    local cost is gfx_cost of [ops, size[0], size[1]]
-    if cost.calls > seen.calls:
-        seen.calls is cost.calls
-        seen.at is where
-    if cost.screens > seen.paint:
-        seen.paint is cost.screens
-        seen.paint_at is where
-    local hot is _ui.hot
-    for i in range of (len of hot):
-        local a is hot[i]
-        if a.x < 0 or a.y < 0 or a.x + a.w > size[0] or a.y + a.h > size[1]:
-            append of [seen.problems, f"{where}: button {a.id} leaves the window"]
-        for j in range of i:
-            local b is hot[j]
-            if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h:
-                append of [seen.problems, f"{where}: buttons {a.id} and {b.id} overlap"]
 
 # a record with the longest numbers
 define long_record() as:
@@ -81,6 +51,9 @@ define every_moment(size, huge) as:
         look of [app, m[0], size]
         if huge:
             _is_covered of [m[0], app.game.water, size]
+        # and however much bursts at once
+        spawn_burst of ["glow_green", app.game.me.px, app.game.me.py, 500, 3.0, 60, 0.3]
+        look of [app, f"{m[0]} and 500 sparks", size]
 
 # Pictures are cut instead of ending the program, and the water still covers all
 # of the window.
@@ -207,12 +180,7 @@ unobserved:
     for size in SIZES:
         every_moment of [size, false]
         every_card of (size)
-for p in seen.problems:
-    print of f"  {p}"
-assert of [(len of seen.problems) == 0, f"{len of seen.problems} problems in {seen.frames} frames"]
-assert of [seen.calls <= MOST_CALLS, f"{seen.at} needs {seen.calls} draw calls"]
-assert of [seen.paint <= MOST_PAINT, f"{seen.paint_at} paints the window {seen.paint} times over"]
-assert of [_draw.cut == 0, f"{_draw.cut} pictures were larger than the runtime paints, and are cut"]
+looked_well of null
 
 unobserved:
     for size in HUGE:
@@ -227,5 +195,4 @@ for size in [[1024, 640], [1366, 768], [1920, 1080], [1280, 1024], [1024, 768], 
     y is _cam.h / 2 / _cam.k
     assert of [x + LEAN + HUNTER_R <= UNSEEN_X and y + LEAN + HUNTER_R <= UNSEEN_Y, f"{size[0]}x{size[1]} shows {x} x {y} units each way"]
     assert of [x * y * 4 > 0.6 * VIEW_AREA or x / y > 3.0 or y / x > 1.3, f"{size[0]}x{size[1]} shows enough ({x * 2} x {y * 2})"]
-print of f"  {seen.frames} frames, none with a problem; most draw calls: {seen.calls}, {seen.at}; most paint: {(round of (seen.paint * 10)) / 10} windows, {seen.paint_at}"
 print of "All screen tests passed"

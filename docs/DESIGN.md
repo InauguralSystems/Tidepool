@@ -294,7 +294,7 @@ fail when the promise was broken on purpose.
 | 10 | Nobody is after you before you have seen a hunter at work in this water, or fifteen seconds have gone by; and in more than nine waters of ten you have | `test_whole_runs`, `test_rules` |
 | 11 | What is drawn is what bites, and a run that is watched is the same run | `test_picture`, `make gfx-oracle` |
 | 12 | Nobody opens a mouth at a grazer through you or your daughter, and a mouth that waits for a grazer never turns to you | `test_rules` |
-| 13 | Every screen and every kind of moment fits at seven window sizes: no text leaves the window or meets another, no button covers another, no frame needs more than 250 draw calls or paints the window over more than ten times | `test_screens` |
+| 13 | Every screen and every kind of moment fits at seven window sizes: no text leaves the window or meets another, no button covers another, no frame needs more than 250 draw calls or paints the window over more than ten times | `test_screens`; `test_watch` and `test_hands` in whole runs |
 | 14 | A run can be won from the title to the last card with the keys alone and with the mouse alone; whoever presses anything at all breaks nothing; the pool waits for whoever has gone away, and a run that is left early is remembered | `test_hands`, `test_app` |
 | 15 | Every sentence comes when it helps, one at a time, long enough to be read, and not again once you have done what it says | `test_guide` |
 | 16 | The numbers in section 9 are the ones the game uses | `test_design` |
@@ -306,14 +306,17 @@ number; `docs/MEASURED.md` has the results, good or bad. The pools count from 1,
 so the fourth is `--depth 3`. Unless it says otherwise everybody takes parts in
 the same order and divides as soon as possible (`--split 68`), so that the scripts
 differ in nothing but skill. "More often" means that the whole 95% interval of
-the difference lies above zero.
+the difference lies above zero. C and D each failed in one part. They stand here
+as they were; C2 and D2 were written after that and measured on new pools.
 
 | | Claim | Measured with |
 |---|---|---|
 | A | A better player gets further: in the fourth pool each step from novice to casual to steady to expert wins at least 10 points more often. In the first pool a casual player wins at least 80 of 100 and a novice at most 50. For everybody but the novice the share falls by at least 5 points from the fourth pool to the seventh | `tools/playtest.eigs`, 600 runs each |
 | B | When to divide is a choice: over casual, steady and expert players in the fourth and the seventh pool, whoever waits until full (`--split 101`) wins at least 5 points more often, and whoever divides as soon as possible needs at least a tenth less time for a win | `tools/playtest.eigs`, 600 runs each |
 | C | Every part is worth having: a steady player who grows only that one wins more often than one who grows none, in the fourth pool, and no part gains more than three times what the middle one gains | `tools/playtest.eigs`, 1,600 runs each |
+| C2 | No card is a trap and none is a must: a steady player who always takes one certain part first and the others in the usual order wins at most 10 points less often and at most 10 points more often than with the usual order, in the fourth and in the seventh pool | `tools/playtest.eigs --parts jaw,on`, 1,600 runs each |
 | D | Bad habits do not pay: in the fourth pool neither dashing whenever you can nor meeting every lunge with spikes wins as often as playing well, and of those who only graze fewer than 5 in 100 win | `tools/playtest.eigs`, 600 runs each |
+| D2 | Spikes are another way to play, not a better one: a steady player who takes them first and then meets every lunge with them wins as often, give or take 5 points, as one who takes them first and dodges, in the fourth and in the seventh pool | `tools/playtest.eigs --pilot spiky --parts spikes,on`, 1,600 runs each |
 | E | The brain plays better than the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth at least 30% more than those of the steady script over the five waters, at the lower end of a 95% interval, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool it wins whole runs more often than even the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 200 runs in each pool |
 | F | Your line learns from you: five players of different temperament teach a line for two minutes each. Take the one who catches the most grazers and the one who catches the fewest: their lines differ the same way, by at least a third as much. The same holds for tails bitten and for dashes. And no line is bitten more than 0.3 times a minute more often than one that was taught nothing | `tools/lessons.eigs --times 24` |
 

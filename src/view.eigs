@@ -107,7 +107,7 @@ define _show_event(game, e) as:
         spawn_burst of ["glow_red", x, y, 12, 7.0, 34, 0.32]
         spawn_burst of ["bubble", x, y, 6, 4.0, 50, 0.13]
         dict_set of [_view.flash, f"{e.n}", 1.0]
-        if e.n == game.me.id:
+        if e.n == (you_in of [game.events, game]):
             cam_shake of 6.0
     elif w == "missed":
         # it went past you: that was well done
@@ -224,7 +224,6 @@ define view_draw(game) as:
         local x is screen_x of b.px
         local y is screen_y of b.py
         if (on_screen of [x, y, EDDY_ENDS * k]) == 1:
-            sprite_glow of ["glow_green", x, y, 5.0 * k, 34]
             local pic is "eddy0"
             if b.spin < 0.0:
                 pic is "eddy1"
@@ -397,14 +396,16 @@ define draw_wishes(c, mind) as:
             local long is r * (0.8 + 3.2 * q)
             local mid is r * 1.35 + long * 0.5
             sprite_box of ["glow_green", x + WAY_X[k] * mid, y + WAY_Y[k] * mid, long * 1.5, r * 0.62, k * WAY_ARC, floor of (60 + 150 * q)]
-        q is _view.fear[k] / most
-        if q > 0.06:
-            for i in range of (1 + ceil of (4 * q)):
-                local out is r * (1.5 + 0.75 * i)
-                sprite_glow of ["glow_red", x + WAY_X[k] * out, y + WAY_Y[k] * out, r * (0.42 - 0.03 * i), floor of (110 + 140 * q)]
     local a is mind.way * WAY_ARC
     sprite_glow of ["glow_white", x + (cos of a) * r * 2.1, y + (sin of a) * r * 2.1, r * 0.42, 230]
     draw_blend_mode of "alpha"
+    # as colour and not as light: on bright water red light turns pink
+    for k in range of WAYS:
+        local q is _view.fear[k] / most
+        if q > 0.06:
+            local row is r * (1.8 + 2.2 * q)
+            local mid is r * 1.1 + row * 0.5
+            sprite_box of ["fear", x + WAY_X[k] * mid, y + WAY_Y[k] * mid, row, r * 1.1, k * WAY_ARC, floor of (150 + 105 * q)]
 
 # ---- the crossing ------------------------------------------------------
 # Where the giant is on the screen when it is so far along its way: measured from

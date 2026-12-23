@@ -1,0 +1,31 @@
+# test: Won in front of you
+# test-with: 60043 9
+# test-with: 60084 12
+# Whole runs of the brain, the way somebody watches them, for what no staged moment
+# has: everything at once, and the giant passing below. Every seventh tick is looked
+# at: does all of it fit, and is it cheap enough? Of fifty runs that were counted
+# these two have the dearest frames: the first needs the most draw calls, the second
+# the most paint.
+load_file of "src/all.eigs"
+load_file of "tools/gfx_layout.eigs"
+load_file of "tools/gfx_cost.eigs"
+load_file of "tools/look.eigs"
+
+draw_record_begin of null
+sprites_open of null
+words is args of null
+size is [1366, 768]
+record is blank_record of null
+record.depth is num of words[1]
+record.deepest is record.depth
+app is new_app of [1, record, load_minds of null]
+app_resize of [size[0], size[1]]
+app.seed is (num of words[0]) - 1
+app_start of [app, "brain"]
+loop while app.screen != "end" and app.game.tick < 18000:
+    app_tick of app
+    if app.game.tick % 7 == 0:
+        look of [app, f"tick {app.game.tick}", size]
+assert of [app.game.won == 1, f"the brain wins in pool {record.depth + 1} with seed {words[0]}"]
+looked_well of null
+print of "Won in front of you"

@@ -10,6 +10,7 @@ PICTURE = '"$EIGENSCRIPT" test_picture.eigs'
 PIXELS = 'SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software "$EIGENSCRIPT" tools/gfx_oracle.eigs'
 
 SCREENS = '"$EIGENSCRIPT" test_screens.eigs'
+WATCH = '"$EIGENSCRIPT" test_watch.eigs 60043 9'
 
 VIEW = "src/view.eigs"
 SCENE = "src/scene.eigs"
@@ -19,7 +20,7 @@ STORY = "src/story.eigs"
 HUD = "src/hud.eigs"
 GUIDE = "src/guide.eigs"
 
-DUST = '    _tile of ["dust1", floor of (560 * size), cx * 0.92 - frame * 0.15, cy * 0.92 + frame * 0.07, 235]\n'
+DUST = '_layer of ["dust1", 560, 0.92, -0.15, 0.07, 235, 0]\n'
 
 FAULTS = [
     ("the lane forgets that it still swims", HUNTERS, "    return [go[0] - along * fx, go[1] - along * fy, along + (lunge_reach of h) + h.r]", "    return [0.0, 0.0, (lunge_reach of h) + h.r]", PICTURE),
@@ -56,4 +57,9 @@ FAULTS = [
     ("the pool stays faint behind the display", HUD, "        _draw_divide of [game, frame, hand, x + bw + (px of 105), y + bh / 2]\n    draw_fade of 1.0\n", "        _draw_divide of [game, frame, hand, x + bw + (px of 105), y + bh / 2]\n", PICTURE),
     ("food is shown to whoever needs none", VIEW, "    if me.active == 0 or me.bar > (next_bite of [game, me]):\n        return null\n", "", PICTURE),
     ("the nearest food is shown where there is some in sight", VIEW, "        if (on_screen of [x, y, 0]) == 0:\n            _edge_glow of [\"glow_green\"", "        if true:\n            _edge_glow of [\"glow_green\"", PICTURE),
+    ("fear is painted drop by drop", VIEW, 'sprite_box of ["fear", x + WAY_X[k] * mid, y + WAY_Y[k] * mid, row, r * 1.1, k * WAY_ARC, floor of (150 + 105 * q)]\n', 'for drop in range of 5:\n                sprite_box of ["fear", x + WAY_X[k] * mid, y + WAY_Y[k] * mid, row, r * 1.1, k * WAY_ARC, 60]\n', WATCH),
+    ("there is no end of sparks", SCENE, "PARTICLES is 64\n", "PARTICLES is 400\n", SCREENS),
+    ("the bite that kills you is not counted", "src/tally.eigs", "you_in of [game.events, game]", "game.me.id", PICTURE),
+    ("the bite that kills you does not shake the picture", VIEW, "(you_in of [game.events, game])", "game.me.id", PICTURE),
+    ("the bite that kills you is not heard", "src/audio.eigs", "you_in of [events, game]", "game.me.id", PICTURE),
 ]

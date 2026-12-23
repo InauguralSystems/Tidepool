@@ -217,6 +217,38 @@ g.sweep.px is wrap_coord of [g.me.px + 1.0, WORLD_W]
 assert of [(len of (arrows of [g, "sweep"])) == 0, "and none once it has passed"]
 print of f"  the way out of {lanes} lanes: ok"
 
+# ---- your last bite ----------------------------------------------------
+# It is yours, though a moment later you are your daughter: it is counted, it is
+# heard, and the picture shakes. A bite that only takes her away is not.
+for yours in [1, 0]:
+    g is empty_pool of 1
+    bear_kin of [g, g.me]
+    kid is g.kin[0]
+    victim is [kid, g.me][yours]
+    other is [g.me, kid][yours]
+    g.me.safe is 0
+    kid.safe is 0
+    victim.bar is 5.0
+    other.bar is 90.0
+    other.px is wrap_coord of [g.me.px + 20.0, WORLD_W]
+    victim.px is wrap_coord of [other.px + 20.0, WORLD_W]
+    mouth is hunter_at of [g, LANCER, 0.0, 0.0, 0.0, LUNGE]
+    mouth.px is wrap_coord of [victim.px - 0.9, WORLD_W]
+    mouth.py is victim.py
+    lay_links of mouth
+    mouth.prey is victim
+    _cam.shake is 0.0
+    t is new_tally of null
+    game_tick of g
+    tally_tick of [t, g]
+    view_tick of g
+    said is [e.what for e in g.events]
+    assert of [(list_contains of [said, "bitten"]) and (list_contains of [said, ["kin_died", "became_kin"][yours]]), f"somebody dies of a bite ({said})"]
+    assert of [t.bitten == yours and t.lives == 1 + yours, f"the bite that kills you is counted, and hers is not ({t.bitten}, {t.lives} lives)"]
+    assert of [(_cam.shake > 5.0) == (yours == 1), f"the picture shakes for yours ({_cam.shake})"]
+    assert of [(list_contains of [sounds_for of [g.events, g, 100000], "hurt"]) == (yours == 1), "and it is heard"]
+print of "  your last bite: ok"
+
 # ---- the display steps back --------------------------------------------
 # What is written over the pool goes faint while something hunts behind it, and
 # comes back. `at_` is where on the screen the hunter swims.

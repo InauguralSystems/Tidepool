@@ -19,6 +19,14 @@ define tell(game, what, x, y, n) as:
     append of [game.events, e]
     return e
 
+# Which cell were you when these things happened? If you died among them you are
+# your daughter by now, and what happened to you still names the old one.
+define you_in(events, game) as:
+    for e in events:
+        if e.what == "died":
+            return e.n
+    return game.me.id
+
 # Who hunts in each water of this pool. The first pool and the gentle one keep
 # to the order of HUNTERS_IN. In a deeper one the four that hunt may have changed
 # places, each with its neighbour, and so may the two that lurk: there are ten

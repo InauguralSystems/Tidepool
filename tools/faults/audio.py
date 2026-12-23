@@ -19,7 +19,7 @@ FAULTS = [
     ("everything is heard", AUDIO_SRC,
      "        return (torus_dist of [game.me.px, game.me.py, e.x, e.y]) < HEARD_FROM",
      "        return true", AUDIO),
-    ("your daughter is heard too", AUDIO_SRC, '            if e.n == game.me.id:\n', '            if e.n > 0:\n', AUDIO),
+    ("your daughter is heard too", AUDIO_SRC, '            if e.n == you:\n', '            if e.n > 0:\n', AUDIO),
     ("a streak never ends", AUDIO_SRC,
      '                if tick - _audio.streak_t > 90 or tick < _audio.streak_t:\n                    _audio.streak is 0\n',
      "", AUDIO),

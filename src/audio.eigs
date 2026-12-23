@@ -19,11 +19,11 @@ EVENT_SOUND is {"ate_grazer": ["bite", 6, "me"], "ate_meat": ["bite", 6, "me"], 
 # half the diagonal of the view
 HEARD_FROM is 18.0
 
-define _is_heard(game, e, rule) as:
+define _is_heard(game, e, rule, you) as:
     if rule == "me":
-        return e.n == game.me.id
+        return e.n == you
     if rule == "by me":
-        return e.who == game.me.id
+        return e.who == you
     if rule == "near":
         return (torus_dist of [game.me.px, game.me.py, e.x, e.y]) < HEARD_FROM
     return true
@@ -78,9 +78,10 @@ define audio_play_sound(name) as:
 # so that a test can listen without a sound card.
 define sounds_for(events, game, tick) as:
     local out is []
+    local you is you_in of [events, game]
     for e in events:
         if e.what == "ate_plant":
-            if e.n == game.me.id:
+            if e.n == you:
                 # food in quick succession climbs the scale
                 if tick - _audio.streak_t > 90 or tick < _audio.streak_t:
                     _audio.streak is 0
@@ -92,7 +93,7 @@ define sounds_for(events, game, tick) as:
             if e.what == "lunge" and e.kind == JELLY:
                 s is ["zap", 10, "near"]
             if s != null:
-                if _is_heard of [game, e, s[2]]:
+                if _is_heard of [game, e, s[2], you]:
                     local before is _audio.last[s[0]]
                     if before == null or tick < before or tick - before >= s[1]:
                         dict_set of [_audio.last, s[0], tick]

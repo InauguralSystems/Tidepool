@@ -158,8 +158,9 @@ define draw_light(frame, water) as:
     draw_blend_mode of "alpha"
 
 # ---- particles ---------------------------------------------------------
-# A fixed pool in buffers. Each is a picture that drifts, slows and fades.
-PARTICLES is 160
+# A fixed pool in buffers: when it is full, the oldest makes room, so a crowded
+# moment costs no more than this. Each is a picture that drifts, slows and fades.
+PARTICLES is 64
 _ps is {"next": 0, "x": buffer of PARTICLES, "y": buffer of PARTICLES, "vx": buffer of PARTICLES, "vy": buffer of PARTICLES, "life": buffer of PARTICLES, "span": buffer of PARTICLES, "size": buffer of PARTICLES, "pic": ["" for i in range of PARTICLES]}
 
 # size is the radius in units; pic a sprite; glows are drawn as light
