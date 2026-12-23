@@ -1,4 +1,7 @@
 # test-writes: All tools ran
+# test-with: start
+# test-with: answers
+# test-with: program
 # The tools in tools/ are started by hand, so a change of the game could break
 # one and nobody would notice. This starts each as small as it goes and looks
 # for words that only a finished run prints. What they measure is not judged,
@@ -21,20 +24,20 @@ define said_by(words) as:
     assert of [r[0] == 0, f"{words[0]} runs to its end: it left with {r[0]} and said {r[1]}"]
     return r[1]
 
-print of "=== Tools ==="
-known is keys of ELSEWHERE
-for t in TRIES:
-    name is t[0][0]
-    append of [known, name]
-    said is said_by of (t[0])
-    assert of [(index_of of [said, t[1]]) >= 0, f"{name} finishes with '{trim of t[1]}': {said}"]
-    print of f"  {name}: ok"
-found is split of [trim of ((exec_capture of (["ls", "tools"]))[1]), "\n"]
-for file in found:
-    if ends_with of [file, ".eigs"]:
-        assert of [list_contains of [known, file[0:(len of file) - 5]], f"tools/{file} is started here, or listed with a reason"]
-for name in known:
-    assert of [list_contains of [found, f"{name}.eigs"], f"tools/{name}.eigs is there"]
+define they_start() as:
+    local known is keys of ELSEWHERE
+    for t in TRIES:
+        name is t[0][0]
+        append of [known, name]
+        said is said_by of (t[0])
+        assert of [(index_of of [said, t[1]]) >= 0, f"{name} finishes with '{trim of t[1]}': {said}"]
+        print of f"  {name}: ok"
+    local found is split of [trim of ((exec_capture of (["ls", "tools"]))[1]), "\n"]
+    for file in found:
+        if ends_with of [file, ".eigs"]:
+            assert of [list_contains of [known, file[0:(len of file) - 5]], f"tools/{file} is started here, or listed with a reason"]
+    for name in known:
+        assert of [list_contains of [found, f"{name}.eigs"], f"tools/{name}.eigs is there"]
 
 # a column of a table of runs
 define column(file, name) as:
@@ -45,26 +48,28 @@ define column(file, name) as:
     return [r[at_] for r in rows[1:]]
 
 # the bites you took in each water are all the bites you took, the last one too
-said_by of (["playtest", "--pilot", "reckless", "--runs", "4", "--secs", "60", "--out", "bites.csv"])
-lives is [num of v for v in (column of ["bites.csv", "lives"])]
-assert of [(max of lives) > 1, f"somebody went on as a daughter ({lives})"]
-bites is [num of v for v in (column of ["bites.csv", "bitten"])]
-in_waters is [[num of v for v in (column of ["bites.csv", f"bitten_{w + 1}"])] for w in range of WATERS_THERE]
-for i in range of (len of bites):
-    assert of [bites[i] == (sum of [w[i] for w in in_waters]) and bites[i] >= lives[i] - 1, f"run {i}: {bites[i]} bites in {lives[i]} lives, water by water {[w[i] for w in in_waters]}"]
+define count_bites() as:
+    said_by of (["playtest", "--pilot", "reckless", "--runs", "4", "--secs", "60", "--out", "bites.csv"])
+    local lives is [num of v for v in (column of ["bites.csv", "lives"])]
+    assert of [(max of lives) > 1, f"somebody went on as a daughter ({lives})"]
+    local bites is [num of v for v in (column of ["bites.csv", "bitten"])]
+    local in_waters is [[num of v for v in (column of ["bites.csv", f"bitten_{w + 1}"])] for w in range of WATERS_THERE]
+    for i in range of (len of bites):
+        assert of [bites[i] == (sum of [w[i] for w in in_waters]) and bites[i] >= lives[i] - 1, f"run {i}: {bites[i]} bites in {lives[i]} lives, water by water {[w[i] for w in in_waters]}"]
 
 # the parts that are grown are those that were asked for
 define grown(how) as:
     said_by of (["playtest", "--pilot", "expert", "--runs", "4", "--secs", "150", "--parts", how, "--out", "parts.csv"])
     return [p for p in (column of ["parts.csv", "parts"]) if p != ""]
-q is grown of "off"
-assert of [(len of q) == 0, f"--parts off grows none ({q})"]
-q is grown of "jaw"
-assert of [(len of q) > 0 and (len of [w for w in q if w != "Jaw"]) == 0, f"--parts jaw grows that and no other ({q})"]
-q is grown of "jet,on"
-assert of [(len of [w for w in q if (index_of of [w, "Jet"]) >= 0]) > 0 and (len of [w for w in q if (index_of of [w, " "]) > 0]) > 0, f"--parts jet,on grows it and others ({q})"]
-r is start of (["playtest", "--parts", "wings"])
-assert of [r[0] == 2 and (index_of of [r[1], "no part is called wings"]) >= 0, f"and a part that is none is refused ({r[0]}, {r[1]})"]
+define grow_parts() as:
+    local q is grown of "off"
+    assert of [(len of q) == 0, f"--parts off grows none ({q})"]
+    q is grown of "jaw"
+    assert of [(len of q) > 0 and (len of [w for w in q if w != "Jaw"]) == 0, f"--parts jaw grows that and no other ({q})"]
+    q is grown of "jet,on"
+    assert of [(len of [w for w in q if (index_of of [w, "Jet"]) >= 0]) > 0 and (len of [w for w in q if (index_of of [w, " "]) > 0]) > 0, f"--parts jet,on grows it and others ({q})"]
+    local r is start of (["playtest", "--parts", "wings"])
+    assert of [r[0] == 2 and (index_of of [r[1], "no part is called wings"]) >= 0, f"and a part that is none is refused ({r[0]}, {r[1]})"]
 
 # without being asked, a script plays with daughters who learn from it, and a mind
 # with daughters of its own kind, as in the game
@@ -74,10 +79,11 @@ define with_kin(pilot, more) as:
         append of [words, word]
     said_by of (words)
     return read_text of "kin.csv"
-for q in [["reckless", "taught", "on"], ["mind", "on", "off"]]:
-    usual is with_kin of [q[0], []]
-    assert of [usual == (with_kin of [q[0], ["--kin", q[1]]]), f"{q[0]} plays with --kin {q[1]}"]
-    assert of [usual != (with_kin of [q[0], ["--kin", q[2]]]), f"which is not the same as --kin {q[2]}"]
+define have_daughters() as:
+    for q in [["reckless", "taught", "on"], ["mind", "on", "off"]]:
+        usual is with_kin of [q[0], []]
+        assert of [usual == (with_kin of [q[0], ["--kin", q[1]]]), f"{q[0]} plays with --kin {q[1]}"]
+        assert of [usual != (with_kin of [q[0], ["--kin", q[2]]]), f"which is not the same as --kin {q[2]}"]
 
 # two of the scripts never dash. Their daughters do, in a lane, and that is counted
 # for them and not for the player
@@ -86,43 +92,46 @@ define dashes_of(role, name) as:
     local names is column of ["beside.csv", "teacher"]
     local dashes is column of ["beside.csv", "dashes"]
     return sum of [num of dashes[i] for i in range of (len of roles) if roles[i] == role and names[i] == name]
-said_by of (["lessons", "--beside", "1", "--secs", "60", "--times", "2", "--out", "beside.csv"])
-for name in ["novice", "grazes-only"]:
-    yours is dashes_of of ["player", name]
-    hers is dashes_of of ["daughters", name]
-    assert of [yours == 0 and hers > 0, f"beside a {name} player: {yours} dashes of the player, {hers} of the daughters"]
+define tell_apart() as:
+    said_by of (["lessons", "--beside", "1", "--secs", "60", "--times", "2", "--out", "beside.csv"])
+    for name in ["novice", "grazes-only"]:
+        yours is dashes_of of ["player", name]
+        hers is dashes_of of ["daughters", name]
+        assert of [yours == 0 and hers > 0, f"beside a {name} player: {yours} dashes of the player, {hers} of the daughters"]
 
 # two players are compared in the same pools, and a mind in a file is flown like
 # the one that ships
 define rows_of(pilot, file) as:
     said_by of (["playtest", "--pilot", pilot, "--runs", "3", "--secs", "20", "--procs", "3", "--out", file])
     return [(split of [l, ","]) for l in (split of [trim of (read_text of file), "\n"])]
-shipped is rows_of of ["mind", "mind.csv"]
-same is rows_of of ["assets/minds/mind.txt", "same.csv"]
-newborn is rows_of of ["assets/minds/mind_0.txt", "newborn.csv"]
-for i in range of 3:
-    assert of [(join of [shipped[i + 1][2:], ","]) == (join of [same[i + 1][2:], ","]), "a mind in a file plays as it does when it ships"]
-assert of [(join of [newborn[1][2:], ","]) != (join of [shipped[1][2:], ","]), "and another one plays differently"]
-said is said_by of (["compare_runs", "newborn.csv", "mind.csv"])
-assert of [(index_of of [said, "3 games on the same seeds"]) >= 0, f"two players meet in the same pools ({said})"]
-r is start of (["playtest", "--pilot", "nobody"])
-assert of [r[0] == 2 and (index_of of [r[1], "no pilot is called nobody"]) >= 0, f"and a player who is neither is refused ({r[0]}, {r[1]})"]
+define compare_players() as:
+    local shipped is rows_of of ["mind", "mind.csv"]
+    local same is rows_of of ["assets/minds/mind.txt", "same.csv"]
+    local newborn is rows_of of ["assets/minds/mind_0.txt", "newborn.csv"]
+    for i in range of 3:
+        assert of [(join of [shipped[i + 1][2:], ","]) == (join of [same[i + 1][2:], ","]), "a mind in a file plays as it does when it ships"]
+    assert of [(join of [newborn[1][2:], ","]) != (join of [shipped[1][2:], ","]), "and another one plays differently"]
+    local said is said_by of (["compare_runs", "newborn.csv", "mind.csv"])
+    assert of [(index_of of [said, "3 games on the same seeds"]) >= 0, f"two players meet in the same pools ({said})"]
+    local r is start of (["playtest", "--pilot", "nobody"])
+    assert of [r[0] == 2 and (index_of of [r[1], "no pilot is called nobody"]) >= 0, f"and a player who is neither is refused ({r[0]}, {r[1]})"]
 
-# the same game gives the same print, and the smallest change gives another
-before is said_by of (["same_runs", "--secs", "4"])
-assert of [before == (said_by of (["same_runs", "--secs", "4"])), "same_runs says the same about the same game"]
-assert of [before != (said_by of (["what_if", "CELL_SPEED is 6.00000001", "--", "tools/same_runs.eigs", "--secs", "4"])), "and something else when a speed changes in its ninth place"]
+    # the same game gives the same print, and the smallest change gives another
+    local before is said_by of (["same_runs", "--secs", "4"])
+    assert of [before == (said_by of (["same_runs", "--secs", "4"])), "same_runs says the same about the same game"]
+    assert of [before != (said_by of (["what_if", "CELL_SPEED is 6.00000001", "--", "tools/same_runs.eigs", "--secs", "4"])), "and something else when a speed changes in its ninth place"]
 
-for q in [["--tikcs", "20", "cannot read --tikcs"], ["--ticks", "many", "takes a number"], ["--ticks", "0", "at least 1"]]:
-    r is start of (["cost", q[0], q[1]])
-    assert of [r[0] == 2 and (index_of of [r[1], q[2]]) >= 0, f"{q[0]} {q[1]} is refused ({r[0]}, {r[1]})"]
+    for q in [["--tikcs", "20", "cannot read --tikcs"], ["--ticks", "many", "takes a number"], ["--ticks", "0", "at least 1"]]:
+        r is start of (["cost", q[0], q[1]])
+        assert of [r[0] == 2 and (index_of of [r[1], q[2]]) >= 0, f"{q[0]} {q[1]} is refused ({r[0]}, {r[1]})"]
 
 # started from elsewhere it would find neither its pictures nor its mind
-here is getcwd of null
-r is exec_capture of (["sh", "-c", f"cd / && '{exe_path of null}' '{here}/tidepool.eigs' --demo 60 --seed 3"])
-assert of [r[0] == 2 and (index_of of [r[1], "in its own folder"]) >= 0, f"the game says where it wants to be started ({r[0]}, {r[1]})"]
-r is exec_capture of (["sh", "-c", f"'{exe_path of null}' tidepool.eigs --demo 60 --seed 3"])
-assert of [r[0] == 0 and (index_of of [r[1], "seed 3: 0:01"]) >= 0, f"and there it runs ({r[0]}, {r[1]})"]
+define needs_its_folder() as:
+    local here is getcwd of null
+    local r is exec_capture of (["sh", "-c", f"cd / && '{exe_path of null}' '{here}/tidepool.eigs' --demo 60 --seed 3"])
+    assert of [r[0] == 2 and (index_of of [r[1], "in its own folder"]) >= 0, f"the game says where it wants to be started ({r[0]}, {r[1]})"]
+    r is exec_capture of (["sh", "-c", f"'{exe_path of null}' tidepool.eigs --demo 60 --seed 3"])
+    assert of [r[0] == 0 and (index_of of [r[1], "seed 3: 0:01"]) >= 0, f"and there it runs ({r[0]}, {r[1]})"]
 
 # what it is told on the command line: every option it lists is taken, and a
 # number it cannot use is refused before a window opens
@@ -131,16 +140,30 @@ define tidepool(words) as:
     for word in words:
         append of [command, word]
     return exec_capture of (command)
-help_ is tidepool of (["--help"])
-assert of [help_[0] == 0, f"--help is no mistake ({help_[0]})"]
-for name in ["--seed", "--demo", "--batch", "--version"]:
-    assert of [(index_of of [help_[1], name]) >= 0, f"--help tells of {name}"]
-r is tidepool of (["--version"])
-assert of [r[0] == 0 and (trim of r[1]) == f"Tidepool {trim of (read_text of "VERSION")}", f"--version says which one it is ({r[1]})"]
-r is tidepool of (["--demo", "60", "--seed", "7", "--batch", "2"])
-assert of [r[0] == 0 and (index_of of [r[1], "seed 7: "]) >= 0 and (index_of of [r[1], "seed 8: "]) >= 0, f"--batch swims in one pool after the other ({r[1]})"]
-for words in [["--seed"], ["--seed", "x"], ["--seed", "-3"], ["--seed", "1.5"], ["--seed", "1000000000"], ["--demo", ""], ["--sede", "3"], ["42"]]:
-    r is tidepool of (words)
-    assert of [r[0] == 2 and (starts_with of [r[1], "tidepool: "]), f"{words} is refused ({r[0]}, {r[1]})"]
-print of "  the command line: ok"
+define reads_its_options() as:
+    local help_ is tidepool of (["--help"])
+    assert of [help_[0] == 0, f"--help is no mistake ({help_[0]})"]
+    for name in ["--seed", "--demo", "--batch", "--version"]:
+        assert of [(index_of of [help_[1], name]) >= 0, f"--help tells of {name}"]
+    local r is tidepool of (["--version"])
+    assert of [r[0] == 0 and (trim of r[1]) == f"Tidepool {trim of (read_text of "VERSION")}", f"--version says which one it is ({r[1]})"]
+    r is tidepool of (["--demo", "60", "--seed", "7", "--batch", "2"])
+    assert of [r[0] == 0 and (index_of of [r[1], "seed 7: "]) >= 0 and (index_of of [r[1], "seed 8: "]) >= 0, f"--batch swims in one pool after the other ({r[1]})"]
+    for words in [["--seed"], ["--seed", "x"], ["--seed", "-3"], ["--seed", "1.5"], ["--seed", "1000000000"], ["--demo", ""], ["--sede", "3"], ["42"]]:
+        r is tidepool of (words)
+        assert of [r[0] == 2 and (starts_with of [r[1], "tidepool: "]), f"{words} is refused ({r[0]}, {r[1]})"]
+    print of "  the command line: ok"
+
+# what is asked for on the command line, or all of it. Each part is enrolled at the
+# top of this file, and a name that is none is no reason to say that all is well.
+PARTS_OF is [["start", [they_start]], ["answers", [count_bites, grow_parts, have_daughters, tell_apart, compare_players]], ["program", [needs_its_folder, reads_its_options]]]
+print of "=== Tools ==="
+words is args of null
+for word in words:
+    assert of [list_contains of [[q[0] for q in PARTS_OF], word], f"a part of this test is called {word}"]
+for q in PARTS_OF:
+    assert of [contains of [read_text of "test_tools.eigs", f"# test-with: {q[0]}\n"], f"the part {q[0]} is enrolled"]
+    if (len of words) == 0 or (list_contains of [words, q[0]]):
+        for f in q[1]:
+            f of null
 print of "All tools ran"

@@ -1,9 +1,11 @@
 # The picture in the README, and the real frame the graphics oracle inspects:
-# the brain plays until a hunter opens its mouth near by, one frame is drawn,
-# and the window holds it until it has been captured. (`make shot`)
+# the brain plays until a hunter of the fourth water has fixed its aim close by, with
+# her daughter beside her, one frame is drawn, and the window holds it until it has been
+# captured. (`make shot`)
 load_file of "src/all.eigs"
 
-SEED is 9
+SEED is 16
+CLOSE is 5.0
 W is 1024
 H is 640
 gfx_open of [W, H, "Tidepool"]
@@ -15,9 +17,11 @@ app.who is "brain"
 near is 0
 loop while near == 0 and app.game.over == 0 and app.game.tick < 20000:
     app_tick of app
-    if app.game.water >= 1:
-        for h in app.game.hunters:
-            if h.state == WINDUP and h.t > 14 and (torus_dist of [h.px, h.py, app.game.me.px, app.game.me.py]) < 5.0:
+    g is app.game
+    beside is [k for k in g.kin if (torus_dist of [k.px, k.py, g.me.px, g.me.py]) < CLOSE]
+    if g.water == 3 and (len of beside) > 0:
+        for h in g.hunters:
+            if h.state == WINDUP and h.t > h.lock and (torus_dist of [h.px, h.py, g.me.px, g.me.py]) < CLOSE:
                 near is 1
 app.who is "you"
 app.idle is 0

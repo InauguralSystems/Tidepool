@@ -29,7 +29,7 @@ FAULTS = [
     ("the lane ends at the middle of the mouth", HUNTERS, "along + (lunge_reach of h) + h.r]", "along + (lunge_reach of h)]", PICTURE),
     ("the lane is drawn too wide", CREATURES, "long, half * 2.0 * 64 / 60, ang, alpha]", "long, half * 2.4 * 64 / 60, ang, alpha]", PICTURE),
     ("the dust is painted over and over", SCENE, DUST, DUST * 6, SCREENS),
-    ("the rings of a win fill the window", VIEW, "60 + 24 * i, 5.0 + 5.0 * i]", "60 + 24 * i, 8.0 + 7.0 * i]", HANDS),
+    ("a win is more light than a picture can hold", VIEW, 'for i in range of 3:\n            spawn_ring of ["ring"', 'for i in range of 8:\n            spawn_ring of ["ring"', HANDS),
     ("a ring is painted when its line has left the window", SCENE, "                    if out * out < 1.2 * (dx * dx + dy * dy):\n", "                    if true:\n", PICTURE),
     ("the near dust goes too", SCENE, "(len of LAYERS) - 1]\n", "len of LAYERS]\n", PICTURE),
     ("a layer of light goes from one picture to the next", SCENE, "LAYER_FADES is 1.0 / 60\n", "LAYER_FADES is 1.0\n", PICTURE),
