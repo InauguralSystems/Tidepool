@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Parse-check every source with the runtime's linter, side by side. Errors
-# fail; warnings are printed and do not.
+# fail; warnings are printed and do not. Without files it also asks whether every
+# planted fault (make faults) still finds its text, or the list would go stale
+# unseen.
 #
 #   tools/lint.sh EIGENSCRIPT [file...]
 set -uo pipefail
@@ -8,7 +10,17 @@ cd "$(dirname "$0")/.."
 [ $# -ge 1 ] || { echo "usage: tools/lint.sh EIGENSCRIPT [file...]" >&2; exit 2; }
 EIG=$(readlink -f "$(command -v "$1")") || { echo "no EigenScript at $1" >&2; exit 2; }
 shift
-[ $# -gt 0 ] || set -- ./*.eigs src/*.eigs tools/*.eigs
+bad=0
+if [ $# = 0 ]; then
+    set -- ./*.eigs src/*.eigs tools/*.eigs
+    if [ -e .git ]; then
+        for f in tools/faults/*.py; do
+            said=$(python3 tools/plant.py "$f" --lands) || { printf '  LINT FAIL %s\n%s\n' "$f" "$said"; bad=1; }
+        done
+    else
+        echo "  not a git checkout: nobody asked whether the planted faults still land"
+    fi
+fi
 export EIG
 printf '%s\0' "$@" | xargs -0 -n 1 -P "$(nproc 2>/dev/null || echo 2)" bash -c '
     said=$("$EIG" --lint "$1" 2>&1)
@@ -19,4 +31,4 @@ printf '%s\0' "$@" | xargs -0 -n 1 -P "$(nproc 2>/dev/null || echo 2)" bash -c '
     grep -E "warning" <<<"$said" | sed "s/^/  /"
     exit 0' _
 rc=$?
-if [ $rc = 0 ]; then echo "lint clean: $# files"; else echo "lint FAILED"; exit 1; fi
+if [ $rc = 0 ] && [ $bad = 0 ]; then echo "lint clean: $# files"; else echo "lint FAILED"; exit 1; fi

@@ -74,7 +74,7 @@ FAULTS = [
      "game.picks is 1 + c.full", "game.picks is 1 + c.full\n    if game.water > 2:\n        game.picks is 1", WHOLE),
     ("your daughter grows none of your two parts", GAME, "    if game.picks > 1:\n        for k in game.kin:", "    if game.picks > 9:\n        for k in game.kin:", RULES),
     ("your daughter grows everything you grow", GAME, "    if game.picks > 1:\n        for k in game.kin:", "    if game.picks > 0:\n        for k in game.kin:", RULES),
-    ("what you ate is forgotten when you divide", GAME, "    game.offer is offer_parts of game\n", "    game.offer is offer_parts of game\n    game.ate is []\n", RULES),
+    ("what you ate is forgotten when you divide", GAME, "    game.offer is offer_parts of [game, game.water - 1]\n", "    game.offer is offer_parts of [game, game.water - 1]\n    game.ate is []\n", RULES),
     ("the first kinds you ate are offered, not the last", GAME, "PART_OF[game.ate[n - 1 - i]]", "PART_OF[game.ate[i]]", RULES),
     ("there may be nothing to choose", CONSTANTS, "OFFER_LEAST is 2", "OFFER_LEAST is 1", RULES),
     ("being full hangs on the last mouthful", CELLS,

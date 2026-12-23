@@ -60,7 +60,7 @@ path. These work from any directory:
 ```bash
 make build    # build the hosted EigenScript binary (no SDL2 needed)
 make test     # every headless check, side by side
-make lint     # parse-check every .eigs source
+make lint     # parse-check every .eigs source; does every planted fault still land?
 make run      # play the game (needs a display)
 make help     # everything else
 ```
