@@ -30,8 +30,8 @@ Swim with WASD or the arrow keys, or hold the left mouse button; the cell turns
 by itself. You bite by swimming into things mouth first. SPACE or the right
 button dashes, E or its button in the corner divides, ESC pauses. A dash asked
 for a moment too soon is not lost, a run is never ended by a single press, and
-the pool waits for whoever has gone away. Keys and buttons do the same on every
-screen.
+the pool waits for whoever has gone away. While it is paused you can see where you
+stopped, and it begins again slowly. Keys and buttons do the same on every screen.
 
 A run is five waters. The first lasts about half a minute, the last a minute or
 two, and a run that is won four or five minutes.
@@ -102,7 +102,9 @@ Green gives **Filter** (green comes to you from all around), and a grazer gives
 
 **The leviathan is the one exception to the ladder.** It is one creature, in
 the pool from the start, and it is half as big each time you meet it. In waters
-1 to 3 it is a shadow far below you. In water 4 it crosses the pool every
+1 to 3 it passes far below you now and then, a dark creature with cold eyes: it
+cannot reach you yet, and it looks smaller each time because you have grown. In
+water 4 it crosses the pool every
 fifteen to twenty-five seconds, with two and a half seconds of warning: the first
 time it passes beside you, after that through where you are. In water 5 it is
 three and a half times your size and hunts you like the others, in turn like a
@@ -111,10 +113,15 @@ smaller after each bite. Then it bolts, and tires: it still swims away from you,
 but slower than you, and you swallow it. Only you can take that last bite; and it
 carries no part, for there is nothing left to grow into.
 
-Amber hunts you. Green is food. Teal is you, blue is your daughter. The shape
-says the same as the colour: food is small and round, hunters are long and show
-teeth, and every kind has its own outline. A row of silhouettes in the corner
-shows the whole ladder: what is food now, what hunts you now, what is to come.
+Amber hunts you, the leviathan too once it has come up. Green is food. Teal is
+you, blue is your daughter. The shape says the same as the colour: food is small
+and round, hunters are long and show teeth, and every kind has its own outline. A
+row of silhouettes in the corner shows the whole ladder: what is food now, what
+hunts you now, what is to come. There, too, colour is not needed: food is
+smaller, and what hunts you is underlined.
+
+The light in the water is the only bright thing that means nothing, so it is wide,
+soft and slow, and a lane stands out more than any of it from the moment it opens.
 
 A machine that cannot paint all of this in time gives up layers of light in the
 water, one after the other. What feeds you, bites you or warns you always stays.
@@ -137,8 +144,9 @@ water, one after the other. What feeds you, bites you or warns you always stays.
   eels and sharks three. The last one leaves three pieces of meat.
 
 The jelly does the same with a ring in place of a lane. The ring does not move
-from the moment it is drawn, and in the first pools it closes slowly enough to be
-left by swimming. Spikes are no help against it.
+from the moment it is drawn. A second one grows inside it, and when the two meet
+it stings; in the first pools that is slow enough to leave it by swimming. Spikes
+are no help against it.
 
 **One threat at a time.** Only one mouth is open in the whole pool, whoever owns
 it, and no mouth opens whose aim would stop before a dash that met the last one
@@ -301,7 +309,7 @@ fail when the promise was broken on purpose.
 | 8 | There are two cards or three for as long as that many parts are left, each for a part you do not have. Whoever was full grows two, and her daughter the first. A death costs the part grown last and no other | `test_whole_runs`, `test_rules` |
 | 9 | The same seed and the same keys give the same run | `test_runs` |
 | 10 | Nobody is after you before you have seen a hunter at work in this water, or fifteen seconds have gone by; and in more than nine waters of ten you have | `test_whole_runs`, `test_rules` |
-| 11 | What is drawn is what bites, and a run that is watched is the same run | `test_picture`, `make gfx-oracle` |
+| 11 | What is drawn is what bites, and a run that is watched is the same run. In every water a lane stands out more than the light does, from the first tick on. The display steps back for an open mouth or a lane behind it, and whether you may dash can be seen all the same | `test_picture`, `make gfx-oracle` |
 | 12 | Nobody opens a mouth at a grazer through you or your daughter, and a mouth that waits for a grazer never turns to you | `test_rules` |
 | 13 | Every screen and every kind of moment fits at seven window sizes: no text leaves the window or meets another, no button covers another, no frame needs more than 250 draw calls or paints the window over more than ten times | `test_screens`; `test_watch` and `test_hands` in whole runs |
 | 14 | A run can be won from the title to the last card with the keys alone and with the mouse alone; whoever presses anything at all breaks nothing; the pool waits for whoever has gone away, and a run that is left early is remembered | `test_hands`, `test_app` |

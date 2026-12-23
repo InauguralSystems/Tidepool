@@ -24,6 +24,10 @@ paths:
   polygon costs about 1 us for every pixel row and an image under 1 us at any
   size and angle (EigenScript#3233). `tools/bake_art.eigs` paints them;
   `make art` repaints. Change the script, never a PNG.
+- **Light means something or stays quiet.** What bites, feeds or warns glows; the
+  light in the water is soft, and weaker than any lane. The pixel oracle compares
+  the two in every water (`tools/gfx_oracle.eigs`). Everything that hunts wears
+  amber, and what cannot reach you has cold eyes.
 - **What you see is what the rules use.** A lane is as long and as wide as the
   lunge that follows, a ring lies where the sting will be (`test_picture.eigs`),
   and a body is painted as big as it bites (`tools/gfx_oracle.eigs` measures it
@@ -39,7 +43,9 @@ paths:
 - **A button is where it is drawn.** Drawing a button registers its rectangle
   and a click is tested against exactly that (`src/widgets.eigs`).
 - Runtime facts that cost time to find: an image cannot be tinted or mirrored,
-  so left and right, warm and cold are pictures of their own; the runtime sends
+  so left and right, warm and cold are pictures of their own; a creature is
+  several pictures that overlap, so it cannot be drawn faintly without showing its
+  seams (lay a dark veil over it instead); the runtime sends
   `mousemove`, not `mousemotion`; a held key repeats `keydown` with no flag;
   smooth scaling needs `SDL_RENDER_SCALE_QUALITY=1` in the environment
   (`make run` sets it, EigenScript#3230).

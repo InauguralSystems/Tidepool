@@ -61,11 +61,15 @@ judged as a diff toward it.
 A headless frame (`make shot`) of a mid-run tier-2 cell should contain, and a
 structural check can assert:
 
-1. Top-down pool with a depth gradient, caustics and drifting plankton.
+1. Top-down pool with a depth gradient, caustics and drifting plankton. The
+   caustics are few, wide and soft, and lie across the picture; they are never
+   the brightest thing in it.
 2. The player cell, translucent, with its parts visible where they are
    grown — and as big as its bar is full.
-3. Food (green, meat) and at least one hunter, and in the first three waters
-   the leviathan as a shadow in the background.
+3. Food (green, meat) and at least one hunter, round and solid: its face is lit
+   and its back lies in the dark. Now and then in the first three waters the
+   leviathan far below, dark, but whole: its head and its eyes say that it is a
+   creature.
 4. HUD: the bar with its **three thirds** and the mark from which you may
    divide, the dash, what you may grow, your daughter, and the ladder of what
    hunts and what is food.
@@ -75,6 +79,12 @@ structural check can assert:
 headless-inspectable) and then on a real frame; `make moments` shows such
 frames of every kind of moment on one sheet, and `test_screens.eigs` checks
 them all at seven window sizes. Pixel goldens drift; draw-list structure does not.
+
+**What is still missing towards the picture** (measured on 2026-12-23 on staged
+moments, one in each water). Its water has violet corners round a teal middle, so
+that 45 in 100 of its coloured pixels lie within the same 40 degrees of hue; in
+ours it is 63 to 89, because each water keeps to a colour of its own. It is also a
+little less colourful: a mean chroma of 15, against 16 to 19 in ours.
 
 ## 4. Where Tidepool is ahead
 

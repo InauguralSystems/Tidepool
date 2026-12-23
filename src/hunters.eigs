@@ -264,7 +264,6 @@ define start_hunt(h, prey, small) as:
     h.small is small
     h.lunges is 0
     h.chased is 0
-    h.again is 0
     h.sick is 0
 
 # how long a calm lasts here and now
@@ -325,7 +324,8 @@ define nearest_cell(game, x, y) as:
             best is c
     return best
 
-define open_mouth(game, h, ticks, lock) as:
+# again is 1 for the second of two lunges
+define open_mouth(game, h, ticks, lock, again is 0) as:
     if h.small == 0 and game.warned == 0 and game.water == 0 and game.depth <= 0:
         game.warned is 1
         ticks is ticks + FIRST_LONGER
@@ -333,6 +333,7 @@ define open_mouth(game, h, ticks, lock) as:
     local quicker is min of [DEEP_QUICKEST, game.depth * DEEP_QUICKER]
     h.windup is ticks - quicker
     h.lock is lock - quicker
+    h.again is again
     game.mouths is game.mouths + 1
     h.openings is game.mouths
     game.aimed is game.tick + ticks - lock
@@ -476,11 +477,10 @@ define hunter_think(game, h) as:
                 game.shown is _you_see of [game, h]
     elif st == LUNGE:
         if h.t >= s.lunge:
-            if s.second > 0 and h.again == 0:
-                h.again is 1
-                open_mouth of [game, h, s.second, SECOND_LOCK]
+            # no second one when the leviathan has been announced meanwhile
+            if s.second > 0 and h.again == 0 and h.lunges < LUNGED_OUT:
+                open_mouth of [game, h, s.second, SECOND_LOCK, 1]
             else:
-                h.again is 0
                 set_state of [h, TIRED]
                 if h.hit == 0 and h.small == 0:
                     local e is tell of [game, "missed", h.px, h.py, h.id]
@@ -687,7 +687,6 @@ define clouds_tick(game) as:
             if q.t <= CLOUD_LIFE and h.sick == 0 and h.state >= NOTICE and h.state <= LUNGE:
                 if (torus_dist of [q.px, q.py, h.px, h.py]) < CLOUD_R + h.r * 0.5:
                     h.sick is CLOUD_SICK
-                    h.again is 0
                     set_state of [h, TIRED]
                     tell of [game, "poisoned", h.px, h.py, h.id]
                     q.t is CLOUD_LIFE + 1

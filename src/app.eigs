@@ -23,6 +23,9 @@ UNREAD is 30
 # Nobody has touched anything for this many ticks: the pool waits. The runtime
 # does not say when its window is no longer the one in use.
 AWAY_AFTER is 300
+# After a pause the pool goes at a third of its speed for so many pictures: long
+# enough to find yourself and what was about to bite.
+WAKES is 36
 # The pool stands still for so many pictures when you die.
 DEATH_HOLDS is 30
 # SPACE pressed this many ticks before the dash is back is not lost.
@@ -212,6 +215,7 @@ define app_press(app, id) as:
     elif id == "quit":
         app_leave of app
     elif id == "resume":
+        app.slow is WAKES
         app_goto of [app, "play"]
     elif id == "title":
         app_start of [app, "auto"]
@@ -375,6 +379,7 @@ define app_tick(app) as:
     app.since is app.since + 1
     local game is app.game
     if app_waits of app:
+        app.slow is WAKES
         return null
     if _app_held of app:
         app.idle is 0
@@ -468,10 +473,13 @@ define _app_play(app, game) as:
     else:
         app.over is 0
 
-# Behind the title the camera keeps the swimmer to the right of the menu.
+# Behind the title the camera keeps the swimmer to the right of the menu, and
+# below the name.
 define _app_follow(app, game) as:
     local me is game.me
     local aside is 0.0
+    local above is 0.0
     if app.screen == "title":
         aside is 0.16 * _cam.w / _cam.k
-    cam_follow of [me, aside]
+        above is 0.12 * _cam.h / _cam.k
+    cam_follow of [me, aside, above]

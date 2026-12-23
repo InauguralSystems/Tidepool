@@ -79,6 +79,12 @@ All files share one scope, and the later definition replaces the earlier one
 without a word, also for code that was using it. Look for the name before you
 write a helper in a tool or a test.
 
+### GAP-019: No index straight after a list comprehension
+
+[EigenScript#3261](https://github.com/InauguralSystems/EigenScript/issues/3261).
+`[x for x in xs][0]` does not parse, though the grammar calls a comprehension a
+list literal, and `[1, 2][0]` is fine. Give the list a name first.
+
 ## Resolved
 
 ### GAP-001: Frequency sweep

@@ -3,7 +3,8 @@
 # window sizes, drawn without a window: all text fits and can be read, every
 # button is inside the window and clear of the others, and no frame needs more
 # draw calls or more paint than a slow laptop has, or a larger picture than the
-# runtime paints.
+# runtime paints. A moment shows what it is called after, and the pause screen
+# shows you where you stopped.
 load_file of "src/all.eigs"
 load_file of "tools/moments.eigs"
 load_file of "tools/gfx_layout.eigs"
@@ -41,6 +42,12 @@ for seed in range of 200:
             append of [every_ladder, q]
 assert of [(len of every_ladder) == 10, f"there are ten ladders ({len of every_ladder})"]
 
+# the picture without which a moment is not worth its name: a lane that is pale has
+# stopped aiming
+SHOWN is {"below": "deep_levi", "nearer": "deep_levi", "snapper": "lane", "lancer": "lane_set", "angler": "lane_set", "eel": "lane_set", "sharks": "lane_set", "boss": "lane_set", "ring": "sting", "sting": "sting", "warning": "lane", "crossing": "lane_set", "cloud": "cloud"}
+define has_picture(name) as:
+    return (len of [o for o in (draw_ops of null) if o.op == "image" and o.a[0] == name]) > 0
+
 # one app for all moments: staging one begins a new run in it
 define every_moment(size, huge) as:
     local app is new_app of [22, blank_record of null, load_minds of null]
@@ -50,6 +57,8 @@ define every_moment(size, huge) as:
         local stage is m[1]
         stage of (app)
         look of [app, m[0], size]
+        if has_key of [SHOWN, m[0]]:
+            assert of [has_picture of SHOWN[m[0]], f"the moment '{m[0]}' shows its {SHOWN[m[0]]}"]
         if huge:
             _is_covered of [m[0], app.game.water, size]
         # and however much bursts at once
@@ -66,6 +75,23 @@ define _is_covered(name, water, size) as:
         if a[0] == f"pool{water}" and a[1] <= covered and a[2] == 0 and a[4] >= size[1]:
             covered is a[1] + a[3]
     assert of [covered >= size[0], f"{name}: there is water up to the right edge ({covered} of {size[0]})"]
+
+# You swim in the middle of the window, or at most LEAN beside it. While the pool
+# is paused nothing is written there and nothing covers it.
+define _see_yourself(app, name) as:
+    local far is (LEAN + app.game.me.r) * _cam.k
+    for o in (draw_ops of null):
+        local w is 0
+        local h is 0
+        if o.op == "text":
+            w is gfx_text_width of [o.a[2], o.a[6]]
+            h is gfx_text_height of o.a[6]
+        elif o.op == "rrect":
+            w is o.a[2]
+            h is o.a[3]
+        if w > 0:
+            local beside is o.a[0] > _cam.w / 2 + far or o.a[0] + w < _cam.w / 2 - far or o.a[1] > _cam.h / 2 + far or o.a[1] + h < _cam.h / 2 - far
+            assert of [beside, f"{name}: something is written over you ({o.op} at {o.a[0]}, {o.a[1]}, {w} x {h})"]
 
 define every_card(size) as:
     local app is new_app of [7, long_record of null, load_minds of null]
@@ -115,6 +141,7 @@ define every_card(size) as:
         app_goto of [app, "pause"]
         app.sure is ["", "again", "title", "", "again"][water]
         look of [app, f"pause in water {water + 1}", size]
+        _see_yourself of [app, f"pause in water {water + 1} at {size[0]}x{size[1]}"]
     app.game.kin is []
     for first in range of PARTS:
         for picks in [1, 2]:

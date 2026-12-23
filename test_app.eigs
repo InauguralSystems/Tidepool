@@ -159,6 +159,14 @@ define idle_for(ticks) as:
         me.bar is 50.0
         me.safe is 9
         app_tick of app
+# Whoever comes back finds a slow pool for a moment, and then the usual one.
+define comes_back(how, tick) as:
+    idle_for of WAKES
+    local went is app.game.tick - tick
+    assert of [app.screen == "play" and (abs of (went - WAKES / 3)) <= 1, f"{how}, and at first the pool goes at a third of its speed ({went} ticks in {WAKES} pictures)"]
+    idle_for of 20
+    assert of [app.game.tick - tick == went + 20, f"{how}: then as fast as ever ({app.game.tick - tick - went} ticks in 20 pictures)"]
+    frame of null
 run of 1
 tap of "d"
 idle_for of (AWAY_AFTER + 200)
@@ -172,8 +180,7 @@ mouse of ["mousemove", 700, 300, 0]
 idle_for of 5
 assert of [app.game.tick == tick, "a mouse pushed aside does not wake it"]
 tap of "d"
-idle_for of 5
-assert of [app.game.tick == tick + 5, "a key does"]
+comes_back of ["a key wakes it", tick]
 for held in ["d", "mouse"]:
     if held == "d":
         down of held
@@ -195,8 +202,7 @@ tick is app.game.tick
 run of 50
 assert of [app.game.tick == tick, "nothing moves while it is paused"]
 click of "resume"
-run of 5
-assert of [app.screen == "play" and app.game.tick == tick + 5, "Go on goes on"]
+comes_back of ["Go on goes on", tick]
 up of "d"
 # with the mouse alone
 click of "pause"
@@ -220,7 +226,7 @@ for ends in ["again", "title"]:
     frame of null
     assert of [app.sure == "", f"'{ends}': nothing is asked when you come back"]
 click of "resume"
-run of 1
+run of WAKES
 print of "  pause: ok"
 
 # 5. E divides, and the choice of a part can be clicked

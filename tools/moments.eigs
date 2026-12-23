@@ -19,6 +19,12 @@ define _run(app, ticks) as:
     for i in range of ticks:
         _next of app
 
+# So many ticks of the pool: it goes slower than the pictures while a hint is new.
+define _swim(app, ticks) as:
+    local until is app.game.tick + ticks
+    loop while app.game.tick < until and app.screen == "play" and app.game.over == 0:
+        _next of app
+
 # You in the middle of a quiet stretch of this water, with nobody about.
 define _quiet(app, water) as:
     app_start of [app, "you"]
@@ -58,11 +64,11 @@ define _hunter_at(app, kind, dx, dy) as:
     start_hunt of [h, me, 0]
     return h
 
-# Its mouth opens, and this many ticks go by.
+# Its mouth opens, and this many ticks of the pool go by.
 define _opens(app, kind, dx, dy, ticks) as:
     local h is _hunter_at of [app, kind, dx, dy]
     open_mouth of [app.game, h, h.spec.windup, h.spec.lock]
-    _run of [app, ticks]
+    _swim of [app, ticks]
     return h
 
 define _tired(app, kind, dx, dy) as:
@@ -84,6 +90,15 @@ define _at_show(app) as:
     # the first hunter comes in after a grazer, and you see it lunge
     loop while app.game.shown == 0 and app.game.tick < 1200:
         _next of app
+# the giant passes below: in the first water, and in the third, where it is nearer
+define _below(app, water) as:
+    _quiet of [app, water]
+    app.game.tick is app.game.entered + BELOW_FIRST + (floor of (0.46 * BELOW_LASTS))
+    _run of [app, 2]
+define _at_below(app) as:
+    _below of [app, 0]
+define _at_nearer(app) as:
+    _below of [app, 2]
 define _at_snapper(app) as:
     _quiet of [app, 0]
     _opens of [app, SNAPPER, 3.4, -1.0, 26]
@@ -271,7 +286,7 @@ define _at_watch(app) as:
     app_press of [app, "watch"]
     _run of [app, 700]
 
-MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["more", _at_more], ["card", _at_card], ["cloud", _at_cloud], ["parts", _at_parts], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
+MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["below", _at_below], ["nearer", _at_nearer], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["more", _at_more], ["card", _at_card], ["cloud", _at_cloud], ["parts", _at_parts], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
 
 # a new app in one of these moments
 define moment(name, w, h, record) as:

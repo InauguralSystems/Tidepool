@@ -111,6 +111,8 @@ FAULTS = [
     ("the beaten leviathan is swallowed where it lies", CONSTANTS, "BOSS_BOLTS is 36", "BOSS_BOLTS is 0", RULES),
     ("your daughter eats the leviathan for you", HUNTERS,
      "        if c.id == game.me.id:\n            h.active is 0\n", "        if c.id > 0:\n            h.active is 0\n", RULES),
+    ("an eel lunges again though the leviathan was announced", HUNTERS, "            if s.second > 0 and h.again == 0 and h.lunges < LUNGED_OUT:\n", "            if s.second > 0 and h.again == 0:\n", RULES),
+    ("an eel that has lunged twice lunges once from then on", HUNTERS, "    h.again is again\n", "    h.again is max of [h.again, again]\n", RULES),
     ("the first crossing goes through you", LEVIATHAN, "    if game.sweeps == 1:\n", "    if game.sweeps == 0:\n", RULES),
     ("the red end of the bar forgets the leviathan", CELLS, "    if game.water == BOSS_WATER or game.sweep != null:\n", "    if game.sweep != null:\n", RULES),
     ("the red end of the bar forgets the crossing", CELLS, "    if game.water == BOSS_WATER or game.sweep != null:\n", "    if game.water == BOSS_WATER:\n", RULES),

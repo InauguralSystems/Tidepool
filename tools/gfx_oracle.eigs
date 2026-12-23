@@ -1,6 +1,7 @@
 # What a player really sees: one staged moment, painted by the graphics
-# library, and the colours read back from the window; then every creature alone
-# on black, and how big it is in pixels against how big the rules say it is.
+# library, and the colours read back from the window; then a lane in every water
+# against the light in it; then every creature alone on black, and how big it is
+# in pixels against how big the rules say it is.
 # Run by gfx_oracle.sh with a hidden window. (That screens fit and nothing
 # overlaps is checked without a window, in test_screens.eigs.)
 load_file of "src/all.eigs"
@@ -74,6 +75,82 @@ c is colour_at of [snapper.px + 2.6, snapper.py]
 expect of ["its lane is warm water", c, c[0] > water[0] + 30 and c[0] - water[0] > c[2] - water[2] + 20]
 beside is colour_at of [snapper.px + 2.6, snapper.py + snapper.r + 0.5]
 expect of ["and only as wide as the mouth", beside, (abs of (beside[0] - water[0])) < 25]
+
+# ---- a lane against the light ------------------------------------------
+# The light is the brightest thing in the water that means nothing. A lane that
+# has only just opened must stand out from the water more than the light does.
+# How far apart two colours are to an eye: the distance in CIE L*a*b*.
+define eye(p) as:
+    local s is []
+    for i in range of 3:
+        local c is p[i] / 255.0
+        if c > 0.04045:
+            append of [s, pow of [(c + 0.055) / 1.055, 2.4]]
+        else:
+            append of [s, c / 12.92]
+    local f is []
+    for t in [(0.4124 * s[0] + 0.3576 * s[1] + 0.1805 * s[2]) / 0.9505, 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2], (0.0193 * s[0] + 0.1192 * s[1] + 0.9505 * s[2]) / 1.089]:
+        if t > 0.008856:
+            append of [f, pow of [t, 1.0 / 3.0]]
+        else:
+            append of [f, 7.787 * t + 16.0 / 116.0]
+    return [116.0 * f[1] - 16.0, 500.0 * (f[0] - f[1]), 200.0 * (f[1] - f[2])]
+define apart(p, q) as:
+    local a is eye of p
+    local b is eye of q
+    return sqrt of ((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]))
+# these places of the window, in the pool as it is now, with its light or without
+define read_all(places, lit) as:
+    _view.frame is 1000
+    _light.less is ((len of LAYERS) - 1) * (1 - lit)
+    _light.shown is [1.0 * lit for l in LAYERS]
+    _light.shown[(len of LAYERS) - 1] is 1.0
+    view_draw of game
+    return [gfx_read of q for q in places]
+
+wide is []
+for x in range of [4, W, 9]:
+    for y in range of [4, H, 9]:
+        append of [wide, [x, y]]
+unobserved:
+    for water in range of WATERS:
+        game.water is water
+        kind is [SNAPPER, LANCER, EEL, SHARK, LEVIATHAN][water]
+        game.hunters is []
+        dark is read_all of [wide, 0]
+        lit is read_all of [wide, 1]
+        light is sort of [apart of [dark[i], lit[i]] for i in range of (len of wide)]
+        # all but the brightest hundredth of the window
+        loudest is light[floor of ((len of light) * 0.99)]
+        h is new_hunter of [game, kind, me.px - 8.0, me.py + 5.0]
+        h.ang is 0.0
+        lay_links of h
+        h.windup is h.spec.windup
+        h.lock is h.spec.lock
+        h.t is 1
+        h.state is WINDUP
+        lane is lane_of of h
+        # along both edges, in the half of it that is far from the mouth: the line
+        # is somewhere in these pixels
+        edge is []
+        for i in range of 24:
+            for side in [-1, 1]:
+                for off in range of 12:
+                    append of [edge, [round of (screen_x of (h.px + lane[0] + lane[2] * (0.5 + 0.015 * i))), round of ((screen_y of (h.py + lane[1])) + side * (h.r * _cam.k + 2 - off))]]
+        without is read_all of [edge, 1]
+        game.hunters is [h]
+        with_it is read_all of [edge, 1]
+        lines is []
+        for i in range of ((len of edge) / 12):
+            append of [lines, max of [apart of [without[i * 12 + j], with_it[i * 12 + j]] for j in range of 12]]
+        sort of lines
+        line is lines[floor of ((len of lines) / 2)]
+        said is f"water {water + 1}: the edge of a lane is {round of line} from the water, the light {round of loudest}"
+        if line > loudest:
+            print of f"  {said}"
+        else:
+            print of f"GFX ORACLE MISMATCH: {said}"
+            append of [failed, said]
 
 # ---- as big as it bites ------------------------------------------------
 # Alone on black, looking to the right. In radii of the rules: how far it

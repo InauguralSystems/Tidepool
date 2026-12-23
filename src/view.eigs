@@ -151,8 +151,11 @@ define _show_event(game, e) as:
 
 # ---- the leviathan below -----------------------------------------------
 # In the first waters it only passes, far down, soon after you came and then
-# now and again. It is the same creature all along: each division halves its
-# size, and it swims up to meet you.
+# now and again. It is the same creature all along: the larger you are, the
+# smaller it looks, and in the first water its head fills half the window. No
+# more than that, or nobody would see that it is a creature.
+#   how large its head is in each water, in units: the radius
+BELOW_R is [4.4, 3.1, 2.2]
 BELOW_EVERY is 2400
 BELOW_FIRST is 240
 BELOW_LASTS is 1100
@@ -164,12 +167,7 @@ define draw_below(game) as:
     if since < 0 or t > BELOW_LASTS:
         return null
     local n is floor of (since / BELOW_EVERY)
-    local k is _cam.k * 0.5
-    local r is LEVI_R[game.water] * k
-    if game.water == 0:
-        r is r * 0.6
-    # in a very large window, no larger than the runtime paints its head
-    r is min of [r, IMAGE_MOST * LEVI_BAKED / (HEAD_SHOWN * _sprites["deep_levi"].w)]
+    local r is BELOW_R[game.water] * _cam.k
     local turn is n * 2.4 + 0.5 + game.water
     local span is (_cam.w + _cam.h) * 0.5 + r * 5.0
     local along is (t / BELOW_LASTS - 0.42) * span * 2.0
@@ -198,14 +196,19 @@ define view_draw(game) as:
     if game.sweep != null:
         _draw_sweep_lane of game
     for h in game.hunters:
-        if h.spec.ring > 0.0 and (is_open of h) == 1:
-            local alpha is 130 + floor of (125 * h.t / (max of [1, h.windup]))
-            if h.state == LUNGE:
-                alpha is 255
-            draw_ring of [screen_x of h.px, screen_y of h.py, h.spec.ring * k, alpha]
+        if h.spec.ring > 0.0 and h.state == LUNGE:
+            draw_ring of [screen_x of h.px, screen_y of h.py, h.spec.ring * k, 255]
+        elif h.spec.ring > 0.0 and h.state == WINDUP:
+            local gone is h.t / h.windup
+            draw_ring of [screen_x of h.px, screen_y of h.py, h.spec.ring * k, 130 + floor of (125 * gone)]
+            # how soon: a second one grows, and when it reaches the first it stings
+            draw_ring of [screen_x of h.px, screen_y of h.py, h.spec.ring * k * gone, 200]
         elif h.state == WINDUP:
+            # amber while it aims, and pale once its aim has stopped; further from
+            # the colour of the water than any light in it, from the first tick
+            # (tools/gfx_oracle.eigs compares them)
             local set is 0
-            local alpha is 90 + floor of (110 * h.t / h.windup)
+            local alpha is 175 + floor of (50 * h.t / h.windup)
             if h.t > h.windup - h.lock:
                 set is 1
                 alpha is 255

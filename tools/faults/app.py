@@ -30,6 +30,8 @@ FAULTS = [
     ("pause does not hold", APP_SRC,
      'if app.screen == "play" or app.screen == "title":\n        # a bite',
      'if app.screen == "play" or app.screen == "title" or app.screen == "pause":\n        # a bite', APP),
+    ("after a pause the pool is at full speed at once", APP_SRC, '        app.slow is WAKES\n        app_goto of [app, "play"]\n', '        app_goto of [app, "play"]\n', APP),
+    ("whoever was away finds the pool at full speed", APP_SRC, "        app.slow is WAKES\n        return null\n", "        return null\n", APP),
     ("buttons drawn beside where they are pressed", WIDGETS,
      'append of [_ui.hot, {"id": id, "x": x, "y": y, "w": w, "h": h}]',
      'append of [_ui.hot, {"id": id, "x": x, "y": y + h, "w": w, "h": h}]\n    _ui.focus is _ui.focus', APP),

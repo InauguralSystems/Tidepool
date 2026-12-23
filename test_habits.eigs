@@ -360,7 +360,8 @@ define divides_at(line, bar, full) as:
 define divided_at(bar, full, times, born is 0.8) as:
     local w is plain_mind of null
     w[S_DIVIDE * 2] is born
-    local line is new_line of w
+    return taught_at of [new_line of w, bar, full, times]
+define taught_at(line, bar, full, times) as:
     for i in range of times:
         local g is empty_pool of [1, 0, 5 + i]
         g.me.bar is bar
@@ -374,8 +375,20 @@ early is divided_at of [68.5, 0, 12]
 assert of [(divides_at of [early, 74.0, 0]) == 1 and (says of [early, "divide as soon as they can"]), f"who divides early has a line that does, and says so ({early.filled}, {line_traits of early})"]
 late is divided_at of [92.0, 1, 12]
 assert of [(divides_at of [late, 88.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1 and (says of [late, "wait until they are full to divide"]), f"and who waits has a line that waits ({late.filled}, {line_traits of late})"]
+# and waits to the end: just before full it would grow one part, and not two
+for times in [3, 4, 6, 12]:
+    late is divided_at of [92.0, 1, times, 0.7]
+    assert of [(divides_at of [late, 99.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1, f"after {times} full divisions it waits until it is full itself ({late.filled})"]
+often is divided_at of [88.0, 0, 12, 0.7]
+assert of [(divides_at of [often, 86.0, 0]) == 0 and (divides_at of [often, 89.0, 0]) == 1 and not (says of [often, "wait until they are full to divide"]), f"who divides a little before that has a line that does the same, and nobody says it waits ({often.filled}, {line_traits of often})"]
+# whatever it was born with: the minds that ship divide as soon as they may
+for m in (load_minds of null):
+    late is taught_at of [new_line of (m.w), 92.0, 1, 4]
+    assert of [(divides_at of [late, 99.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1, f"the mind after {m.lives} lives learns to wait until it is full"]
+    often is taught_at of [new_line of (m.w), 86.0, 0, 12]
+    assert of [(divides_at of [often, 80.0, 0]) == 0 and (divides_at of [often, 88.0, 0]) == 1, f"and to wait a little ({m.lives} lives)"]
 for q in [[1, 0], [2, 0], [3, 1]]:
-    few is divided_at of [92.0, 1, q[0], 0.68]
+    few is divided_at of [92.0, 1, q[0]]
     assert of [few.filled[0] > 0.75 and (len of (line_traits of few)) == q[1], f"once or twice is no habit ({q[0]}: {line_traits of few})"]
 hurried is divided_at of [60.0, 0, 12]
 assert of [hurried.divided[0] == 0, "E too soon divides nothing, and teaches nothing"]

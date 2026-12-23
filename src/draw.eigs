@@ -21,7 +21,7 @@
 _draw is {"rec": 0, "ops": [], "polygons": true, "cut": 0, "fade": 1.0}
 
 # Everything drawn from now on is this strong, 1.0 for as it is: what is written
-# over the pool steps back while something hunts behind it. Letters have no
+# over the pool steps back while a mouth is open behind it. Letters have no
 # alpha, so theirs goes dark, towards the water.
 FADED_INK is [16, 44, 58]
 define draw_fade(strength) as:

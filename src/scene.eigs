@@ -31,12 +31,13 @@ define cam_jump(x, y) as:
     _cam.y is wrap_coord of [y, WORLD_H]
 
 # Glide after a swimmer, to a point a little ahead of where it is going, and
-# `aside` units to its left. Once the camera is with it, it stays: never further
+# `aside` units to its left and `above` units higher. Once the camera is with it, it stays: never further
 # than LEAN away on either axis, however hard somebody dashes to and fro.
-define cam_follow(e, aside) as:
+define cam_follow(e, aside, above) as:
     local x is wrap_coord of [e.px - aside, WORLD_W]
+    local y is wrap_coord of [e.py - above, WORLD_H]
     local dx is torus_delta of [x, _cam.x, WORLD_W]
-    local dy is torus_delta of [e.py, _cam.y, WORLD_H]
+    local dy is torus_delta of [y, _cam.y, WORLD_H]
     dx is dx + (e.vx * 0.22 - dx) * 0.12
     dy is dy + (e.vy * 0.22 - dy) * 0.12
     if _cam.with == e.id:
@@ -44,7 +45,7 @@ define cam_follow(e, aside) as:
         dy is clamp of [dy, 0.0 - LEAN, LEAN]
     elif (abs of dx) < LEAN and (abs of dy) < LEAN:
         _cam.with is e.id
-    cam_jump of [x + dx, e.py + dy]
+    cam_jump of [x + dx, y + dy]
 
 define cam_shake(amount) as:
     _cam.shake is min of [12.0, _cam.shake + amount]
@@ -124,9 +125,9 @@ define _tile(name, size, ox, oy, alpha) as:
 LAYERS is []
 define _layer(pic, size, along, x, y, bright, lost) as:
     append of [LAYERS, {"pic": pic, "size": size, "along": along, "x": x, "y": y, "bright": bright, "lost": lost}]
-_layer of ["web", 1180, 0.35, 0.22, -0.12, 92, 8]
-_layer of ["dust0", 420, 0.50, 0.10, 0.05, 210, 0]
-_layer of ["web", 660, 0.62, -0.30, 0.18, 176, 20]
+_layer of ["web", 1900, 0.35, 0.22, -0.12, 90, 6]
+_layer of ["dust0", 760, 0.50, 0.10, 0.05, 210, 0]
+_layer of ["web", 1200, 0.62, -0.30, 0.18, 150, 10]
 _layer of ["dust1", 560, 0.92, -0.15, 0.07, 235, 0]
 
 # A machine that cannot paint all of it in time goes without the first `less` of

@@ -194,23 +194,53 @@ for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
             game_tick of g
             assert of [(len of [e for e in g.events if e.what == "bitten" or e.what == "lunge"]) == 0, f"{KIND_NAMES[kind]}: its meal is gone {gone} ticks after it opened its mouth, and it does not lunge"]
             assert of [t <= (max of [2, gone]) or h.state == PATROL, f"{KIND_NAMES[kind]}: it looks for another"]
-# Whatever a hunter is doing when the leviathan announces itself, it breaks off.
-for st in [STALK, NOTICE, CHASE, WINDUP, LUNGE, TIRED, FEED, BOLT]:
-    g is empty_pool of SWEEP_WATER
-    h is hunter_at of [g, SHARK, 3.5, 0.0, PI, st]
-    start_hunt of [h, g.me, 0]
-    h.windup is 32
-    g.sweep_wait is 1
-    game_tick of g
-    assert of [g.sweep != null, "the leviathan announces itself"]
-    opened is 0
-    loop while g.sweep != null:
-        g.me.bar is 90.0
+# Whatever a hunter is doing when the leviathan announces itself, it breaks off:
+# every kind that may be at home in that water, here or in a deeper pool.
+at_home is []
+for s in range of 40:
+    for kind in (ladder_of of [s, s % 5])[SWEEP_WATER]:
+        if not (list_contains of [at_home, kind]):
+            append of [at_home, kind]
+assert of [list_contains of [at_home, SHARK] and list_contains of [at_home, EEL], f"sharks and eels hunt where the leviathan crosses ({at_home})"]
+for kind in at_home:
+    for st in [STALK, NOTICE, CHASE, WINDUP, LUNGE, TIRED, FEED, BOLT]:
+        g is empty_pool of SWEEP_WATER
+        h is hunter_at of [g, kind, 3.5, 0.0, PI, st]
+        start_hunt of [h, g.me, 0]
+        h.windup is 32
+        g.sweep_wait is 1
         game_tick of g
-        opened is opened + (len of [e for e in g.events if e.what == "windup"])
-        # it roves, or bolts out of the way
-        assert of [h.state == PATROL or h.state == BOLT or g.sweep == null or g.sweep.t < SWEEP_WARNING, f"no hunt goes on while it crosses (state {st} when it was announced, {h.state} now)"]
-    assert of [opened == 0, f"and no mouth opens (state {st} when it was announced)"]
+        assert of [g.sweep != null, "the leviathan announces itself"]
+        opened is 0
+        loop while g.sweep != null:
+            g.me.bar is 90.0
+            # its lunge misses you
+            g.me.safe is 9
+            game_tick of g
+            opened is opened + (len of [e for e in g.events if e.what == "windup"])
+            # it roves, gets its breath back, or bolts out of the way
+            assert of [h.state == PATROL or h.state == TIRED or h.state == BOLT or g.sweep == null or g.sweep.t < SWEEP_WARNING, f"no hunt goes on while it crosses ({KIND_NAMES[kind]}, state {st} when it was announced, {h.state} now)"]
+        assert of [opened == 0, f"and no mouth opens ({KIND_NAMES[kind]}, state {st} when it was announced)"]
+# Whoever lunges twice does so every time, whichever of its lunges found you: here
+# is one hunt, and for every lunge whether it was the second of two.
+for q in [[0, [0, 1, 0, 1]], [1, [0, 0, 1]], [2, [0, 1, 0, 1]]]:
+    g is empty_pool of 2
+    h is hunter_at of [g, EEL, 4.0, 0.0, PI, CHASE]
+    start_hunt of [h, g.me, 0]
+    lunges is []
+    loop while h.stalking == 1:
+        g.me.bar is 90.0
+        g.me.safe is 9
+        if h.state == LUNGE and (len of lunges) == q[0]:
+            # into its mouth
+            g.me.safe is 0
+            g.me.px is wrap_coord of [h.px + (cos of h.ang) * 1.5, WORLD_W]
+            g.me.py is wrap_coord of [h.py + (sin of h.ang) * 1.5, WORLD_H]
+        game_tick of g
+        for e in g.events:
+            if e.what == "lunge":
+                append of [lunges, h.again]
+    assert of [lunges == q[1], f"an eel lunges twice each time, also after it bit you with its lunge {q[0]} ({lunges})"]
 print of "  one threat at a time: ok"
 
 # ---- a tail --------------------------------------------------------------

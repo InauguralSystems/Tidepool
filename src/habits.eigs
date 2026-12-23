@@ -144,6 +144,11 @@ define line_dashes(line, dashes) as:
         else:
             line.own[q[0] * 2 + 1] is (min of [bred, back]) - bred
 
+# Whoever divides where a full bar still counts as one teaches her to wait until
+# hers is full: just before that she would grow one part and not two.
+define _fills_up(line, i) as:
+    return line.filled[i] >= FULL_UNTIL / BAR_FULL
+
 # What the counts say, and as weights, ready to add to those she is born with.
 define _own_weights(line) as:
     local born is [TAKES[0][HUNTS][0][1], TAKES[0][BITES][0][1], 0.0]
@@ -155,11 +160,13 @@ define _own_weights(line) as:
     line_dashes of [line, dashes]
     for i in [HUNTS, BITES]:
         line_wants of [line, i, wish_for of [i, line.habits[i], dashes]]
-    local filled is _born_filled of line
     for i in range of 2:
         line.own[S_DIVIDE * 2 + i] is 0.0
         if line.divided[i] > 0:
-            line.own[S_DIVIDE * 2 + i] is line.filled[i] - filled[i]
+            local waits is line.filled[i]
+            if _fills_up of [line, i]:
+                waits is 1.0
+            line.own[S_DIVIDE * 2 + i] is waits - line.w[S_DIVIDE * 2 + i]
 
 # You had a chance, and took it (1) or did not (0).
 define _chance(line, habit, taken) as:
@@ -297,7 +304,7 @@ define line_traits(line) as:
                 append of [found, [much, text]]
     if line.divided[0] > 2:
         local more is line.filled[0] - (_born_filled of line)[0]
-        if more > 0.1:
+        if more > 0.1 and (_fills_up of [line, 0]):
             append of [found, [0.9, "wait until they are full to divide"]]
         elif more < -0.1:
             append of [found, [0.9, "divide as soon as they can"]]

@@ -64,8 +64,9 @@ You need the EigenScript runtime beside this folder, and SDL2, SDL2_ttf and
 libpng (SDL2_mixer for the music):
 
 ```bash
-git clone https://github.com/InauguralSystems/EigenScript.git   # ../EigenScript
-cd ../Tidepool
+git clone https://github.com/InauguralSystems/EigenScript.git
+git clone https://github.com/InauguralSystems/Tidepool.git
+cd Tidepool
 make run      # builds the runtime if it has to, and starts the game
 ```
 
