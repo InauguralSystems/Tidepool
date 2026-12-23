@@ -114,6 +114,10 @@ define _swims(c, t) as:
 define _dashes(c, t) as:
     return (cell_speed of c) * t + (dash_speed of c) * (1.0 - (exp of (0.0 - CELL_GRIP * t))) / CELL_GRIP
 
+# can a cell that is so far from the tail of a tired hunter still be there in time?
+define can_reach_tail(h, far) as:
+    return far < (h.spec.tired - h.t) * TICK * 8.0 + 1.0
+
 define sense(game, c) as:
     local x0 is buffer of [WAYS, SENSES]
     # food: the plants of the blooms near by, the strays, and the next bloom
@@ -171,8 +175,7 @@ define sense(game, c) as:
             local tx is torus_delta of [c.px, tail[0], WORLD_W]
             local ty is torus_delta of [c.py, tail[1], WORLD_H]
             local far is max of [0.0, (sqrt of (tx * tx + ty * ty)) - c.r]
-            # only if it can still be reached in time
-            if far < (h.spec.tired - h.t) * TICK * 8.0 + 1.0:
+            if can_reach_tail of [h, far]:
                 _splat of [x0, S_TAIL, tx, ty, 2.0 / (2.0 + far)]
         elif gap < SEES and h.state != FEED and h.state != BOLT:
             local q is 1.0 - gap / SEES
@@ -256,12 +259,13 @@ define calm_of(x) as:
     return 1.0 - worst
 
 # ---- a mind ------------------------------------------------------------
-# w has a row for each sense and two columns: swim there, dash there.
-# own holds the weights of a line's habits (habits.eigs), or null. yours says for
-# each sense when that habit last decided where she swims, and when it decided a
-# dash; left is the sense she turned away from in this very tick, or -1.
+# w has a row for each sense and two columns: swim there, dash there. A daughter
+# of a line (habits.eigs) is born with a little less than was bred, and own holds
+# the weights she has from her player; for any other mind own is null. yours says
+# for each sense when such a habit last decided where she swims, and when it decided
+# a dash.
 define new_mind_of(w) as:
-    return {"w": w, "own": null, "x": null, "s": null, "way": 0, "yours": [-1000 for i in range of (SENSES * 2)], "left": -1}
+    return {"w": w, "bred": w, "own": null, "felt": w, "x": null, "s": null, "way": 0, "yours": [-1000 for i in range of (SENSES * 2)]}
 
 # A mind that knows nothing: it swims straight on. Only two numbers are written
 # by hand. A cell is trained alone, so its feelings for kin and for home cannot
@@ -338,9 +342,7 @@ define mind_feelings(mind) as:
     local fear is buffer of WAYS
     if mind.x == null:
         return [want, fear]
-    local w is mind.w
-    if mind.own != null:
-        w is add of [w, mind.own]
+    local w is mind.felt
     for k in range of WAYS:
         local i is k * SENSES
         for q in WANT_SENSES:
@@ -352,10 +354,8 @@ define mind_feelings(mind) as:
     return [want, fear]
 
 # Would she have gone another way without what she has from you? Then the sense
-# whose habit weighs most between the two ways made the difference: it drew her
-# to something, or away from it.
-YOUR_SENSES is [S_PLANT, S_PREY, S_TAIL]
-LEFT_FROM is 0.3
+# whose habit weighs most between the two ways drew her there.
+YOUR_SENSES is [S_PREY, S_TAIL]
 define _note_yours(game, c, mind, x, born, best) as:
     local was is 0
     for k in range of WAYS:
@@ -371,10 +371,7 @@ define _note_yours(game, c, mind, x, born, best) as:
                 most is more
                 cause is q
         if cause >= 0:
-            if mind.own[cause * 2] > 0.0:
-                mind.yours[cause * 2] is game.tick
-            elif x[was * SENSES + cause] > LEFT_FROM:
-                mind.left is cause
+            mind.yours[cause * 2] is game.tick
     if c.dash == 1 and born[best * 2 + 1] <= 0.0:
         for q in [S_PREY, S_TAIL]:
             if x[best * SENSES + q] > 0.0:
@@ -383,10 +380,18 @@ define _note_yours(game, c, mind, x, born, best) as:
 # Look, and write what it wants into the cell.
 define mind_think(game, c, mind) as:
     local x is sense of [game, c]
-    local s is matmul of [x, mind.w]
+    local w is mind.w
+    local own is mind.own
+    # the leviathan's tail is no matter of taste
+    if game.water == BOSS_WATER:
+        w is mind.bred
+        own is null
+    mind.felt is w
+    local s is matmul of [x, w]
     local born is s
-    if mind.own != null:
-        s is add of [born, multiply of [matmul of [x, mind.own], calm_of of x]]
+    if own != null:
+        mind.felt is add of [w, own]
+        s is add of [born, multiply of [matmul of [x, own], calm_of of x]]
     local best is 0
     for k in range of WAYS:
         if s[k * 2] > s[best * 2]:
@@ -407,7 +412,7 @@ define mind_think(game, c, mind) as:
     c.dash is 0
     if s[best * 2 + 1] > 0.0 and (can_dash of c) == 1:
         c.dash is 1
-    if mind.own != null:
+    if own != null:
         _note_yours of [game, c, mind, x, born, best]
     c.divide is 0
     if (may_divide of [game, c]) == 1:
@@ -423,7 +428,6 @@ define mind_think(game, c, mind) as:
 
 # Fly a cell for one tick: think now and then, and keep swimming in between.
 define mind_pilot(game, c, mind) as:
-    mind.left is -1
     if (game.tick + c.id) % THINK_EVERY == 0 or mind.x == null:
         mind_think of [game, c, mind]
     else:

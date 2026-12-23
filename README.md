@@ -78,7 +78,7 @@ tests and the pictures work without any setup.
 ## Change it
 
 ```bash
-make test        # every check, side by side, in under a minute
+make test        # every check, side by side: a minute or two
 make lint        # parse-check every source
 make moments     # every kind of moment in the game on one sheet: moments.png
 make playtest    # scripted players play whole runs: who wins, who dies of what

@@ -255,12 +255,19 @@ define _at_beginner(app) as:
     app.record.wins is 0
     _quiet of [app, 1]
     _ending of [app, 0, "lancer"]
+# Your line has seen you often enough to say what it has from you.
+define _has_learned(app) as:
+    app.line.lessons is LINE_KNOWS
+    app.line.had is [20.0, 20.0, 20.0]
+    app.line.took is [19.0, 1.0, 16.0]
+    _own_weights of app.line
 define _at_won(app) as:
+    _has_learned of app
     _quiet of [app, BOSS_WATER]
     app.game.me.parts is [1, 1, 0, 1, 1, 0, 0, 1]
     _ending of [app, 1, ""]
 define _at_watch(app) as:
-    app.line.lessons is LINE_KNOWS
+    _has_learned of app
     app_press of [app, "watch"]
     _run of [app, 700]
 

@@ -32,7 +32,7 @@ a promise to close it: section 11 of the design says what was left out and why.
 | Mate call → Cell Editor (stackable parts, placement matters) | dividing → a card for each of the last three kinds you ate | placement-as-strategy; see §6 |
 | Cutscene: comet → brain → trait card → Creature Stage | the end card: who your line was, what it learned from you, what it did | a cutscene |
 | Difficulty settings alter NPC aggression | a gentle pool, and after every win a deeper one | — |
-| Scripted NPC AI | **a learned mind flies your daughters; it can be watched and compared with its younger selves; your line picks up your habits** | Tidepool's moat; Spore has nothing here |
+| Scripted NPC AI | **a learned mind flies your daughters; it can be watched and compared with its younger selves; your line takes over how you hunt, dash and divide** | Tidepool's moat; Spore has nothing here |
 
 ## 2. Mechanics — Thrive Microbe Stage vs Tidepool
 

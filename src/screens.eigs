@@ -188,8 +188,8 @@ define _portrait(x, y, r, ang, parts, frame, alpha is 255) as:
     _card_tail.t.effort is 0.15
     draw_swimmer of ["me", x, y, r, ang, _card_tail.t, _look_of of [parts, 0.5 + 0.5 * (sin of (frame * 0.08)), alpha]]
 
-# "they hunt fewer grazers and bite more tails", or "" while there is nothing to
-# say
+# "they hunt grazers and leave tired hunters alone", or "" while there is nothing
+# to say
 define _learned_line(line) as:
     local t is line_traits of line
     if (len of t) == 0:
@@ -324,7 +324,7 @@ define draw_end(app) as:
         y is ui_lines of [w / 2, y, join of [people, "  "], _ui.small, INK_DIM, wide]
     local learned is _learned_line of app.line
     if learned != "":
-        y is ui_lines of [w / 2, y, f"Your line has learned from you: {learned}.", _ui.small, INK_BLUE, wide]
+        y is ui_lines of [w / 2, y, f"Your line does as you do: {learned}.", _ui.small, INK_BLUE, wide]
     local best is ""
     if app.best == "water":
         best is "Deeper than you have ever been."
@@ -357,7 +357,7 @@ define _watched_line(app) as:
     local mind is "Your own line: the trained brain, and what it has learned from you."
     local learned is _learned_line of app.line
     if learned != "":
-        mind is f"Your own line. Because of you {learned}."
+        mind is f"Your own line. Like you, {learned}."
     if app.pick < (len of app.young):
         mind is f"The same brain after {pick_name of [app, app.pick]}."
         if app.pick == 0:

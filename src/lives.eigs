@@ -27,8 +27,8 @@ define _alone(game) as:
     game.kin is []
     game.cells is [game.me]
 
-# Your daughters swim: each has a mind of your line, made when she first needs
-# one. `minds` keeps them by the number of the cell.
+# Daughters swim: each has a mind of the line, made when she first needs one.
+# `minds` keeps them by the number of the cell.
 define fly_daughters(game, line, minds) as:
     for k in game.kin:
         local id is f"{k.id}"

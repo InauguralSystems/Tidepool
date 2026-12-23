@@ -6,6 +6,7 @@ paths:
   - "train.eigs"
   - "eval_policy.eigs"
   - "test_mind.eigs"
+  - "test_habits.eigs"
   - "tools/lessons.eigs"
   - "assets/minds/**"
 ---
@@ -45,12 +46,22 @@ paths:
   same pools; the gain in percent with a 95% interval. The program exits 1 if a
   mind does not pass. Judge on pools below 1,000,000 that nobody chose a number
   on, and give more than one training seed.
-- **What a line learns from you** (`src/habits.eigs`) lies on top: taste (green,
-  grazers, tails), dashing at a meal, how full you are when you divide, and what
-  you grow. Skill is bred, manners are learned. The habits are silent in the lane
-  of an open mouth, so no teacher can take away what keeps a daughter alive
-  (`test_mind.eigs`). "As you do" is only said when the same mind without them
-  would have done something else (`_note_yours`, `deeds_of_yours`).
+- **What a line learns from you** (`src/habits.eigs`): skill is bred, manners are
+  learned. A daughter has the weights of the trained mind without two of them, the
+  wish for grazers and the wish for tails. The line counts how many of the grazers
+  near you and of the tails in your reach you took, and gives her as much of the
+  wish back as she needs to take the same share. How much that is was measured
+  (`TAKES`): **after breeding another mind, measure it again** with
+  `tools/lessons.eigs --takes 1`; `test_habits.eigs` fails when the two do not
+  belong together. It also learns whether to dash at a meal, how full to be when
+  dividing, and what to grow.
+- **What nobody can teach her**: in the lane of an open mouth and in the last water
+  nothing is counted and the habits are silent. "As you do" is only said when the
+  same mind without them would have done something else (`_note_yours`,
+  `deeds_of_yours`).
+- **Which daughters a script plays with** matters for a number. `--kin on` gives it
+  daughters with all that was bred (as in the claims), `--kin taught` daughters who
+  learn from it, as in the game.
 - **What ships** is `assets/minds/`: `mind.txt` and three younger ones that the
   "Watch" screen swaps in. They are text: how many lives it took, then a line
   for each sense. Results are in `docs/MEASURED.md`, never in a comment.
@@ -65,6 +76,7 @@ $EIG train.eigs --from mind.txt --steps 0 --later 40 --out more.txt   # go on fr
 $EIG eval_policy.eigs --minds a.txt,b.txt,c.txt     # judge several at once
 $EIG eval_policy.eigs --minds a.txt --against expert --pools 100
 $EIG tools/lessons.eigs                             # does a line learn from its player?
+$EIG tools/lessons.eigs --takes 1 --times 96        # what a mind takes at each strength of a wish
 make faults FAULTS=mind                             # can the tests of the mind fail?
 ```
 

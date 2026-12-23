@@ -17,7 +17,7 @@ HUGE is [[3840, 2160], [5120, 1440]]
 draw_record_begin of null
 sprites_open of null
 
-# a record with the longest numbers
+# a record with the longest numbers, and a line with the longest words
 define long_record() as:
     local r is blank_record of null
     r.runs is 12345
@@ -29,6 +29,7 @@ define long_record() as:
     r.hunter is 1234
     r.both is 1234
     r.champion is "Tamsin"
+    r.line is {"took": [1.0, 6.5, 0.0], "had": [20.0, 20.0, 0.0], "lessons": LINE_KNOWS, "filled": [1.0, 1.0], "divided": [9, 0], "grew": [0 for p in range of PARTS]}
     return r
 
 # the ways in which the kinds can follow one another
@@ -68,6 +69,7 @@ define _is_covered(name, water, size) as:
 
 define every_card(size) as:
     local app is new_app of [7, long_record of null, load_minds of null]
+    assert of [(len of (_learned_line of app.line)) > 75, f"its line has much to say ('{_learned_line of app.line}')"]
     app_resize of [size[0], size[1]]
     app_goto of [app, "title"]
     look of [app, "title with a long record", size]

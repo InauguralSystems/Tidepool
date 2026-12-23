@@ -164,22 +164,27 @@ still finding yourself. The run is over when neither of you is left. When you
 divide again she goes her own way and the new one takes her place, so there is
 never more than one life in reserve.
 
-She has her skill from the trained mind (section 8) and her manners from you. Ten
-times a second, while you swim, your line looks at what you see and where you go,
-and moves four habits: how much it cares for green, for grazers and for the tails
-of tired hunters, and how readily it dashes at a meal. It also notes how full you
-are when you divide, and which parts you grow. A player who hunts grazers has
-daughters who hunt grazers. No player can breed daughters who cannot live: how to
-swim and what to flee is not up for teaching, and in the lane of an open mouth
-the habits are silent. What the line has learned is kept between runs.
+She has her skill from the trained mind (section 8) and her manners from you. From
+birth she finds green, reads a lane and gets out of the way. But she is born with
+no appetite for grazers or for the tails of tired hunters, and she dashes at no
+meal. While you swim, your line counts what was yours to choose. Of the grazers
+near you in quiet water, how many did you eat? Of the tails you could have reached,
+how many did you bite? She takes about as many of hers. And if you dash for half of
+your meals or more, she dashes too. The line also notes how full you are when you
+divide, and which parts you grow. What you did lately counts most, and all of it is
+kept between runs.
+
+No player can breed daughters who cannot live. How to swim and what to flee is not
+up for teaching. In the lane of an open mouth nothing is counted and the habits
+are silent. The same goes for the last water: biting a tail is no matter of taste
+there, and every cell of your line has all that was bred into it.
 
 She has a name, and the game tells you what she does: "Mira bit a lancer." "You
 are Mira now." What she does because of you is told as that: "Mira bit a tail, as
 you showed her", and a thread of light runs from you to her. The game asks the
 same mind twice, with what it has from you and without, and says so only when the
 answers differ. On the cards, at the end of a run and under "Watch your line swim"
-it says in words what your line has become. The words come from asking the
-finished mind test questions, not from the numbers.
+it says in words what your line does as you do, once it has seen enough of it.
 
 ## 7. After a win, and before one
 
@@ -306,8 +311,8 @@ number; `docs/MEASURED.md` has the results, good or bad. The pools count from 1,
 so the fourth is `--depth 3`. Unless it says otherwise everybody takes parts in
 the same order and divides as soon as possible (`--split 68`), so that the scripts
 differ in nothing but skill. "More often" means that the whole 95% interval of
-the difference lies above zero. C and D each failed in one part. They stand here
-as they were; C2 and D2 were written after that and measured on new pools.
+the difference lies above zero. C, D and F each failed in one part. They stand here
+as they were; C2, D2 and F2 were written after that and measured on new pools.
 
 | | Claim | Measured with |
 |---|---|---|
@@ -319,6 +324,7 @@ as they were; C2 and D2 were written after that and measured on new pools.
 | D2 | Spikes are another way to play, not a better one: a steady player who takes them first and then meets every lunge with them wins as often, give or take 5 points, as one who takes them first and dodges, in the fourth and in the seventh pool | `tools/playtest.eigs --pilot spiky --parts spikes,on`, 1,600 runs each |
 | E | The brain plays better than the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth at least 30% more than those of the steady script over the five waters, at the lower end of a 95% interval, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool it wins whole runs more often than even the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 200 runs in each pool |
 | F | Your line learns from you: five players of different temperament teach a line for two minutes each. Take the one who catches the most grazers and the one who catches the fewest: their lines differ the same way, by at least a third as much. The same holds for tails bitten and for dashes. And no line is bitten more than 0.3 times a minute more often than one that was taught nothing | `tools/lessons.eigs --times 24` |
+| F2 | Your line does as you do, after as much play as a run takes: five players of different temperament teach a line for five minutes each. Of the grazers near them and of the tails within their reach, each line takes a share within 25 points of its teacher's. In grazers, tails and dashes a minute the lines of whoever does it most and of whoever does it least differ the same way, by at least half as much. And no line is bitten more than 0.3 times a minute more often than one that was taught nothing | `tools/lessons.eigs --times 48 --secs 75` |
 
 ## 11. What was left out, and why
 

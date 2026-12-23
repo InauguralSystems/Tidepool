@@ -450,7 +450,8 @@ caught of 1
 assert of [app.story.news == "", f"once in a run ('{app.story.news}')"]
 _view.thread is -1000
 app.story.yours is []
-app.line.habits is buffer of [1, HABITS]
+app.line.took is [0.0, 0.0, 0.0]
+app.line.had is [0.0, 0.0, 0.0]
 _own_weights of app.line
 caught of 0
 assert of [_view.thread == -1000 and app.story.news == "", "and what she would have done anyway is not"]
@@ -525,6 +526,10 @@ assert of [app.record.depth == 1 and app.game.depth == 0, "the pool behind the t
 app.line.lessons is LINE_KNOWS - 1
 frame of null
 assert of [(label_of of "watch") == "Watch the brain swim", f"at first there is only the brain to watch ({label_of of "watch"})"]
+app_start of [app, "auto"]
+app_goto of [app, "title"]
+frame of null
+assert of [app.mind.own == null, "and it swims behind the title"]
 click of "watch"
 frame of null
 assert of [app.who == "brain" and app.pick == (len of app.young) - 1 and (len of [r for r in _ui.hot if starts_with of [r.id, "mind"]]) == (len of app.young), "Watch begins with the best brain, and there is no button for a line that knows nothing"]
@@ -536,19 +541,28 @@ frame of null
 assert of [(label_of of "watch") == "Watch your line swim", f"a minute later there is your own line ({label_of of "watch"})"]
 click of "watch"
 frame of null
-assert of [app.who == "brain" and app.pick == (len of app.young), "and Watch begins with it"]
+assert of [app.who == "brain" and app.pick == (len of app.young) and app.mind.own != null, "and Watch begins with it"]
 # which has been bred from the last of the minds, the one that has learned most
 bred is load_minds of null
 newest is new_app of [1, blank_record of null, bred]
 last is bred[(len of bred) - 1].w
 first is bred[0].w
-assert of [(len of [i for i in range of (len of last) if newest.mind.w[i] != last[i]]) == 0, "and whoever begins has the last of the minds"]
+assert of [(len of [i for i in range of (len of last) if newest.mind.w[i] != last[i] or newest.line.w[i] != last[i]]) == 0, "and whoever begins has the last of the minds"]
 assert of [(len of [i for i in range of (len of last) if first[i] != last[i]]) > 10, "which is not the first of them"]
 frame of null
 seed is app.game.seed
+# a daughter is of the kind of the cell that swims
+define born_of() as:
+    app.game.kin is []
+    bear_kin of [app.game, app.game.me]
+    run of 1
+    return app.minds[f"{app.game.kin[0].id}"]
+assert of [(born_of of null).own != null, "your line has daughters with your manners"]
 click of "mind0"
 frame of null
 assert of [app.pick == 0 and app.game.seed == seed, "a click on a mind restarts the same pool with it"]
+child is born_of of null
+assert of [child.own == null and (len of [i for i in range of (len of first) if child.w[i] != app.young[0].w[i]]) == 0, "and a brain that knows nobody has daughters like itself"]
 tap of "right"
 assert of [app.pick == 1 and app.game.seed == seed, "so does an arrow key"]
 taught is app.line.lessons

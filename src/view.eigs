@@ -76,7 +76,7 @@ THREAD_BEADS is 24
 THREAD_BOW is 0.18
 define view_yours(game, deeds) as:
     for d in deeds:
-        if (d[1] == "hunts" or d[1] == "bites" or d[1] == "dashes") and game.tick - _view.thread > THREAD_EVERY:
+        if game.tick - _view.thread > THREAD_EVERY:
             for k in game.kin:
                 if k.id == d[0]:
                     _view.thread is game.tick

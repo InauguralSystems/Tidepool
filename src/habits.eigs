@@ -3,82 +3,79 @@
 # ============================================================
 # Tidepool: what your line learns from you
 # ============================================================
-# Every cell of your line is born with the same trained mind (mind.eigs). On
-# top of it the line has four habits, numbers from -1 to 1, and those come
-# from you: how much it cares for green, for grazers and for the tails of
-# tired hunters, and how readily it dashes at a meal. Ten times a second while
-# you swim it asks itself which way it would have gone, looks which way you
-# went, and moves its habits a little towards your choice. It also remembers
-# how full you were when you divided, and what you grew.
+# Every cell of your line is born with the skill of the trained mind (mind.eigs):
+# it finds green, reads lanes and gets out of the way. But it is born without an
+# appetite for grazers and for the tails of tired hunters, and it dashes at no
+# meal. Those are manners, and manners it has from you.
 #
-# Three things keep a bad teacher from ruining it. It weighs what you did
-# against the evidence it already has, so early lessons move it far and later
-# ones less (a step of Newton's method for a choice among sixteen directions).
-# Where you cannot be predicted it becomes unsure instead of learning nonsense.
-# And in the lane of an open mouth the habits are silent and only the trained
-# mind speaks.
+# While you swim, the line counts what was yours to choose. Of the grazers that
+# were near you in quiet water, how many did you eat? Of the tails you could have
+# reached, how many did you bite? Of the meals you caught with a dash to spare, how
+# many did you dash for? A daughter then takes about as many of hers. The line also
+# remembers how full you were when you divided, and what you grew.
+#
+# In the lane of an open mouth nothing is counted, and there the habits are silent:
+# no teacher can take from a daughter what keeps her alive. The same is true of the
+# last water: biting the leviathan's tail is no matter of taste, and whoever is busy
+# with it does not choose to leave the grazers alone.
 
-GRAZES is 0
-HUNTS is 1
-BITES is 2
-DASHES is 3
-HABITS is 4
+HUNTS is 0
+BITES is 1
+DASHES is 2
+HABITS is 3
 
-# how much a full habit adds, in units of what the trained mind feels for plants
-HABIT_GRAZE is 0.9
-HABIT_HUNT is 3.0
-HABIT_BITE is 3.0
-HABIT_DASH is 4.0
-# You hesitate and change your mind; a daughter always takes what looks best to
-# her. So that her deeds come out like yours, she likes what you like more than she
-# was born to, only more so. What you like less she likes exactly as little.
-MORE_SO is 1.5
+# To dash at a meal or not is a switch for such a mind, with nothing in between. So
+# whoever dashes for half of their meals or more has daughters who do, from so many
+# units off (from there the scripted players do it), and the others' save their
+# dashes.
+DASH_HALF is 0.5
+DASH_FROM is 2.0
 
-# A lesson counts for less than one, because the lessons of a second are much
-# alike. A line is born as sure that a habit is 0 as DOUBT lessons would make
-# it, and KEEP is how much of the evidence is kept from one lesson to the next.
-LESSON_WEIGHT is 0.3
-DOUBT is 4.0
-KEEP is 0.9995
-SURE_RATE is 0.03
-# one of your choices in ten may mean nothing
-LAPSE is 0.1
+# How many of its grazers and of its tails the mind that ships takes, for each
+# strength of the wish: 0 is not to care at all and 1 is all that was bred into it.
+# They are pairs of [wish, share taken], and a line reads them backwards: it wants a
+# thing as much as it takes to do as you do. A stronger wish than the last does not
+# get her more of what is near, only of what is far. Whoever dashes catches more, so
+# there is a row for those who save their dashes and one for those who dash.
+# Measured, not chosen: tools/lessons.eigs --takes 1 does it again, which is needed
+# when another mind ships.
+TAKES is [[[[0.0, 0.39], [0.1, 0.50], [0.2, 0.65], [0.3, 0.74], [0.4, 0.78], [0.6, 0.83]], [[0.0, 0.10], [0.1, 0.23], [0.2, 0.41], [0.3, 0.55], [0.4, 0.59]]], [[[0.0, 0.77], [0.1, 0.82], [0.2, 0.90], [0.3, 0.94], [0.4, 0.96]], [[0.0, 0.08], [0.1, 0.23], [0.2, 0.50], [0.3, 0.69], [0.4, 0.70]]]]
 
-# How much a full habit adds to one sense. Whatever she was born with, you must be
-# able to talk her out of it: it weighs no less than the trained taste.
-define _strength(w, sense_no, least) as:
-    return max of [least * (max of [0.2, w[S_PLANT * 2]]), w[sense_no * 2]]
+# A line is as sure of what it was born with as DOUBT chances would make it, and
+# KEEP is how much of the evidence is kept from one chance to the next: about the
+# last twenty count. There are only one or two tails a minute to be had, so a line
+# that waited to be sure would learn nothing about them in a whole run.
+DOUBT is 1.0
+KEEP is 0.95
+# after so many it says what it has seen
+SEEN_ENOUGH is 3.0
 
-# What draws a mind to dash at a grazer two units off, half full and with a dash
-# to spare. If it comes to more than nothing, she dashes.
-AT_A_MEAL is [[S_PREY, 1.0 / 3.0], [S_HUNGER, 0.5], [S_READY, 1.0], [S_ONE, 1.0]]
-define _appeal(w) as:
-    return sum of [q[1] * w[q[0] * 2 + 1] for q in AT_A_MEAL]
-
-# And here half a habit turns her round.
-define _dash_strength(w) as:
-    return max of [HABIT_DASH * (max of [0.2, w[S_PLANT * 2]]), 2.0 * (abs of (_appeal of w)) / AT_A_MEAL[0][1]]
-
-# how much is known about each habit, and about each pair of them
-define _no_proof() as:
-    local m is buffer of [HABITS, HABITS]
-    for i in range of HABITS:
-        m[i * HABITS + i] is DOUBT
-    return m
+# A grazer is near within so many units of you, and left alone when you have been
+# near one for so many ticks without eating any.
+GRAZER_NEAR is 3.0
+GRAZER_LEFT is 120
+# Whoever leaves a tail alone that is farther off than this may only think that it
+# is too far.
+TAIL_NEAR is 6.0
+# a meal caught so many ticks after a dash was dashed for
+DASH_CATCHES is 45
 
 # w is the trained mind that every cell of the line shares.
 define new_line(w) as:
-    local go is buffer of [1, SENSES]
-    for i in range of SENSES:
-        go[i] is w[i * 2]
-    # what each habit adds to the scores for swimming
-    local adds is buffer of [HABITS, SENSES]
-    adds[GRAZES * SENSES + S_PLANT] is HABIT_GRAZE * (max of [0.2, w[S_PLANT * 2]])
-    adds[GRAZES * SENSES + S_BLOOM] is HABIT_GRAZE * w[S_BLOOM * 2]
-    adds[HUNTS * SENSES + S_PREY] is _strength of [w, S_PREY, HABIT_HUNT]
-    adds[BITES * SENSES + S_TAIL] is _strength of [w, S_TAIL, HABIT_BITE]
-    local line is {"w": w, "go": go, "adds": adds, "dash": _dash_strength of w, "habits": buffer of [1, HABITS], "own": buffer of [SENSES, 2], "proof": _no_proof of null, "sure": 1.0, "lessons": 0, "same": 0, "born_same": 0, "filled": [], "divided": [0, 0], "grew": [0.0 for p in range of PARTS]}
+    local born is buffer of [SENSES, 2]
+    buf_copy of [w, 0, born, 0, SENSES * 2]
+    born[S_PREY * 2] is 0.0
+    born[S_TAIL * 2] is 0.0
+    local line is {"w": w, "born": born, "own": buffer of [SENSES, 2], "took": [0.0, 0.0, 0.0], "had": [0.0, 0.0, 0.0], "keep": KEEP, "habits": [0.0, 0.0, 0.0], "now": _looks_anew of [-1, -1], "lessons": 0, "filled": [], "divided": [0, 0], "grew": [0.0 for p in range of PARTS]}
     line.filled is _born_filled of line
+    _own_weights of line
+    return line
+
+# A line that has nobody to learn from is all skill: the minds in tests and trials.
+define bred_line(w) as:
+    local line is new_line of w
+    line.born is w
+    line.own is null
     return line
 
 # How full the trained mind is when it divides: in quiet water, and with a mouth
@@ -88,92 +85,61 @@ define _born_filled(line) as:
 
 # A mind of this line. It shares the line's habits, so it goes on learning.
 define mind_of_line(line) as:
-    local m is new_mind_of of line.w
+    local m is new_mind_of of line.born
+    m.bred is line.w
     m.own is line.own
     return m
 
-# the habits as weights, ready to add to the trained ones
+# Whoever takes this share of her chances, and dashes at her food (1) or does not (0):
+# how much does she want them?
+define wish_for(habit, share, dashes) as:
+    local t is TAKES[dashes][habit]
+    if share <= t[0][1]:
+        return 0.0
+    for i in range of ((len of t) - 1):
+        if share < t[i + 1][1]:
+            return t[i][0] + (t[i + 1][0] - t[i][0]) * (share - t[i][1]) / (t[i + 1][1] - t[i][1])
+    return 1.0
+
+# Let her want it that much.
+define line_wants(line, habit, wish) as:
+    local q is [S_PREY, S_TAIL][habit]
+    line.own[q * 2] is wish * line.w[q * 2]
+
+# Let her dash at a meal, or not, whatever she was bred to. A dash is worth it when
+# what draws her is more than what holds her back, here when she is half full; at
+# DASH_FROM units she feels a grazer and a tail as strongly as mind.eigs says.
+define line_dashes(line, dashes) as:
+    local w is line.w
+    local back is max of [0.1, 0.0 - 0.5 * w[S_HUNGER * 2 + 1] - w[S_READY * 2 + 1] - w[S_ONE * 2 + 1]]
+    for q in [[S_PREY, 1.0 / (1.0 + DASH_FROM)], [S_TAIL, 2.0 / (2.0 + DASH_FROM)]]:
+        local bred is w[q[0] * 2 + 1]
+        if dashes == 1:
+            line.own[q[0] * 2 + 1] is (max of [bred, back / q[1]]) - bred
+        else:
+            line.own[q[0] * 2 + 1] is (min of [bred, back]) - bred
+
+# What the counts say, and as weights, ready to add to those she is born with.
 define _own_weights(line) as:
-    local tastes is buffer of [1, HABITS]
+    local born is [TAKES[0][HUNTS][0][1], TAKES[0][BITES][0][1], 0.0]
     for i in range of HABITS:
-        tastes[i] is line.habits[i]
-        if tastes[i] > 0.0:
-            tastes[i] is tastes[i] * MORE_SO
-    local extra is matmul of [tastes, line.adds]
-    for i in range of SENSES:
-        line.own[i * 2] is extra[i]
-    line.own[S_PREY * 2 + 1] is line.dash * line.habits[DASHES]
-    line.own[S_TAIL * 2 + 1] is line.dash * line.habits[DASHES]
-    local born is _born_filled of line
+        line.habits[i] is (line.took[i] + DOUBT * born[i]) / (line.had[i] + DOUBT)
+    local dashes is 0
+    if line.habits[DASHES] >= DASH_HALF:
+        dashes is 1
+    line_dashes of [line, dashes]
+    for i in [HUNTS, BITES]:
+        line_wants of [line, i, wish_for of [i, line.habits[i], dashes]]
+    local filled is _born_filled of line
     for i in range of 2:
         line.own[S_DIVIDE * 2 + i] is 0.0
         if line.divided[i] > 0:
-            line.own[S_DIVIDE * 2 + i] is line.filled[i] - line.w[S_DIVIDE * 2 + i]
+            line.own[S_DIVIDE * 2 + i] is line.filled[i] - filled[i]
 
-# is a direction within one step of the best one?
-define _agrees(s, way) as:
-    local best is 0
-    for k in range of WAYS:
-        if s[k] > s[best]:
-            best is k
-    local off is (best - way + WAYS) % WAYS
-    if off <= 1 or off == WAYS - 1:
-        return 1
-    return 0
-
-# One lesson. x is what you sensed, (wx, wy) the way you went, dashed whether
-# you dashed.
-define lesson(line, x, wx, wy, dashed) as:
-    local calm is calm_of of x
-    local feel is matmul_bt of [line.adds, x]
-    local born is matmul_bt of [line.go, x]
-    local s is add of [born, multiply of [matmul of [line.habits, feel], calm]]
-    local a is (atan2 of [wy, wx]) / WAY_ARC
-    local lo is floor of a
-    local part is a - lo
-    local i is lo % WAYS
-    local j is (lo + 1) % WAYS
-    local near is i
-    if part > 0.5:
-        near is j
-    line.lessons is line.lessons + 1
-    line.same is line.same + (_agrees of [s, near])
-    line.born_same is line.born_same + (_agrees of [born, near])
-    local beta is exp of line.sure
-    local p is softmax of (multiply of [s, beta])
-    local py is (1.0 - part) * p[i] + part * p[j]
-    local meant is (1.0 - LAPSE) * py / ((1.0 - LAPSE) * py + LAPSE / WAYS)
-    local miss is multiply of [p, -1.0]
-    miss[i] is miss[i] + 1.0 - part
-    miss[j] is miss[j] + part
-    # how predictable you are
-    line.sure is clamp of [line.sure + SURE_RATE * beta * (sum of (multiply of [miss, s])), -1.0, 3.0]
-    # what each habit feels about each direction, against its average
-    local mean_feel is matmul_bt of [p, feel]
-    local spread is buffer of [HABITS, WAYS]
-    for k in range of WAYS:
-        local root is sqrt of p[k]
-        for q in range of DASHES:
-            spread[q * WAYS + k] is (feel[q * WAYS + k] - mean_feel[q]) * root
-    local proof is multiply of [matmul_bt of [spread, spread], LESSON_WEIGHT * beta * beta * calm * calm * meant]
-    local pull is multiply of [matmul_bt of [miss, feel], LESSON_WEIGHT * beta * calm * meant]
-    pull[DASHES] is 0.0
-    # a meal in front of you, and a dash to spare: did you take it?
-    local ahead is near * SENSES
-    local bait is (x[ahead + S_PREY] + x[ahead + S_TAIL]) * calm
-    if bait > 0.2 and x[ahead + S_READY] > 0.5:
-        local reach is 4.0 * line.dash * bait
-        local d is reach * line.habits[DASHES]
-        for q in range of SENSES:
-            d is d + 4.0 * x[ahead + q] * line.w[q * 2 + 1]
-        local would is 1.0 / (1.0 + (exp of (0.0 - d)))
-        # a dash is a moment, not dashing goes on: it counts for less
-        local weight is LESSON_WEIGHT * 0.12
-        if dashed == 1:
-            weight is LESSON_WEIGHT
-        pull[DASHES] is weight * reach * (dashed - would)
-        proof[DASHES * HABITS + DASHES] is weight * reach * reach * would * (1.0 - would)
-    _weigh of [line, proof, pull]
+# You had a chance, and took it (1) or did not (0).
+define _chance(line, habit, taken) as:
+    line.took[habit] is line.took[habit] * line.keep + taken
+    line.had[habit] is line.had[habit] * line.keep + 1.0
     _own_weights of line
 
 # You divided: how full were you? The first few times count the most.
@@ -208,107 +174,108 @@ define line_likes(line) as:
         append of [out, best]
     return out
 
-# Your line watches a cell that somebody flies, before the tick that carries out
-# its wishes: every tenth of a second, and in the very tick it dashes. A moment
-# later the dash is spent, and nobody could tell what it was for.
+# What the line has in view: whom it watches and when it last looked, how long a
+# grazer has been near without being eaten, the hunters whose tails could have been
+# bitten, and the last dash that was no flight.
+define _looks_anew(id, tick) as:
+    return {"id": id, "tick": tick, "near": 0, "tails": {}, "dashed": -1000}
+
+# Your line watches a cell that somebody flies. Call it before every tick, when the
+# wishes for it are written: the events are still those of the tick before.
 define line_watches(line, game, c) as:
-    if c.active == 0:
+    if c.active == 0 or game.water == BOSS_WATER:
         return null
+    if line.now.id != c.id or line.now.tick + 1 != game.tick:
+        line.now is _looks_anew of [c.id, game.tick]
+    else:
+        _saw_deeds of [line, game, c]
+    local now is line.now
+    now.tick is game.tick
     if c.divide == 1 and (may_divide of [game, c]) == 1:
         _saw_dividing of [line, game, c]
-    if c.thr <= 0.0:
+    local dashes is c.dash == 1 and (can_dash of c) == 1
+    if c.thr <= 0.0 or (game.tick % THINK_EVERY != 0 and not dashes):
         return null
-    if c.dash == 1 and (can_dash of c) == 1:
-        lesson of [line, sense of [game, c], c.wx, c.wy, 1]
-    elif game.tick % THINK_EVERY == 0:
-        lesson of [line, sense of [game, c], c.wx, c.wy, 0]
+    local calm is (calm_of of (sense of [game, c])) == 1.0
+    if dashes and calm:
+        now.dashed is game.tick
+    if game.tick % THINK_EVERY == 0:
+        line.lessons is line.lessons + 1
+        if calm:
+            _saw_chances of [line, game, c]
 
-# Add the evidence of one lesson, and move the habits to where it points now.
-define _weigh(line, proof, pull) as:
-    local a is add of [multiply of [line.proof, KEEP], proof]
-    local fade is DOUBT * (1.0 - KEEP)
-    for i in range of HABITS:
-        a[i * HABITS + i] is a[i * HABITS + i] + fade
-        pull[i] is pull[i] - fade * line.habits[i]
-    line.proof is a
-    # solve a * step = pull; a is symmetric and its diagonal is never small
-    local m is buffer of [HABITS, HABITS]
-    buf_copy of [a, 0, m, 0, HABITS * HABITS]
-    for i in range of HABITS:
-        for r in range of (HABITS - i - 1):
-            local k is i + 1 + r
-            local q is m[k * HABITS + i] / m[i * HABITS + i]
-            for c in range of HABITS:
-                m[k * HABITS + c] is m[k * HABITS + c] - q * m[i * HABITS + c]
-            pull[k] is pull[k] - q * pull[i]
-    for r in range of HABITS:
-        local i is HABITS - 1 - r
-        local t is pull[i]
-        for c in range of r:
-            t is t - m[i * HABITS + i + 1 + c] * pull[i + 1 + c]
-        pull[i] is t / m[i * HABITS + i]
-    for i in range of HABITS:
-        line.habits[i] is clamp of [line.habits[i] + pull[i], -1.0, 1.0]
+# what the cell caught in the last tick
+define _saw_deeds(line, game, c) as:
+    local now is line.now
+    for e in game.events:
+        local meal is false
+        if e.what == "ate_grazer" and e.n == c.id:
+            meal is true
+            now.near is 0
+            _chance of [line, HUNTS, 1]
+        elif e.what == "tail_bitten":
+            if has_key of [now.tails, f"{e.n}"]:
+                dict_remove of [now.tails, f"{e.n}"]
+            if e.who == c.id:
+                meal is true
+                _chance of [line, BITES, 1]
+        if meal:
+            if game.tick - now.dashed <= DASH_CATCHES:
+                _chance of [line, DASHES, 1]
+            elif (can_dash of c) == 1:
+                _chance of [line, DASHES, 0]
+
+# What lies there to be taken, in quiet water.
+define _saw_chances(line, game, c) as:
+    local now is line.now
+    local soft is {}
+    for h in game.hunters:
+        if h.state == TIRED:
+            local tail is h.links[(len of h.links) - 1]
+            local far is (torus_dist of [c.px, c.py, tail[0], tail[1]]) - c.r
+            soft[f"{h.id}"] is 1
+            if far < TAIL_NEAR and (can_reach_tail of [h, far]):
+                now.tails[f"{h.id}"] is 1
+    for id in (keys of now.tails):
+        if not (has_key of [soft, id]):
+            dict_remove of [now.tails, id]
+            _chance of [line, BITES, 0]
+    # whoever is after a tail does not decide about grazers
+    if (len of (keys of now.tails)) == 0:
+        for g in game.grazers:
+            if g.active == 1 and (torus_dist of [c.px, c.py, g.px, g.py]) - c.r - g.r < GRAZER_NEAR:
+                now.near is now.near + THINK_EVERY
+                if now.near >= GRAZER_LEFT:
+                    now.near is 0
+                    _chance of [line, HUNTS, 0]
+                break
 
 # ---- what can be said about it -----------------------------------------
-# Nothing is read off the numbers. The finished mind is asked: a bloom lies on
-# one side and something else on the other, farther and farther off. How many
-# steps away may it be for the mind still to choose it, up to ten?
-define _asked(line, own, ask) as:
-    local reach is 0
-    for far in range of 10:
-        local x0 is buffer of [WAYS, SENSES]
-        for q in range of 6:
-            _splat of [x0, S_PLANT, 4.0, (q - 2.5) * 0.6, 0.054]
-        _splat of [x0, ask[0], -1.0, 0.0, ask[1] / (ask[1] + (far + 1.0) * ask[2])]
-        local x is matmul of [_BLUR, x0]
-        local s is matmul of [x, line.w]
-        if own:
-            s is add of [s, matmul of [x, line.own]]
-        if s[8 * 2] > s[0]:
-            reach is far + 1
-    return reach
-
-
-#   sense, how fast it fades with the distance (mind.eigs), units to a step, the
-#   habit it is about, and the words for more of it, for less, and for none
-TRAIT_ASKS is [[S_PREY, 1.0, 1.0, HUNTS, "hunt more grazers", "hunt fewer grazers", "leave grazers alone"], [S_TAIL, 2.0, 2.0, BITES, "bite more tails", "bite fewer tails", "leave tired hunters alone"]]
-
-# Is there more to this habit than a glimpse or two?
-define _has_seen(line, habit) as:
-    return line.proof[habit * HABITS + habit] > 1.6 * DOUBT
-
-# What you changed, in words that go on from "they", the largest change first.
-# "More" and "fewer" compare your line with the mind it was born with; "alone"
-# means what it says. An answer has to move by more than one step, and it has to
-# come from watching you do this very thing: a line that only cares less for
-# green would choose a tail from farther off as well, though you never showed it
-# one.
+# What it has seen you do often enough to do the same, in words that go on from
+# "they", and first what they do most. For each habit the words for hardly ever,
+# for now and then, and for whenever they can.
+TRAITS is [["leave grazers alone", "hunt a grazer now and then", "hunt grazers"], ["leave tired hunters alone", "bite a tired hunter now and then", "bite tired hunters"], ["save their dashes", "", "dash at their food"]]
 define line_traits(line) as:
     local found is []
-    for q in TRAIT_ASKS:
-        local was is _asked of [line, false, q]
-        local now is _asked of [line, true, q]
-        if (abs of (now - was)) > 1 and (now > was) == (line.habits[q[3]] > 0.0) and (_has_seen of [line, q[3]]):
-            local text is q[4]
-            if now < 2:
-                text is q[6]
-            elif now < was:
-                text is q[5]
-            append of [found, [abs of (now - was), text]]
-    if _has_seen of [line, DASHES]:
-        local did is (_appeal of line.w) > 0.0
-        local does is (_appeal of line.w) + (_appeal of line.own) > 0.0
-        if does and not did:
-            append of [found, [4, "dash at their food"]]
-        elif did and not does:
-            append of [found, [4, "save their dashes"]]
+    for i in range of HABITS:
+        if line.had[i] >= SEEN_ENOUGH:
+            local much is line.habits[i]
+            if i < DASHES:
+                local t is TAKES[0][i]
+                much is (much - t[0][1]) / (t[(len of t) - 1][1] - t[0][1])
+            local text is TRAITS[i][1]
+            if much < 0.25:
+                text is TRAITS[i][0]
+            elif much >= 0.5:
+                text is TRAITS[i][2]
+            if text != "":
+                append of [found, [much, text]]
     if line.divided[0] > 2:
         local more is line.filled[0] - (_born_filled of line)[0]
         if more > 0.1:
-            append of [found, [3, "wait until they are full to divide"]]
+            append of [found, [0.9, "wait until they are full to divide"]]
         elif more < -0.1:
-            append of [found, [3, "divide as soon as they can"]]
+            append of [found, [0.9, "divide as soon as they can"]]
     local out is []
     loop while (len of found) > 0:
         local top is 0
@@ -320,16 +287,14 @@ define line_traits(line) as:
     return out
 
 # ---- what she has from you ---------------------------------------------
-# A daughter thinks twice: as the mind she was born with, and with your habits
-# on top (mind_think). Where the two disagree, what she does then is your doing,
-# and mind.yours holds the last tick at which it was, for every sense that made
-# the difference. This finds what came of it in this tick: a list of
+# A daughter thinks twice: as she was born, and with your habits on top
+# (mind_think). Where the two disagree, what she does then is your doing, and
+# mind.yours holds the last tick at which it was, for every sense that made the
+# difference. This finds what came of it in this tick: a list of
 # [the daughter's number, what she did].
 #   "hunts"   caught a grazer that she would not have gone for
 #   "bites"   the same with a tail
 #   "dashes"  caught a meal with a dash that she would not have made
-#   "spares"  turns away from a grazer near by
-#   "forgives"  the same with the tail of a tired hunter
 # A grazer is caught or a tail bitten within so many ticks of the choice.
 YOURS_LASTS is 150
 define deeds_of_yours(game, minds) as:
@@ -348,37 +313,27 @@ define deeds_of_yours(game, minds) as:
             local yours is minds[id].yours
             if game.tick - yours[q * 2] <= YOURS_LASTS:
                 append of [out, [num of id, deed]]
-            elif game.tick - yours[q * 2 + 1] <= YOURS_LASTS:
+            if game.tick - yours[q * 2 + 1] <= YOURS_LASTS:
                 append of [out, [num of id, "dashes"]]
-    for k in game.kin:
-        local id is f"{k.id}"
-        if has_key of [minds, id]:
-            if minds[id].left == S_PREY:
-                append of [out, [k.id, "spares"]]
-            elif minds[id].left == S_TAIL:
-                append of [out, [k.id, "forgives"]]
     return out
 
 # ---- keeping it --------------------------------------------------------
 define line_to_dict(line) as:
-    return {"habits": [v for v in line.habits], "proof": [v for v in line.proof], "sure": line.sure, "lessons": line.lessons, "filled": [v for v in line.filled], "divided": [v for v in line.divided], "grew": [v for v in line.grew]}
+    return {"took": [v for v in line.took], "had": [v for v in line.had], "lessons": line.lessons, "filled": [v for v in line.filled], "divided": [v for v in line.divided], "grew": [v for v in line.grew]}
 
 # Anything that does not fit is a line that has learned nothing yet.
 define line_from_dict(line, kept) as:
     if (type of kept) != "dict":
         return line
-    if not (_all_numbers of [kept["habits"], HABITS] and _all_numbers of [kept["proof"], HABITS * HABITS] and _all_numbers of [[kept["sure"], kept["lessons"]], 2]):
+    if not (_all_numbers of [kept["took"], HABITS] and _all_numbers of [kept["had"], HABITS] and _all_numbers of [([kept["lessons"]]), 1]):
         return line
     if not (_all_numbers of [kept["filled"], 2] and _all_numbers of [kept["divided"], 2] and _all_numbers of [kept["grew"], PARTS]):
         return line
     for i in range of HABITS:
-        if kept.proof[i * HABITS + i] < 0.5 * DOUBT:
+        if kept.took[i] < 0.0 or kept.took[i] > kept.had[i]:
             return line
-    for i in range of HABITS:
-        line.habits[i] is clamp of [kept.habits[i], -1.0, 1.0]
-    for i in range of (HABITS * HABITS):
-        line.proof[i] is kept.proof[i]
-    line.sure is clamp of [kept.sure, -1.0, 3.0]
+    line.took is [v for v in kept.took]
+    line.had is [v for v in kept.had]
     line.lessons is kept.lessons
     line.filled is [clamp of [v, DIVIDE_FROM / BAR_FULL, 1.0] for v in kept.filled]
     line.divided is [v for v in kept.divided]

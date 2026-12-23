@@ -374,7 +374,7 @@ unobserved:
         if not held and app.game.over == 0:
             append of [marks, mark of app.game]
 g is new_game of [app.seed, 0]
-line is new_line of ((load_minds of null)[-1].w)
+line is bred_line of ((load_minds of null)[-1].w)
 mind is mind_of_line of line
 minds is {}
 soon is 0

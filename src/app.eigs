@@ -36,7 +36,7 @@ CLICK_LASTS is 15
 # `seed`; the one behind the title is the one before it.
 define new_app(seed, record, minds) as:
     local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
-    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 2, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "minds": {}, "keys": {}, "mouse": 0, "hand": "keys", "swum": 0, "dashing": 0, "under": "", "under_t": 0, "sure": "", "unsaved": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 2, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "family": line, "minds": {}, "keys": {}, "mouse": 0, "hand": "keys", "swum": 0, "dashing": 0, "under": "", "under_t": 0, "sure": "", "unsaved": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "grown": 0, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
     app_start of [app, "auto"]
     app_goto of [app, "title"]
     return app
@@ -49,15 +49,16 @@ define app_picks(app) as:
         return len of app.young
     return (len of app.young) + 1
 
-# Which of them swims when you watch.
+# Which of them swims when you watch. Its daughters are of its kind.
 define app_pick(app, i) as:
     app.pick is clamp of [i, 0, (app_picks of app) - 1]
-    if app.pick == (len of app.young):
-        app.mind is mind_of_line of app.line
-    else:
-        app.mind is new_mind_of of (app.young[app.pick].w)
+    app.family is app.line
+    if app.pick < (len of app.young):
+        app.family is bred_line of (app.young[app.pick].w)
+    app.mind is mind_of_line of app.family
+    app.minds is {}
 
-# "14,400 lives" for a snapshot, "your line" after the last one
+# "9,600 lives" for a snapshot, "your line" after the last one
 define pick_name(app, i) as:
     if i == (len of app.young):
         return "your line"
@@ -101,10 +102,14 @@ define app_start(app, who) as:
     app.game is new_game of [app.seed, depth]
     app.story is new_story of [app.seed, app.record.champion]
     app.who is who
-    app.mind is mind_of_line of app.line
-    if who == "brain":
+    if who == "auto":
+        # behind the title swims what Watch would begin with
+        app_pick of [app, (app_picks of app) - 1]
+    elif who == "brain":
         app_pick of [app, app.pick]
-    app.minds is {}
+    else:
+        app.family is app.line
+        app.minds is {}
     app.kept is 0
     app.tally is new_tally of null
     app.grown is 0
@@ -403,7 +408,7 @@ define _app_play(app, game) as:
             line_watches of [app.line, game, me]
         else:
             mind_pilot of [game, me, app.mind]
-        fly_daughters of [game, app.line, app.minds]
+        fly_daughters of [game, app.family, app.minds]
     game_tick of game
     tally_tick of [app.tally, game]
     local yours is deeds_of_yours of [game, app.minds]

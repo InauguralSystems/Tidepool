@@ -1,0 +1,449 @@
+# test: All habit tests passed
+# What your line learns from you: it counts what was yours to take and what you
+# took of it, its daughters take about as much of theirs, and nobody can teach them
+# to die.
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+
+print of "=== Habit tests ==="
+minds is load_minds of null
+shipped is minds[(len of minds) - 1].w
+
+# Mostly the mind they are born with is a plain one here, whatever ships: it cares
+# for green most, and for all the rest a little.
+define plain_mind() as:
+    local w is blank_mind of null
+    for q in [[S_PLANT, 1.0], [S_PREY, 0.5], [S_TAIL, 0.5], [S_AHEAD, 0.1]]:
+        w[q[0] * 2] is q[1]
+    w[S_ONE * 2 + 1] is -0.5
+    w[S_DIVIDE * 2] is 0.8
+    w[S_DIVIDE * 2 + 1] is 0.8
+    return w
+define plain_line() as:
+    return new_line of (plain_mind of null)
+# a line that has seen you take this share of twenty chances
+define taught(line, habit, share) as:
+    line.had[habit] is 20.0
+    line.took[habit] is 20.0 * share
+    _own_weights of line
+    return line
+define says(line, text) as:
+    return list_contains of [line_traits of line, text]
+define shows(line) as:
+    return f"took {line.took} of {line.had}, so {line.habits}: {line_traits of line}"
+
+# ---- one meal in front of you -----------------------------------------
+define _to(g, x, y) as:
+    return [torus_delta of [g.me.px, x, WORLD_W], torus_delta of [g.me.py, y, WORLD_H]]
+define _swim(g, line, dx, dy, speed) as:
+    steer of [g.me, dx, dy, speed]
+    g.me.bar is 60.0
+    line_watches of [line, g, g.me]
+    game_tick of g
+# A grazer, somewhere else every time. "eats" swims to it, "dashes" dashes there in
+# the tick `late`, and "leaves" has it swim beside you for two seconds and a half.
+define grazer_for(line, n, how, late is 6, danger is 0) as:
+    local g is empty_pool of [1, 0, 3 + n]
+    local dx is cos of (n * 0.7)
+    local dy is sin of (n * 0.7)
+    local meal is new_grazer of [GRAZER, 0]
+    g.grazers is [meal]
+    define _beside(far) as:
+        meal.px is wrap_coord of [g.me.px + far * dx, WORLD_W]
+        meal.py is wrap_coord of [g.me.py + far * dy, WORLD_H]
+    _beside of (3.2)
+    if danger == 1:
+        # its mouth stays open on you
+        local h is hunter_at of [g, SNAPPER, -5.0 * dx, -5.0 * dy, n * 0.7, WINDUP]
+        h.windup is 100000
+    loop while g.tick < 150 and meal.active == 1:
+        g.me.dash is 0
+        if how == "leaves":
+            _beside of (3.2)
+            _swim of [g, line, 0.0 - dy, dx, 1.0]
+        else:
+            if how == "dashes" and g.tick == late:
+                g.me.dash is 1
+            local q is _to of [g, meal.px, meal.py]
+            _swim of [g, line, q[0], q[1], 1.0]
+    # it reads the last tick before the next
+    line_watches of [line, g, g.me]
+# A tired hunter whose tail lies `far` units off.
+define tail_for(line, n, how, far, kind is SNAPPER) as:
+    local g is empty_pool of [1, 0, 3 + n]
+    local a is n * 0.7
+    local h is hunter_at of [g, kind, 0.0, 0.0, a, TIRED]
+    local tail is h.links[(len of h.links) - 1]
+    local q is _to of [g, tail[0], tail[1]]
+    # its head points away from you
+    h.px is wrap_coord of [h.px - q[0] + (far + g.me.r) * (cos of a), WORLD_W]
+    h.py is wrap_coord of [h.py - q[1] + (far + g.me.r) * (sin of a), WORLD_H]
+    lay_links of h
+    h.t is 0
+    local lives is h.hp
+    loop while h.state == TIRED and h.hp == lives:
+        tail is h.links[(len of h.links) - 1]
+        q is _to of [g, tail[0], tail[1]]
+        if how == "leaves":
+            q is [0.0 - q[0], 0.0 - q[1]]
+        _swim of [g, line, q[0], q[1], 1.0]
+    # it reads the last tick before the next, and looks round now and then
+    for i in range of (THINK_EVERY + 1):
+        _swim of [g, line, 0.0 - (cos of a), 0.0 - (sin of a), 1.0]
+    return lives - h.hp
+
+# 1. It counts what you take and what you leave.
+define grazers_for(line, how, times) as:
+    for n in range of times:
+        grazer_for of [line, n, how]
+    return line
+define tails_for(line, how, times, far is 2.0, kind is SNAPPER) as:
+    for n in range of times:
+        local bitten is tail_for of [line, n, how, far, kind]
+        assert of [(bitten == 1) == (how == "bites"), f"the tail is bitten or left as it should be ({how}, {n})"]
+    return line
+takes is grazers_for of [plain_line of null, "eats", 6]
+assert of [takes.had[HUNTS] > 5.0 and takes.took[HUNTS] == takes.had[HUNTS] and takes.had[BITES] == 0.0, f"six grazers eaten are six chances taken ({shows of takes})"]
+assert of [(says of [takes, "hunt grazers"]) and takes.own[S_PREY * 2] > 0.25, f"her line wants them, and says so ({shows of takes})"]
+leaves is grazers_for of [plain_line of null, "leaves", 6]
+assert of [leaves.had[HUNTS] > 5.0 and leaves.took[HUNTS] == 0.0, f"six that swam beside you uneaten are six left ({shows of leaves})"]
+assert of [(says of [leaves, "leave grazers alone"]) and leaves.own[S_PREY * 2] == 0.0, f"and her line does not care for them ({shows of leaves})"]
+takes is tails_for of [plain_line of null, "bites", 6]
+assert of [takes.had[BITES] > 5.0 and takes.took[BITES] == takes.had[BITES] and takes.had[HUNTS] == 0.0, f"six tails bitten are six chances taken ({shows of takes})"]
+assert of [(says of [takes, "bite tired hunters"]) and takes.own[S_TAIL * 2] > 0.4, f"her line wants tails, and says so ({shows of takes})"]
+leaves is tails_for of [plain_line of null, "leaves", 6]
+assert of [leaves.had[BITES] > 5.0 and leaves.took[BITES] == 0.0, f"six hunters who came round again are six left ({shows of leaves})"]
+assert of [(says of [leaves, "leave tired hunters alone"]) and leaves.own[S_TAIL * 2] == 0.0, f"and her line leaves them alone ({shows of leaves})"]
+half is plain_line of null
+for n in range of 8:
+    tail_for of [half, n, ["bites", "leaves"][n % 2], 2.0]
+    grazer_for of [half, n, ["eats", "leaves"][n % 2]]
+assert of [half.habits[BITES] > 0.35 and half.habits[BITES] < 0.55, f"half of them is half ({shows of half})"]
+assert of [half.own[S_TAIL * 2] > 0.05 and half.own[S_TAIL * 2] < 0.35, f"and she wants them less than who takes them all ({half.own[S_TAIL * 2]})"]
+# what was no choice of yours is not counted
+fled is plain_line of null
+for n in range of 4:
+    grazer_for of [fled, n, "leaves", 6, 1]
+assert of [fled.lessons > 40 and (sum of fled.had) == 0.0, f"a grazer beside you with a mouth open on you is no chance ({shows of fled})"]
+too_far is tails_for of [plain_line of null, "leaves", 4, 7.5]
+assert of [too_far.had[BITES] == 0.0, f"nor is a tail too far off ({shows of too_far})"]
+# nor is anything in the last water, where everybody bites the leviathan's tail and
+# nobody has time for grazers
+last is plain_line of null
+g is empty_pool of BOSS_WATER
+h is hunter_at of [g, LEVIATHAN, 5.0, 0.0, 0.0, TIRED]
+h.t is 0
+for i in range of 200:
+    g.grazers is [new_grazer of [GRAZER, 0]]
+    g.grazers[0].px is g.me.px
+    g.grazers[0].py is wrap_coord of [g.me.py + 3.0, WORLD_H]
+    _swim of [g, last, 1.0, 0.0, 1.0]
+assert of [last.lessons == 0 and (sum of last.had) == 0.0 and (len of (keys of last.now.tails)) == 0, f"nothing is learned in the last water ({shows of last})"]
+busy is plain_line of null
+g is empty_pool of 1
+h is hunter_at of [g, SNAPPER, 5.0, 0.0, PI, TIRED]
+h.t is 0
+for i in range of 100:
+    g.grazers is [new_grazer of [GRAZER, 0]]
+    g.grazers[0].px is g.me.px
+    g.grazers[0].py is wrap_coord of [g.me.py + 3.0, WORLD_H]
+    _swim of [g, busy, 0.0, 0.0 - 1.0, 0.1]
+assert of [busy.now.near == 0 and (len of (keys of busy.now.tails)) == 1, f"with a tail in reach nobody decides about grazers ({busy.now})"]
+# a tail that somebody else bites was not left by you
+g.events is []
+tell of [g, "tail_bitten", h.px, h.py, h.id]
+g.events[0].who is 4711
+g.events[0].kind is SNAPPER
+_saw_deeds of [busy, g, g.me]
+assert of [(len of (keys of busy.now.tails)) == 0 and busy.had[BITES] == 0.0, f"a tail that your daughter bites is not left ({busy.now})"]
+h.t is 0
+_swim of [g, busy, 0.0, 0.0 - 1.0, 0.1]
+loop while g.tick % THINK_EVERY != 1:
+    _swim of [g, busy, 0.0, 0.0 - 1.0, 0.1]
+assert of [(len of (keys of busy.now.tails)) == 1, "it lies there still"]
+# another cell, or another pool: what was open then is not held against you
+g.me.id is 4711
+line_watches of [busy, g, g.me]
+assert of [(len of (keys of busy.now.tails)) == 0 and busy.had[BITES] == 0.0, "a daughter who takes over begins anew"]
+still is plain_line of null
+g is empty_pool of 1
+for i in range of 300:
+    g.grazers is [new_grazer of [GRAZER, 0]]
+    g.grazers[0].px is wrap_coord of [g.me.px + 3.0, WORLD_W]
+    g.grazers[0].py is g.me.py
+    _swim of [g, still, 1.0, 0.0, 0.0]
+assert of [still.lessons == 0 and (sum of still.had) == 0.0, "whoever lies still teaches nothing"]
+# It forgets: about the last twenty chances count.
+changed is grazers_for of [plain_line of null, "eats", 40]
+grazers_for of [changed, "leaves", 40]
+assert of [(says of [changed, "leave grazers alone"]) and changed.habits[HUNTS] < 0.2, f"who stops hunting has a line that stops ({shows of changed})"]
+# a glimpse is no habit
+for q in [[2, 0], [4, 2]]:
+    seen is grazers_for of [plain_line of null, "eats", q[0]]
+    assert of [(len of (line_traits of seen)) == q[1], f"it speaks of what it has seen often enough ({q[0]}: {shows of seen})"]
+assert of [(len of (line_traits of (plain_line of null))) == 0, "a line that has seen nothing has nothing to say"]
+print of "  it counts what you take and what you leave: ok"
+
+# 2. A dash is noticed in whatever tick it comes, and only if it was for the meal.
+# would she dash at a grazer so far off, half full and with a dash to spare?
+define dashes_from(line, far) as:
+    local g is empty_pool of 1
+    g.me.bar is BAR_FULL / 2.0
+    local meal is new_grazer of [GRAZER, 0]
+    meal.px is wrap_coord of [g.me.px + g.me.r + meal.r + far, WORLD_W]
+    meal.py is g.me.py
+    g.grazers is [meal]
+    mind_think of [g, g.me, mind_of_line of line]
+    return g.me.dash == 1
+for late in range of (THINK_EVERY + 1):
+    line is plain_line of null
+    for n in range of 8:
+        if late < THINK_EVERY:
+            grazer_for of [line, n, "dashes", 6 + late]
+        else:
+            grazer_for of [line, n, "eats"]
+    if late < THINK_EVERY:
+        assert of [line.took[DASHES] == line.had[DASHES] and line.had[DASHES] > 5.0, f"a dash {late} ticks after a look is seen ({shows of line})"]
+        assert of [(says of [line, "dash at their food"]) and (dashes_from of [line, 1.8]), f"so her line dashes, and says so ({shows of line})"]
+    else:
+        assert of [line.took[DASHES] == 0.0 and line.had[DASHES] > 5.0, f"a meal without one is seen as well ({shows of line})"]
+        assert of [(says of [line, "save their dashes"]) and not (dashes_from of [line, 0.2]), f"and her line saves them ({shows of line})"]
+# a dash out of a lane is a flight, and leaves none to spare for the meal behind it
+fled is plain_line of null
+g is empty_pool of 1
+h is hunter_at of [g, SNAPPER, -4.0, 0.0, 0.0, WINDUP]
+h.windup is 100000
+meal is new_grazer of [GRAZER, 0]
+meal.px is wrap_coord of [g.me.px + 1.0, WORLD_W]
+meal.py is wrap_coord of [g.me.py + 4.0, WORLD_H]
+g.grazers is [meal]
+loop while g.tick < 60 and meal.active == 1:
+    g.me.dash is 0
+    if g.tick == 6:
+        g.me.dash is 1
+    q is _to of [g, meal.px, meal.py]
+    _swim of [g, fled, q[0], q[1], 1.0]
+line_watches of [fled, g, g.me]
+assert of [meal.active == 0 and fled.had[HUNTS] == 1.0 and fled.had[DASHES] == 0.0, f"a flight is no dash at a meal ({shows of fled})"]
+# Whatever she was bred to, you can talk her into it and out of it. She dashes from
+# where players do, and not from far away.
+eager is plain_mind of null
+eager[S_PREY * 2 + 1] is 6.0
+for w in [plain_mind of null, eager, shipped]:
+    for share in [0.0, 0.3, 0.7, 1.0]:
+        line is taught of [taught of [new_line of w, HUNTS, 1.0], DASHES, share]
+        assert of [(dashes_from of [line, 1.8]) == (share > 0.5) and ((dashes_from of [line, 0.1]) == (share > 0.5)), f"shown {share}: {line.own[S_PREY * 2 + 1]}"]
+    if w[S_PREY * 2 + 1] < 1.0:
+        assert of [not (dashes_from of [line, 2.2]), "and not from farther off"]
+assert of [dashes_from of [bred_line of eager, 1.8], "though she was bred to dash"]
+# only a line that learns from you has to: the brain itself is all it was bred to be
+brain is mind_of_line of (bred_line of shipped)
+assert of [brain.own == null and (len of [i for i in range of (SENSES * 2) if brain.w[i] != shipped[i]]) == 0, "the trained brain lacks nothing"]
+print of "  it knows what a dash was for: ok"
+
+# 3. She takes about as much as the table of wishes says (TAKES), so a line that
+# reads it backwards does as you do: with no wish at all, with some, and with all
+# that was bred into her. And she dashes for her meals or she does not. Tails are
+# rare in so short a time, so their share is only good to a third; the tool measures
+# it properly (tools/lessons.eigs --takes 1).
+unobserved:
+    for q in [[0, 0], [0, 2], [1, 4]]:
+        line is new_line of shipped
+        want is [TAKES[q[0]][i][q[1]][1] for i in range of 2]
+        append of [want, q[0]]
+        for i in range of 2:
+            line_wants of [line, i, TAKES[q[0]][i][q[1]][0]]
+        line_dashes of [line, q[0]]
+        counts is new_line of shipped
+        counts.keep is 1.0
+        for i in range of 24:
+            g is new_game of (810001 + i)
+            begin_in of [g, i % BOSS_WATER]
+            m is mind_of_line of line
+            loop while g.tick < 1800 and g.over == 0 and g.water < BOSS_WATER:
+                mind_pilot of [g, g.me, m]
+                line_watches of [counts, g, g.me]
+                game_tick of g
+                if (len of g.offer) > 0:
+                    g.offer is []
+                    _alone of g
+        got is [counts.took[i] / (max of [1.0, counts.had[i]]) for i in range of HABITS]
+        for i in range of HABITS:
+            assert of [(abs of (got[i] - want[i])) < [0.15, 0.35, 0.1][i], f"habit {i}: she takes {got[i]} of {counts.had[i]}, and should take {want[i]}"]
+        print of f"  takes {[round of (100 * v) for v in got]}% of {counts.had}, and should take {[round of (100 * v) for v in want]}%"
+
+# 4. The leviathan's tail is no matter of taste, and in a lane nothing is.
+shy is new_line of shipped
+g is empty_pool of BOSS_WATER
+m is mind_of_line of shy
+mind_think of [g, g.me, m]
+assert of [(sum of [abs of (m.felt[i] - shipped[i]) for i in range of (SENSES * 2)]) == 0.0, "in the last water a daughter who was taught nothing has all her skill"]
+g is empty_pool of 1
+mind_think of [g, g.me, m]
+assert of [m.felt[S_TAIL * 2] == 0.0 and m.felt[S_PREY * 2] == 0.0 and m.felt[S_PLANT * 2] == shipped[S_PLANT * 2], "before it she has only her breeding"]
+greedy is taught of [taught of [taught of [new_line of shipped, HUNTS, 1.0], BITES, 1.0], DASHES, 1.0]
+g is empty_pool of 1
+h is hunter_at of [g, SNAPPER, -3.0, 0.0, 0.0, WINDUP]
+h.t is 30
+h.windup is 42
+meal is new_grazer of [GRAZER, 0]
+meal.px is wrap_coord of [g.me.px + 2.5, WORLD_W]
+meal.py is g.me.py
+g.grazers is [meal]
+a is mind_of_line of greedy
+b is mind_of_line of (new_line of shipped)
+mind_think of [g, g.me, a]
+mind_think of [g, g.me, b]
+assert of [(calm_of of a.x) < 0.1, "this is the lane of an open mouth"]
+assert of [(max of [abs of (a.s[k * 2] - b.s[k * 2]) for k in range of WAYS]) < 0.5 and a.way == b.way, f"no meal draws her along it ({a.way}, {b.way})"]
+print of "  what keeps her alive is not up for teaching: ok"
+
+# 5. It divides when you do, and grows what you like to grow.
+define divides_at(line, bar, full) as:
+    local g is empty_pool of 1
+    g.me.bar is bar
+    g.me.full is full
+    mind_think of [g, g.me, mind_of_line of line]
+    return g.me.divide
+define divided_at(bar, full, times, born is 0.8) as:
+    local w is plain_mind of null
+    w[S_DIVIDE * 2] is born
+    local line is new_line of w
+    for i in range of times:
+        local g is empty_pool of [1, 0, 5 + i]
+        g.me.bar is bar
+        g.me.full is full
+        g.me.divide is 1
+        line_watches of [line, g, g.me]
+    return line
+unasked is divided_at of [80.0, 0, 0]
+assert of [(divides_at of [unasked, 78.0, 0]) == 0 and (divides_at of [unasked, 82.0, 0]) == 1, "the mind it is born with divides at four fifths"]
+early is divided_at of [68.5, 0, 12]
+assert of [(divides_at of [early, 74.0, 0]) == 1 and (says of [early, "divide as soon as they can"]), f"who divides early has a line that does, and says so ({early.filled}, {line_traits of early})"]
+late is divided_at of [92.0, 1, 12]
+assert of [(divides_at of [late, 88.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1 and (says of [late, "wait until they are full to divide"]), f"and who waits has a line that waits ({late.filled}, {line_traits of late})"]
+for q in [[1, 0], [2, 0], [3, 1]]:
+    few is divided_at of [92.0, 1, q[0], 0.68]
+    assert of [few.filled[0] > 0.75 and (len of (line_traits of few)) == q[1], f"once or twice is no habit ({q[0]}: {line_traits of few})"]
+hurried is divided_at of [60.0, 0, 12]
+assert of [hurried.divided[0] == 0, "E too soon divides nothing, and teaches nothing"]
+# with a mouth open on you is another matter
+g is empty_pool of 1
+g.me.bar is 70.0
+g.me.divide is 1
+h is hunter_at of [g, SNAPPER, -3.0, 0.0, 0.0, WINDUP]
+h.t is 30
+h.windup is 42
+cornered is new_line of (plain_mind of null)
+line_watches of [cornered, g, g.me]
+assert of [cornered.divided[0] == 0 and cornered.divided[1] == 1 and cornered.filled[1] < 0.8, f"a way out of a lane is no habit in quiet water ({cornered.divided}, {cornered.filled})"]
+fond is new_line of (plain_mind of null)
+assert of [(join of [[f"{p}" for p in line_likes of fond], ""]) == (join of [[f"{p}" for p in PART_ORDER], ""]), "a line that has seen nothing grows what the scripts grow"]
+for p in [JET, SPIKES, SPIKES]:
+    line_sees_part of [fond, p]
+likes is line_likes of fond
+assert of [likes[0] == SPIKES and likes[1] == JET and likes[2] == PART_ORDER[0] and (len of likes) == PARTS, f"then what you grew most often comes first ({likes})"]
+for i in range of 12:
+    line_sees_part of [fond, COIL]
+    line_sees_part of [fond, FILTER]
+assert of [(line_likes of fond)[2] == SPIKES and (line_likes of fond)[0] == FILTER, f"and what you grew lately ({line_likes of fond})"]
+print of "  it divides when you do and grows what you grow: ok"
+
+# 6. A daughter does something because of you: only what she would not have done
+# by herself is yours. Green lies on one side of her, and something else on the
+# other.
+define deeds_with(line, what) as:
+    local g is empty_pool of [1, 0, 9]
+    g.me.bar is 60.0
+    bear_kin of [g, g.me]
+    local k is g.kin[0]
+    k.px is wrap_coord of [g.me.px + 4.0, WORLD_W]
+    k.py is g.me.py
+    k.vx is 0.0
+    k.vy is 0.0
+    k.ang is PI / 2.0
+    for i in range of 4:
+        plant_at of [g, i, 6.2 + 0.4 * i, 0.4 * (i % 2)]
+    local minds is {}
+    dict_set of [minds, f"{k.id}", mind_of_line of line]
+    if what == "grazer":
+        local meal is new_grazer of [GRAZER, 0]
+        meal.px is wrap_coord of [g.me.px + 2.0, WORLD_W]
+        meal.py is wrap_coord of [g.me.py - 1.5, WORLD_H]
+        g.grazers is [meal]
+    else:
+        # its tail points at her
+        local h is hunter_at of [g, SNAPPER, 0.0, -2.0, PI, TIRED]
+        h.t is 0
+    local out is []
+    for t in range of 200:
+        g.me.thr is 0.0
+        g.me.bar is 60.0
+        mind_pilot of [g, k, minds[f"{k.id}"]]
+        k.divide is 0
+        game_tick of g
+        for d in (deeds_of_yours of [g, minds]):
+            assert of [d[0] == k.id, "it is her deed"]
+            if not (list_contains of [out, d[1]]):
+                append of [out, d[1]]
+    return join of [out, " "]
+fond is plain_mind of null
+fond[S_PREY * 2] is 4.0
+fond[S_TAIL * 2] is 4.0
+for q in [["grazer", HUNTS, "hunts"], ["tail", BITES, "bites"]]:
+    got is deeds_with of [new_line of fond, q[0]]
+    assert of [got == "", f"a line that saw nothing goes for the green ({q[0]}: '{got}')"]
+    got is deeds_with of [bred_line of fond, q[0]]
+    assert of [got == "", f"what she was bred to do is not yours ({q[0]}: '{got}')"]
+    got is deeds_with of [taught of [new_line of fond, q[1], 1.0], q[0]]
+    assert of [got == q[2], f"she {q[2]} because you do ('{got}')"]
+got is deeds_with of [taught of [taught of [new_line of fond, HUNTS, 1.0], DASHES, 1.0], "grazer"]
+assert of [got == "hunts dashes", f"she goes there and dashes because you do ('{got}')"]
+pounces is plain_mind of null
+pounces[S_PREY * 2] is 4.0
+pounces[S_PREY * 2 + 1] is 4.0
+got is deeds_with of [taught of [taught of [new_line of pounces, HUNTS, 1.0], DASHES, 1.0], "grazer"]
+assert of [got == "hunts", f"but the dash is not yours if she was bred to it ('{got}')"]
+# a sixteenth of a turn to the side is still the same way
+for q in [[1, -1000], [15, -1000], [2, 50], [8, 50]]:
+    m is mind_of_line of (plain_line of null)
+    m.own is buffer of [SENSES, 2]
+    m.own[S_PREY * 2] is 1.0
+    x is buffer of [WAYS, SENSES]
+    x[q[0] * SENSES + S_PREY] is 1.0
+    born is buffer of [WAYS, 2]
+    born[0] is 0.5
+    g is empty_pool of 1
+    g.tick is 50
+    _note_yours of [g, g.me, m, x, born, q[0]]
+    assert of [m.yours[S_PREY * 2] == q[1], f"a grazer {q[0]} steps from where she was going ({m.yours[S_PREY * 2]})"]
+print of "  what she has from you: ok"
+
+# 7. What it knows is kept, and nonsense in the file is a line that knows nothing.
+hunter is grazers_for of [new_line of shipped, "eats", 5]
+tails_for of [hunter, "bites", 2]
+for i in range of 3:
+    line_sees_part of [hunter, COIL]
+    g is empty_pool of [1, 0, 5 + i]
+    g.me.bar is 95.0
+    g.me.full is 1
+    g.me.divide is 1
+    line_watches of [hunter, g, g.me]
+kept is json_decode of (json_encode of (line_to_dict of hunter))
+again is line_from_dict of [new_line of shipped, kept]
+for i in range of HABITS:
+    assert of [(abs of (again.habits[i] - hunter.habits[i])) < 0.0000001, "habits survive the file"]
+for i in range of (SENSES * 2):
+    assert of [(abs of (again.own[i] - hunter.own[i])) < 0.0000001, "and work as they did"]
+assert of [again.divided[0] == 3 and (line_likes of again)[0] == COIL and again.lessons == hunter.lessons, "and when you divide, and what you grow"]
+define knows_nothing(line) as:
+    return line.lessons == 0 and (sum of line.had) == 0.0 and line.divided[0] == 0 and (sum of line.grew) == 0.0 and (len of (line_traits of line)) == 0
+for damage in [["took", 5], ["took", [1, 2]], ["took", ["a", 0, 0]], ["took", [30.0, 0.0, 0.0]], ["took", [-1.0, 0.0, 0.0]], ["had", null], ["lessons", "many"], ["filled", null], ["filled", [1]], ["divided", ["a", 1]], ["grew", [1, 2]]]:
+    broken is json_decode of (json_encode of kept)
+    dict_set of [broken, damage[0], damage[1]]
+    assert of [knows_nothing of (line_from_dict of [new_line of shipped, broken]), f"a damaged file is a fresh start ({damage})"]
+for broken in [null, {}, []]:
+    assert of [knows_nothing of (line_from_dict of [new_line of shipped, broken]), "and so is none"]
+print of "  what it knows is kept: ok"
+
+print of "All habit tests passed"
