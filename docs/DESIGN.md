@@ -72,7 +72,7 @@ around you, and whatever was chasing you becomes food, even with its mouth alrea
 open. So dividing is the fast way down and a way out of any trouble. But with three
 quarters it leaves you a bite and a half in a harsher water. Waiting for the fourth
 leaves you two bites, a part that is twice as good, and a daughter who has it too:
-that wins more often and takes a quarter longer (section 10, claim B). There is
+that wins more often and takes a quarter longer (section 10, claim C). There is
 no hurry, only less and less rest: the longer you stay in a water, the shorter the
 calm between hunts, down to two fifths after two minutes.
 
@@ -213,9 +213,11 @@ hers. And if you dash for half of your meals or more, she dashes too. The line a
 notes how full you are when you divide, and which parts you grow. What you did
 lately counts most, and all of it is kept between runs.
 
-She is nearly as good a second life whatever your manners are (section 10, claim G):
-what she does not hunt she makes up for in the green. How to swim and what to flee is
-not up for teaching. In the lane of an open mouth nothing is counted and the habits
+She feeds you whatever your manners are: what she does not hunt she makes up for in
+the green, and when you die the bar you go on with is as full. But what you show her
+counts. A hunter that is bitten in its tail flees, so a daughter who learned that from
+you keeps them off you, and one who did not leaves it all to you (section 10, claim
+I). How to swim and what to flee is not up for teaching. In the lane of an open mouth nothing is counted and the habits
 are silent. And in the gentle pool she bites the leviathan's tail whatever you taught
 her: somebody who comes there to learn may never do it.
 
@@ -370,34 +372,28 @@ fail when the promise was broken on purpose.
 | 17 | A daughter who carries something comes when you have less than half a bar and gives it to you, and leaves you the food before your mouth | `test_rules`, `test_mind` |
 | 18 | The numbers in section 9 are the ones the game uses | `test_design` |
 
-**Measurements.** (These claims were made and counted when the bar had no quarters
-yet and whoever divided full grew two parts. They are being written anew.) Scripts
-stand in for players. They rank skills and find broken rules; they do not measure
-fun, and no newcomer has played this yet. A claim is
-made here before it is measured, on pools that were never used for choosing a
-number; `docs/MEASURED.md` has the results, good or bad. The pools count from 1,
-so the fourth is `--depth 3`. Unless it says otherwise everybody takes parts in
-the same order and divides as soon as possible (`--split 68`), so that the scripts
-differ in nothing but skill. "More often" means that the whole 95% interval of
-the difference lies above zero. C, D, F and F2 each failed in one part. They stand
-here as they were; C2, D2, F2 and F3 were written after that and measured on new
-pools. G was written when A to E had been counted with daughters who have all that
-was bred, and those of the game turned out to be a poorer second life. They were
-changed, and everything but C was counted again on new pools with them.
+**Measurements.** Scripts stand in for players. They rank skills and find broken
+rules; they do not measure fun, and no newcomer has played this yet. A claim is made
+here before it is counted, on pools that were never used for choosing a number, and
+`docs/MEASURED.md` has the results, good or bad, with what was claimed of earlier
+rules and did not hold. The pools count from 1, so the fourth is `--depth 3`. Unless
+it says otherwise everybody takes parts in the same order, divides as soon as
+possible (`--split 75`) and swims with daughters who learn from them, so that the
+scripts differ in nothing but skill. "More often" means that the whole 95% interval of
+the difference lies above zero.
 
 | | Claim | Measured with |
 |---|---|---|
-| A | A better player gets further: in the fourth pool each step from novice to casual to steady to expert wins at least 10 points more often. In the first pool a casual player wins at least 80 of 100 and a novice at most 50. For everybody but the novice the share falls by at least 5 points from the fourth pool to the seventh | `tools/playtest.eigs`, 600 runs each |
-| B | When to divide is a choice: over casual, steady and expert players in the fourth and the seventh pool, whoever waits until full (`--split 101`) wins at least 5 points more often, and whoever divides as soon as possible needs at least a tenth less time for a win | `tools/playtest.eigs`, 600 runs each |
-| C | Every part is worth having: a steady player who grows only that one wins more often than one who grows none, in the fourth pool, and no part gains more than three times what the middle one gains | `tools/playtest.eigs`, 1,600 runs each |
-| C2 | No card is a trap and none is a must: a steady player who always takes one certain part first and the others in the usual order wins at most 10 points less often and at most 10 points more often than with the usual order, in the fourth and in the seventh pool | `tools/playtest.eigs --parts jaw,on`, 1,600 runs each |
-| D | Bad habits do not pay: in the fourth pool neither dashing whenever you can nor meeting every lunge with spikes wins as often as playing well, and of those who only graze fewer than 5 in 100 win | `tools/playtest.eigs`, 600 runs each |
-| D2 | Spikes are another way to play, not a better one: a steady player who takes them first and then meets every lunge with them wins as often, give or take 5 points, as one who takes them first and dodges, in the fourth and in the seventh pool | `tools/playtest.eigs --pilot spiky --parts spikes,on`, 1,600 runs each |
-| E | The brain plays better than the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth at least 30% more than those of the steady script over the five waters, at the lower end of a 95% interval, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool it wins whole runs more often than even the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 200 runs in each pool |
-| F | Your line learns from you: five players of different temperament teach a line for two minutes each. Take the one who catches the most grazers and the one who catches the fewest: their lines differ the same way, by at least a third as much. The same holds for tails bitten and for dashes. And no line is bitten more than 0.3 times a minute more often than one that was taught nothing | `tools/lessons.eigs --times 24` |
-| F2 | Your line does as you do, after as much play as a run takes: five players of different temperament teach a line for five minutes each. Of the grazers near them and of the tails within their reach, each line takes a share within 25 points of its teacher's. In grazers, tails and dashes a minute the lines of whoever does it most and of whoever does it least differ the same way, by at least half as much. And no line is bitten more than 0.3 times a minute more often than one that was taught nothing | `tools/lessons.eigs --times 48 --secs 75` |
-| F3 | Your daughters do as you do in the run you swim: eight kinds of player, each with a line that has seen one run of theirs, in the first and the fourth pool. Of the grazers near them and of the tails within their reach the daughters take a share within 15 points of the player's. They dash for more than 80 of 100 meals beside a player who dashes for more than half of them, and for fewer than 10 beside everybody else | `tools/lessons.eigs --beside 1`, 200 runs each |
-| G | Your daughter is as good a second life as the trained mind itself, whatever your manners are: eight kinds of player in the first, the fourth and the seventh pool win at most 5 points less often with daughters who learn from them than with daughters who have all that was bred, in each of the 24 cases, and at most 1 point less often in the mean | `tools/playtest.eigs --kin taught` and `--kin on`, 2,000 runs each |
+| A | A better player gets further: in the seventh pool each step from novice to casual to steady to expert wins at least 10 points more often. And every pool is harder than the last: casual and steady players win at least 5 points less often in the fourth than in the first and in the seventh than in the fourth, an expert at least 5 points less often in the thirteenth than in the seventh | `tools/playtest.eigs`, 600 runs each |
+| B | There is a pool for everybody: in the gentle one somebody who never dashes and never bites wins at least 70 of 100, and in the first one a casual player does | the same, each dividing when they like |
+| C | When to divide is a choice: over casual, steady and expert players in the fourth and the seventh pool, whoever waits until full (`--split 101`) wins at least 5 points more often, and whoever divides as soon as possible needs at least a tenth less time for a win | the same |
+| D | No card is a trap and none is a must: a steady player who always takes one certain part first and the others in the usual order wins at most 10 points less often and at most 10 points more often than with the usual order, in the fourth and in the seventh pool | `tools/playtest.eigs --parts jaw,on`, 1,600 runs each |
+| E | Every part is worth having: in the fourth pool a steady player who grows only that one wins more often than one who grows none, or, for the spikes, one who meets lunges with them does; and none gains more than four times what the middle one gains | `tools/playtest.eigs --parts jaw`, 1,600 runs each |
+| F | Bad habits do not pay: whoever dashes whenever they can wins less than half as often as a steady player in the fourth pool, and of those who only graze fewer than 10 in 100 win the first pool and fewer than 5 the fourth. Spikes are another way to play and not a better one: whoever takes them first and meets every lunge with them wins as often, give or take 8 points, as whoever takes them first and dodges, in the fourth and in the seventh pool | `tools/playtest.eigs`, 600 runs each; `--pilot spiky --parts spikes,on`, 1,600 |
+| G | The brain plays better than the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth at least 30% more than those of the steady script over the five waters, at the lower end of a 95% interval, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool it wins whole runs more often than even the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 400 runs in each pool |
+| H | Your daughters do as you do: eight kinds of player, each with a line that has seen one run of theirs, in the first and the fourth pool. Of the grazers near them and of the tails within their reach the daughters take a share within 15 points of the player's. They dash for more than 80 of 100 meals beside a player who dashes for more than half of them, and for fewer than 10 beside everybody else | `tools/lessons.eigs --beside 1`, 200 runs each |
+| I | She swims with you, feeds you, and no manner is a trap: beside each of the eight, in the first, the fourth and the seventh pool, she is in the picture at least 55 hundredths of the time, and whoever goes on as her has between 35 and 60 in the bar in the mean. Of the seven who do more than graze none wins more than 15 points less often than with daughters who have all that was bred | `tools/playtest.eigs --kin taught` and `--kin on`, 2,000 runs each |
+| J | What the game says can be read: in the first run of a novice, a casual and a steady player, from the first sentence on, at least three sentences of four are up for as long as it takes to read them, or have been obeyed before | `tools/hints.eigs`, 6 runs each |
 
 ## 11. What was left out, and why
 

@@ -1,6 +1,8 @@
 # test-writes: All tools ran
 # test-with: start
 # test-with: answers
+# test-with: beside
+# test-with: wishes
 # test-with: program
 # The tools in tools/ are started by hand, so a change of the game could break
 # one and nobody would notice. This starts each as small as it goes and looks
@@ -61,6 +63,16 @@ define count_bites() as:
     local in_waters is [[num of v for v in (column of ["bites.csv", f"bitten_{w + 1}"])] for w in range of WATERS_THERE]
     for i in range of (len of bites):
         assert of [bites[i] == (sum of [w[i] for w in in_waters]) and bites[i] >= lives[i] - 1, f"run {i}: {bites[i]} bites in {lives[i]} lives, water by water {[w[i] for w in in_waters]}"]
+    # whoever goes on as a daughter has what she had and carried: no more than three
+    # quarters of a bar
+    local heirs is [[num of b for b in (split of [v, " "]) if b != ""] for v in (column of ["bites.csv", "heirs"])]
+    for i in range of (len of heirs):
+        assert of [(len of heirs[i]) == lives[i] - 1 and (len of [b for b in heirs[i] if b < 1 or b > 75]) == 0, f"run {i}: a bar for each daughter who took over in {lives[i]} lives ({heirs[i]})"]
+    assert of [(sum of [num of v for v in (column of ["bites.csv", "gifts"])]) > 0, "somebody was fed by a daughter"]
+    local born is [num of v for v in (column of ["bites.csv", "daughters"])]
+    local seen is [num of v for v in (column of ["bites.csv", "kin_seen"])]
+    seen is [seen[i] for i in range of (len of seen) if born[i] > 0]
+    assert of [(len of seen) > 0 and (min of seen) > 20 and (max of seen) < 100, f"a daughter is often in the picture, but not always ({seen})"]
 
 # the parts that are grown are those that were asked for
 define grown(how) as:
@@ -89,6 +101,12 @@ define have_daughters() as:
         usual is with_kin of [q[0], []]
         assert of [usual == (with_kin of [q[0], ["--kin", q[1]]]), f"{q[0]} plays with --kin {q[1]}"]
         assert of [usual != (with_kin of [q[0], ["--kin", q[2]]]), f"which is not the same as --kin {q[2]}"]
+    # in the last of these each daughter was gone at once
+    for what in ["gifts", "kin_bites"]:
+        assert of [(sum of [num of v for v in (column of ["kin.csv", what])]) == 0, f"without daughters there are no {what}"]
+    assert of [(sum of [num of v for v in (column of ["kin.csv", "bites"])]) > 0, "though soft tails were bitten"]
+    with_kin of ["mind", []]
+    assert of [(sum of [num of v for v in (column of ["kin.csv", "kin_bites"])]) > 0, "and with them some are theirs"]
 
 # two of the scripts never dash. Their daughters do, in a lane, and that is counted
 # for them and not for the player
@@ -104,19 +122,21 @@ define tell_apart() as:
         hers is dashes_of of ["daughters", name]
         assert of [yours == 0 and hers > 0, f"beside a {name} player: {yours} dashes of the player, {hers} of the daughters"]
 
-# The table of wishes is measured alone and beside somebody: not the same numbers,
-# and somebody whose wishes are fixed learns nothing from the player.
-define wishes_by(rest) as:
-    local command is ["lessons", "--takes", "1", "--secs", "20", "--times", "1", "--out", "wishes.csv"]
-    for q in rest:
-        append of [command, q]
-    assert of [contains of [said_by of (command), "tails in reach, she dashes at her food"], "the table is told"]
-    return [column of ["wishes.csv", "teacher"], column of ["wishes.csv", "ticks"]]
+# The table of wishes is measured alone, from the first tick on, and beside somebody,
+# from the first daughter on. Returns the wishes and for each the share of the time
+# in which somebody had it.
+define wishes_by(beside, secs) as:
+    said is said_by of (["lessons", "--takes", "1", "--beside", beside, "--secs", secs, "--times", "1", "--out", "wishes.csv"])
+    assert of [contains of [said, "tails in reach, she dashes at her food"], "the table is told"]
+    # in each of the first four waters
+    local all_ is 4 * 60 * (num of secs)
+    return [join of [column of ["wishes.csv", "teacher"], " "], [(num of v) / all_ for v in (column of ["wishes.csv", "ticks"])]]
 define measure_wishes() as:
-    local alone is wishes_by of ([])
-    local beside is wishes_by of (["--beside", "1"])
-    assert of [(join of [alone[0], " "]) == (join of [beside[0], " "]) and (len of alone[0]) > 20, "both for every strength of every wish"]
-    assert of [(join of [alone[1], " "]) != (join of [beside[1], " "]), "but not in the same way"]
+    local alone is wishes_by of ["0", "6"]
+    local beside is wishes_by of ["1", "30"]
+    assert of [alone[0] == beside[0] and (len of alone[1]) > 20, "both for every strength of every wish"]
+    assert of [(min of alone[1]) > 0.9, f"alone she swims from the first tick on ({min of alone[1]} of the time)"]
+    assert of [(min of beside[1]) > 0.0 and (max of beside[1]) < 0.5, f"and beside somebody only once she is born ({min of beside[1]} to {max of beside[1]})"]
 
 # two players are compared in the same pools, and a mind in a file is flown like
 # the one that ships
@@ -180,7 +200,7 @@ define reads_its_options() as:
 
 # what is asked for on the command line, or all of it. Each part is enrolled at the
 # top of this file, and a name that is none is no reason to say that all is well.
-PARTS_OF is [["start", [they_start]], ["answers", [count_bites, grow_parts, have_daughters, tell_apart, measure_wishes, compare_players]], ["program", [needs_its_folder, reads_its_options]]]
+PARTS_OF is [["start", [they_start]], ["answers", [count_bites, grow_parts, have_daughters, compare_players]], ["beside", [tell_apart]], ["wishes", [measure_wishes]], ["program", [needs_its_folder, reads_its_options]]]
 print of "=== Tools ==="
 words is args of null
 for word in words:

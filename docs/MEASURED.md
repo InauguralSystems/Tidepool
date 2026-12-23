@@ -2,13 +2,13 @@
 
 **All of this was counted with the rules before the bar had quarters** (up to commit
 `9d904c1`): two parts for whoever divided full, a daughter who kept everything she
-ate, and other prices. The claims will be written anew for the rules of today and
-counted on pools that nobody has used.
+ate, and other prices. The claims have been written anew for the rules of today, with
+other letters (section 10 of [DESIGN.md](DESIGN.md)), and will be counted on pools that
+nobody has used. The letters below are the old ones.
 
-The claims are in section 10 of [DESIGN.md](DESIGN.md). Each was written down
-before it was measured, and measured on pools that nobody had used to choose a
-number. Four of them failed in one part. They stand there as they were, and what
-replaced them was written down and measured in the same way.
+Each claim was written down before it was measured, and measured on pools that nobody
+had used to choose a number. Four of them failed in one part, and what replaced them
+was written down and measured in the same way.
 
 | Claim | Result |
 |---|---|

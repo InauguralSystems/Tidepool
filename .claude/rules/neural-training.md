@@ -55,11 +55,14 @@ paths:
   `tools/lessons.eigs --takes 1`; `test_habits.eigs` fails when the two do not
   belong together. It also learns whether to dash at a meal, how full to be when
   dividing, and what to grow.
-- **She is as good a second life whatever your manners are**: what she does not hunt
-  she wants more green for (`GREEN_MORE`, `BLOOM_MORE`). Changed one of them, the
-  table or the mind? Then compare `tools/playtest.eigs --kin taught` with `--kin on`
-  for the gentle and the casual script in the fourth pool, and measure the table
-  again: she eats differently now. `--beside 1` shows what she does in whole runs.
+- **She feeds you whatever your manners are**: what she does not hunt she wants more
+  green for (`GREEN_MORE`, `BLOOM_MORE`), so the bar you go on with after a death is as
+  full. Her other manners are worth something: a daughter who bites tails keeps the
+  hunters off you. Changed one of them, the table or the mind? Then compare
+  `tools/playtest.eigs --kin taught` with `--kin on` for the gentle and the casual
+  script in the fourth pool (the columns `heirs`, `gifts` and `kin_bites` say what she
+  brings), and measure the table again: she eats differently now. `--beside 1` shows
+  what she does in whole runs.
 - **What nobody can teach her**: in the lane of an open mouth and in the last water
   nothing is counted and the habits are silent. "As you do" is only said when the
   same mind without them would have done something else (`_note_yours`,

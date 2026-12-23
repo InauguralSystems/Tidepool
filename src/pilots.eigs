@@ -12,7 +12,8 @@
 #   react, jitter  ticks to react to an open mouth, and their spread
 #   sees           the share of openings noticed
 #   dodge, dash    whether it leaves a lane, and may dash to do it
-#   hunt           whether it bites soft tails
+#   hunt           whether it bites soft tails: 0 never, 1 whenever it can, 2 only the
+#                  leviathan's, without which nobody wins
 #   shy            how near a hunter may come before it drifts away from it
 #   plant, prey    how much nearer than it is each kind of food seems:
 #   , meat         below 1 it is worth a detour
@@ -31,7 +32,7 @@ STEADY is _skill of [21, 6, 0.8, 1, 1, 1, 7.0, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 2
 EXPERT is _skill of [15, 3, 0.95, 1, 1, 1, 7.0, [1.0, 0.6, 0.4], 0.0, 80.0, [6, 12.0]]
 GRAZES_ONLY is _skill of [0, 0, 0.0, 0, 0, 0, 0.0, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
 # three temperaments, as good at it as STEADY
-GENTLE is _skill of [21, 6, 0.8, 1, 1, 0, 9.0, [0.4, 9.0, 1.5], 0.0, 101.0, [9, 25.0]]
+GENTLE is _skill of [21, 6, 0.8, 1, 1, 2, 9.0, [0.4, 9.0, 1.5], 0.0, 101.0, [9, 25.0]]
 FIERCE is _skill of [21, 6, 0.8, 1, 1, 1, 4.0, [4.0, 0.10, 0.15], 0.5, 80.0, [9, 25.0]]
 RECKLESS is _skill of [30, 10, 0.4, 1, 1, 1, 0.0, [1.5, 0.15, 0.3], 0.9, 60.0, [12, 35.0]]
 # two habits that must not pay better than playing well: to dash whenever you
@@ -194,7 +195,7 @@ define _script_wishes(game, c, mind) as:
                     if k.dash == 1 and aside < th.r + 0.8 and aside > 0.0 - th.r - 0.8 and dist < lane[2] + 1.0 and (can_dash of c) == 1:
                         c.dash is 1
                     return null
-        elif th.state == TIRED and k.hunt == 1:
+        elif th.state == TIRED and (k.hunt == 1 or (k.hunt == 2 and th.kind == LEVIATHAN)):
             local tail is th.links[(len of th.links) - 1]
             local tx is torus_delta of [c.px, tail[0], WORLD_W]
             local ty is torus_delta of [c.py, tail[1], WORLD_H]
