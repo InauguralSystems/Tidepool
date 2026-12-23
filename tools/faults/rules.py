@@ -10,6 +10,7 @@ RUNS = '"$EIGENSCRIPT" test_runs.eigs'
 RULES = '"$EIGENSCRIPT" test_rules.eigs'
 WHOLE = '"$EIGENSCRIPT" test_whole_runs.eigs --depth 0'
 DEEP = '"$EIGENSCRIPT" test_whole_runs.eigs --depth 6'
+DESIGN = '"$EIGENSCRIPT" test_design.eigs'
 
 FOOD = "src/food.eigs"
 HUNTERS = "src/hunters.eigs"
@@ -197,4 +198,9 @@ FAULTS = [
     ('somebody that lies in wait opens during the crossing', HUNTERS, '    if game.sweep != null:\n        return 0\n    for q in game.hunters:\n        if q.id != h.id', '    for q in game.hunters:\n        if q.id != h.id', RULES),
     ('the leviathan has forgotten which cell it was', HUNTERS, '        way is _first_way of game.champion\n', '        way is 0\n', RULES),
     ('any part of the champion counts as much as a double one', HUNTERS, '            if champion[WAY_PARTS[i]] > champion[WAY_PARTS[way]]:\n', '            if champion[WAY_PARTS[i]] > 0:\n', RULES),
+    ("a scripted player fails in a pool with a high number", "src/pilots.eigs", "((abs of seed) % 2147483648 * 7919 + 13) % 2147483648", "seed * 7919 + 13", RUNS),
+    ("the README has kept an old price", "README.md", "a bite costs a quarter of it", "a bite costs a third of it", DESIGN),
+    ("the README has kept an old bar", "README.md", "once three of the four quarters", "once two of the three thirds", DESIGN),
+    ("the design has kept an old number", "docs/DESIGN.md", "| `BITE_COST` | 25.0 |", "| `BITE_COST` | 34.0 |", DESIGN),
+    ("the design names a test that is gone", "docs/DESIGN.md", "`test_guide`", "`test_guides`", DESIGN),
 ]

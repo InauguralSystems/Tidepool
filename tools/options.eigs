@@ -7,7 +7,7 @@
 # what was given. Where the usual value is a number, a whole number is wanted.
 # Anything that cannot be read ends the program with 2, and so does a count of
 # none: a tool that has done nothing must not look like one that is content.
-HOW_MANY is ["procs", "runs", "pools", "pairs", "steps", "secs", "times", "ticks"]
+HOW_MANY is ["procs", "runs", "pools", "pairs", "litters", "secs", "times", "ticks"]
 define read_options(argv, o, program) as:
     local i is 0
     loop while i < (len of argv):

@@ -1,10 +1,10 @@
-# Is the mind as good as a player who knows how to play?
+# Does the mind play better than the best of the scripts?
 #
 #   eigenscript eval_policy.eigs
 #   eigenscript eval_policy.eigs --minds a.txt,b.txt,c.txt --pools 100
 #
 #   --minds F,F    minds to judge                    (assets/minds/mind.txt)
-#   --against P    the script to judge them by, from SKILLS       (steady)
+#   --against P    the script to judge them by, from SKILLS       (expert)
 #   --pools N      pools for each of the five waters                 (400)
 #   --first N      number of the first pool. Training uses numbers above
 #                  1,000,000, so stay below that                  (500001)
@@ -17,21 +17,21 @@
 # its life was worth is counted as in training (src/lives.eigs): mostly time
 # alive with a full bar, and every water risen.
 #
-# A mind passes if over the five waters its lives are worth at least 30% more than
-# the script's at the lower end of a 95% interval, no more than 5% less in any one
-# water, and if it bites at least one tail a minute: one that hides may live long,
-# but it does not play. (In the last water both live nearly as well as one can.)
+# A mind passes if over the five waters its lives are worth more than the script's,
+# with the whole 95% interval of the difference above nothing, no more than 5% less in
+# any one water, and if it bites at least one tail a minute: one that hides may live
+# long, but it does not play. (In the last water both live nearly as well as one can.)
 # The program ends with 1 if a mind does not pass.
 load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
 load_file of "tools/run_stats.eigs"
 
-ALL_LEAST is 30.0
+ALL_LEAST is 0.0
 ONE_LEAST is -5.0
 TAILS_LEAST is 1.0
 
 define options(argv) as:
-    local o is read_options of [argv, {"minds": "assets/minds/mind.txt", "against": "steady", "pools": 400, "first": 500001, "secs": 120, "procs": 4, "out": "", "work": -1}, "eval_policy"]
+    local o is read_options of [argv, {"minds": "assets/minds/mind.txt", "against": "expert", "pools": 400, "first": 500001, "secs": 120, "procs": 4, "out": "", "work": -1}, "eval_policy"]
     if not (has_key of [SKILLS, o.against]):
         print of f"eval_policy: no pilot is called {o.against}; there are {join of [keys of SKILLS, ", "]}"
         exit of 2
@@ -148,10 +148,10 @@ define judge(o, rows) as:
             print of (line + (_pad of [percent of (total), 10, true]) + (_pad of [f"{percent of (total - off)} .. {percent of (total + off)}", 18, true]) + alive + tails)
             # asked this way round, a number that could not be had never passes
             local verdict is "does NOT pass"
-            if total - off >= ALL_LEAST and worst >= ONE_LEAST and rate >= TAILS_LEAST:
+            if total - off > ALL_LEAST and worst >= ONE_LEAST and rate >= TAILS_LEAST:
                 verdict is "passes"
                 passed is passed + 1
-            print of f"  {verdict}: at least {percent of ALL_LEAST} over all waters, {percent of ONE_LEAST} in each, {TAILS_LEAST} tails a minute"
+            print of f"  {verdict}: the interval above {percent of ALL_LEAST}, each water above {percent of ONE_LEAST}, {TAILS_LEAST} tails a minute"
     return passed == (len of names)
 
 o is options of (args of null)

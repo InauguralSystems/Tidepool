@@ -265,12 +265,13 @@ It is bred, not taught. `train.eigs` begins with a mind that knows nothing, not
 even that green is food. It changes the numbers at random, lets both versions
 live in the same pools, and moves towards the better one. First come some six
 thousand short lives, in which it finds out what is food, what bites and what a
-soft tail is for; then four thousand of four minutes each, in which it learns
-what it is worth to come through several waters and to beat the leviathan. What a
-life is worth is mostly time spent alive with a full bar, plus every water risen
-and the win. The dead hold nothing, so it never pays to die rich. Two numbers are
-set by hand, because they mean nothing to a cell that lives alone: a daughter
-gives way to you, and she wants to be near you.
+soft tail is for. Three litters do that, each on its own, and only the best goes on;
+one in four never sees the point of a tail. Then come four thousand lives of four
+minutes each, in which it learns what it is worth to come through several waters and
+to beat the leviathan. What a life is worth is mostly time spent alive with a full
+bar, plus every water risen and the win. The dead hold nothing, so it never pays to
+die rich. Two numbers are set by hand, because they mean nothing to a cell that lives
+alone: a daughter gives way to you, and she wants to be near you.
 
 "Watch the brain swim" puts the trained mind in your place. The petals round it
 are what it feels in each of the sixteen directions: green pulls it, red scares
@@ -379,8 +380,10 @@ here before it is counted, on pools that were never used for choosing a number, 
 rules and did not hold. The pools count from 1, so the fourth is `--depth 3`. Unless
 it says otherwise everybody takes parts in the same order, divides as soon as
 possible (`--split 75`) and swims with daughters who learn from them, so that the
-scripts differ in nothing but skill. "More often" means that the whole 95% interval of
-the difference lies above zero.
+scripts differ in nothing but skill. How the words are judged: "more often" and "worth
+more" mean that the whole 95% interval of the difference, taken pool by pool, lies above
+zero; "at least 5 points" that the difference is 5 or more, and its interval on the
+right side of zero; "at most 10 points" that the whole interval lies within them.
 
 | | Claim | Measured with |
 |---|---|---|
@@ -390,7 +393,7 @@ the difference lies above zero.
 | D | No card is a trap and none is a must: a steady player who always takes one certain part first and the others in the usual order wins at most 10 points less often and at most 10 points more often than with the usual order, in the fourth and in the seventh pool | `tools/playtest.eigs --parts jaw,on`, 1,600 runs each |
 | E | Every part is worth having: in the fourth pool a steady player who grows only that one wins more often than one who grows none, or, for the spikes, one who meets lunges with them does; and none gains more than four times what the middle one gains | `tools/playtest.eigs --parts jaw`, 1,600 runs each |
 | F | Bad habits do not pay: whoever dashes whenever they can wins less than half as often as a steady player in the fourth pool, and of those who only graze fewer than 10 in 100 win the first pool and fewer than 5 the fourth. Spikes are another way to play and not a better one: whoever takes them first and meets every lunge with them wins as often, give or take 8 points, as whoever takes them first and dodges, in the fourth and in the seventh pool | `tools/playtest.eigs`, 600 runs each; `--pilot spiky --parts spikes,on`, 1,600 |
-| G | The brain plays better than the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth at least 30% more than those of the steady script over the five waters, at the lower end of a 95% interval, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool it wins whole runs more often than even the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 400 runs in each pool |
+| G | The brain plays better than the best of the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth more than those of the expert script over the five waters, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool together it wins whole runs more often than the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 400 runs in each pool |
 | H | Your daughters do as you do: eight kinds of player, each with a line that has seen one run of theirs, in the first and the fourth pool. Of the grazers near them and of the tails within their reach the daughters take a share within 15 points of the player's. They dash for more than 80 of 100 meals beside a player who dashes for more than half of them, and for fewer than 10 beside everybody else | `tools/lessons.eigs --beside 1`, 200 runs each |
 | I | She swims with you, feeds you, and no manner is a trap: beside each of the eight, in the first, the fourth and the seventh pool, she is in the picture at least 55 hundredths of the time, and whoever goes on as her has between 35 and 60 in the bar in the mean. Of the seven who do more than graze none wins more than 15 points less often than with daughters who have all that was bred | `tools/playtest.eigs --kin taught` and `--kin on`, 2,000 runs each |
 | J | What the game says can be read: in the first run of a novice, a casual and a steady player, from the first sentence on, at least three sentences of four are up for as long as it takes to read them, or have been obeyed before | `tools/hints.eigs`, 6 runs each |

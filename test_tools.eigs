@@ -4,6 +4,8 @@
 # test-with: beside
 # test-with: wishes
 # test-with: program
+# test-with: judge
+# test-with: trainer
 # The tools in tools/ are started by hand, so a change of the game could break
 # one and nobody would notice. This starts each as small as it goes and looks
 # for words that only a finished run prints. What they measure is not judged,
@@ -12,7 +14,7 @@
 # what to start, and words from its last lines
 TRIES is [[["playtest", "--pilot", "steady", "--runs", "2", "--secs", "4", "--procs", "2", "--out", "a.csv"], "(2 runs in"], [["what_if", "BAR_DRAIN is 50.0", "--", "tools/playtest.eigs", "--pilot", "steady", "--runs", "2", "--secs", "4"], "hunger 2"], [["compare_runs", "a.csv", "a.csv"], "2 games on the same seeds"], [["same_runs", "--secs", "4"], "pool 8 depth 9: 240 ticks"], [["dodge_window", "--kind", "snapper"], "\n       snapper"], [["lessons", "--secs", "2", "--times", "1"], "\nsteady "], [["hints", "--runs", "1", "--secs", "20"], "\nread or done: "], [["cost", "--ticks", "20"], "\nwater 5 "], [["sounds", "wavs", "bite"], "1 sounds in wavs"], [["bake_art", "icon_dash"], "1 pictures in"]]
 # not started here, and why
-ELSEWHERE is {"gfx_oracle": "make gfx-oracle", "gameplay_shot": "make gfx-oracle", "moments": "needs a window; test_screens draws the same moments", "moments_draw": "test_screens", "gfx_layout": "test_screens", "gfx_cost": "test_screens", "look": "test_screens, test_hands, test_watch", "stage": "test_rules", "hands": "test_app", "reader": "test_guide, test_reading", "promises": "test_runs", "run_stats": "test_run_stats", "options": "part of the tools above", "gfx_png": "part of bake_art", "gfx_paint": "part of bake_art"}
+ELSEWHERE is {"gfx_oracle": "make gfx-oracle", "gameplay_shot": "make gfx-oracle", "moments": "needs a window; test_screens draws the same moments", "moments_draw": "test_screens", "gfx_layout": "test_screens", "gfx_cost": "test_screens", "look": "test_screens, test_hands, test_watch", "stage": "test_rules", "hands": "test_app", "reader": "test_guide, test_reading", "promises": "test_runs", "run_stats": "test_run_stats", "options": "part of the tools above", "evolve": "test_evolve", "gfx_png": "part of bake_art", "gfx_paint": "part of bake_art"}
 
 WATERS_THERE is 5
 
@@ -198,9 +200,63 @@ define reads_its_options() as:
         assert of [r[0] == 2 and (starts_with of [r[1], "tidepool: "]), f"{words} is refused ({r[0]}, {r[1]})"]
     print of "  the command line: ok"
 
+# The judge of the minds: the one that was bred is better than a script that never
+# dashes, the one that knows nothing is not, and the exit code says the same.
+define judge_minds() as:
+    define judged(words) as:
+        local command is [exe_path of null, "eval_policy.eigs"]
+        for word in words:
+            append of [command, word]
+        return exec_capture of (command)
+    local bred is "assets/minds/mind.txt"
+    local how is "--against novice --pools 4 --secs 40 --procs 2"
+    local r is judged of (split of [f"--minds {bred} {how}", " "])
+    assert of [r[0] == 0 and (index_of of [r[1], "\n  passes: "]) >= 0, f"the bred mind is better than a novice ({r[0]}, {r[1]})"]
+    r is judged of (split of [f"--minds {bred},assets/minds/mind_0.txt {how}", " "])
+    assert of [r[0] == 1 and (index_of of [r[1], "\n  passes: "]) >= 0 and (index_of of [r[1], "\n  does NOT pass: "]) > (index_of of [r[1], "mind_0.txt"]), f"the newborn is not, and one good mind of two is not enough ({r[0]}, {r[1]})"]
+    for q in ["--against nobody", "--pools 1", "--minds nowhere.txt"]:
+        r is judged of (split of [q, " "])
+        assert of [r[0] == 2 and (starts_with of [r[1], "eval_policy: "]), f"{q} is refused ({r[0]}, {r[1]})"]
+
+# The trainer, with a few real steps and real workers: several litters begin, the one
+# whose lives were worth most goes on, its ages are kept, and a mind that has been
+# bred can go on as well.
+define breed_minds() as:
+    define trained(line) as:
+        local command is [exe_path of null, "train.eigs"]
+        for word in (split of [line, " "]):
+            append of [command, word]
+        return exec_capture of (command)
+    mkdir of "ages"
+    local best is 0
+    local seed is 0
+    # where the first litter is the best one, a trainer that always takes it looks right
+    loop while best == 0:
+        seed is seed + 1
+        assert of [seed < 9, "in eight breedings another litter is the best at least once"]
+        local r is trained of f"--litters 3 --steps 2 --later 1 --pairs 4 --procs 2 --secs 4 --seed {seed} --out bred.txt --log bred.csv --keep ages"
+        assert of [r[0] == 0 and (index_of of [r[1], "7 steps, 56 lives: the mind in bred.txt has seen 24\n"]) >= 0, f"a mind is bred ({r[0]}, {r[1]})"]
+        local rows is [split of [l, ","] for l in (split of [trim of (read_text of "bred.csv"), "\n"])]
+        assert of [(len of rows) == 8, "the diary has a line for every step"]
+        local worth is [(num of rows[2 * k + 1][3]) + (num of rows[2 * k + 2][3]) for k in range of 3]
+        for k in [1, 2]:
+            if worth[k] > worth[best]:
+                best is k
+        assert of [(num of rows[7][0]) == best + 1 and (num of rows[7][1]) == 3, f"litter {best + 1} goes on ({worth}, {rows[7]})"]
+    assert of [(read_text of "ages/mind_0.txt") == (read_text of "assets/minds/mind_0.txt"), "it began with the mind that knows nothing"]
+    # a mind's file: how many lives it has seen, and its numbers
+    local ages is [split of [read_text of f, " lives\n"] for f in ["ages/mind_0.txt", "ages/mind_1.txt", "bred.txt"]]
+    assert of [([q[0] for q in ages]) == ["0", "8", "24"] and ages[0][1] != ages[1][1] and ages[1][1] != ages[2][1], "and its numbers move from step to step"]
+    assert of [not (file_exists of "bred.txt.now"), "nothing is left lying about"]
+    r is trained of "--from bred.txt --steps 0 --later 1 --pairs 4 --procs 2 --secs 1 --out more.txt"
+    assert of [r[0] == 0 and (index_of of [r[1], "1 steps, 8 lives: the mind in more.txt has seen 32\n"]) >= 0, f"a bred mind goes on ({r[0]}, {r[1]})"]
+    for q in ["--steps 5", "--out x.txt --steps 0 --later 0", "--out x.txt --later -1", "--out x.txt --litters 0"]:
+        r is trained of q
+        assert of [r[0] == 2 and (starts_with of [r[1], "train: "]), f"{q} is refused ({r[0]}, {r[1]})"]
+
 # what is asked for on the command line, or all of it. Each part is enrolled at the
 # top of this file, and a name that is none is no reason to say that all is well.
-PARTS_OF is [["start", [they_start]], ["answers", [count_bites, grow_parts, have_daughters, compare_players]], ["beside", [tell_apart]], ["wishes", [measure_wishes]], ["program", [needs_its_folder, reads_its_options]]]
+PARTS_OF is [["start", [they_start]], ["answers", [count_bites, grow_parts, have_daughters, compare_players]], ["beside", [tell_apart]], ["wishes", [measure_wishes]], ["program", [needs_its_folder, reads_its_options]], ["judge", [judge_minds]], ["trainer", [breed_minds]]]
 print of "=== Tools ==="
 words is args of null
 for word in words:

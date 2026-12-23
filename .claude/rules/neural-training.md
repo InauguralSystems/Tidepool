@@ -27,16 +27,19 @@ paths:
   change and its mirror image live in the same pool, move towards what lived
   better. No replay buffer, no gradient through the game, no reward shaping. Two
   schools: many short lives with large changes, then fewer long ones with small
-  changes. Workers are programs of their own; the numbers of a pool are above
-  1,000,000.
+  changes. Three litters go to the first, and the one whose last lives were worth
+  most goes to the second. Workers are programs of their own; the numbers of a pool
+  are above 1,000,000. The arithmetic is in `tools/evolve.eigs`, and `test_evolve`
+  lets it climb a hill whose top is known.
 - **What decides whether a breeding succeeds is one number**: whether the mind
   finds out that a tired hunter's tail is worth biting. Without it, it neither
   gets out of a water quickly nor beats the leviathan. Half of the breedings
   missed it until three things came together: the two numbers for tails change by
   larger steps (`TAIL_STRIDE`, which does most of it), only the order of the gains
-  counts (`ranked`), and the last water gets two lives of six (`water_of`). Change
-  one of them and breed at least a dozen seeds before you believe the result;
-  `docs/MEASURED.md` has the table.
+  counts (`ranked`), and the last water gets two lives of six (`water_of`). One litter
+  in four still leaves the first school weak, and those that do stay weak: that is
+  what the other litters are for. Change one of these things and breed at least a
+  dozen seeds before you believe the result; `docs/MEASURED.md` has the tables.
 - **What a life is worth** (`src/lives.eigs`) is one definition for the trainer
   and the evaluation. The dead hold nothing, so it never pays to die rich
   (#88). Change it and every earlier number is void: say so where you publish
@@ -63,8 +66,9 @@ paths:
   script in the fourth pool (the columns `heirs`, `gifts` and `kin_bites` say what she
   brings), and measure the table again: she eats differently now. `--beside 1` shows
   what she does in whole runs.
-- **What nobody can teach her**: in the lane of an open mouth and in the last water
-  nothing is counted and the habits are silent. "As you do" is only said when the
+- **What nobody can teach her**: in the lane of an open mouth nothing is counted and
+  the habits are silent. In the gentle pool she bites the leviathan's tail even if you
+  never showed her how. "As you do" is only said when the
   same mind without them would have done something else (`_note_yours`,
   `deeds_of_yours`).
 - **Which daughters a script plays with** matters for a number. They learn from it,
@@ -81,7 +85,7 @@ EIG=../EigenScript/src/eigenscript
 $EIG train.eigs --seed 1 --out mind.txt --log curve.csv --keep DIR
 $EIG train.eigs --from mind.txt --steps 0 --later 40 --out more.txt   # go on from a mind
 $EIG eval_policy.eigs --minds a.txt,b.txt,c.txt     # judge several at once
-$EIG eval_policy.eigs --minds a.txt --against expert --pools 100
+$EIG eval_policy.eigs --minds a.txt --against steady --pools 100   # another yardstick
 $EIG tools/lessons.eigs                             # does a line learn from its player?
 $EIG tools/lessons.eigs --beside 1 --depth 3        # what do daughters do beside you, in whole runs?
 $EIG tools/lessons.eigs --takes 1 --times 96        # what a mind takes at each strength of a wish

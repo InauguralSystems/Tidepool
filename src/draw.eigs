@@ -5,8 +5,8 @@
 # a framebuffer that --render-probe can inspect without a window.
 #
 #   - PLAY mode (default): each draw_* recorder calls the matching gfx_*
-#     builtin directly. Behaviour is identical to calling gfx_* — the args are
-#     passed straight through — so the on-screen result is unchanged.
+#     builtin directly, with the same arguments. Only `draw_fade` and a picture
+#     larger than the runtime paints change them.
 #   - RECORD mode: recorders capture each draw as {"op": name, "a": args} into
 #     a list instead of touching SDL, so a frame's drawing can be built and
 #     inspected with NO window. That makes the renderer headless-testable.
@@ -18,7 +18,7 @@
 # State lives in a holder dict so the recorders mutate shared dict fields
 # (always visible across modules) rather than reassigning a module global.
 
-_draw is {"rec": 0, "ops": [], "polygons": true, "cut": 0, "fade": 1.0}
+_draw is {"rec": 0, "ops": [], "cut": 0, "fade": 1.0}
 
 # Everything drawn from now on is this strong, 1.0 for as it is: what is written
 # over the pool steps back while a mouth is open behind it. Letters have no
@@ -57,14 +57,6 @@ define draw_ops() as:
 define draw_op_count() as:
     return len of _draw.ops
 
-# How many captured ops are of a given primitive (e.g. "circle", "text").
-define draw_count_of(name) as:
-    local c is 0
-    for o in _draw.ops:
-        if o.op == name:
-            c is c + 1
-    return c
-
 # Note where something of the game is on screen: ["cell", x, y, r, ...]. It
 # paints nothing. Tests read the notes to check that what is drawn is where,
 # and as big as, the simulation says.
@@ -101,12 +93,6 @@ define draw_image(args) as:
     else:
         gfx_image_draw of a
 
-define draw_clear(args) as:
-    if _draw.rec == 1:
-        append of [_draw.ops, {"op": "clear", "a": args}]
-    else:
-        gfx_clear of args
-
 define draw_circle(args) as:
     local a is args
     if _draw.fade < 1.0:
@@ -115,66 +101,6 @@ define draw_circle(args) as:
         append of [_draw.ops, {"op": "circle", "a": a}]
     else:
         gfx_circle of a
-
-# The boxes that fill a polygon a pixel row at a time: [x, y, width] for each
-# run between two crossings of the row's middle (even-odd rule).
-define polygon_rows(pts) as:
-    local n is len of pts
-    local out is []
-    if n < 3:
-        return out
-    local top is pts[0][1]
-    local bottom is top
-    for p in pts:
-        top is min of [top, p[1]]
-        bottom is max of [bottom, p[1]]
-    local y is ceil of (top - 0.5)
-    loop while y + 0.5 < bottom:
-        local cross is []
-        local a is pts[n - 1]
-        for b in pts:
-            if (a[1] <= y + 0.5) != (b[1] <= y + 0.5):
-                append of [cross, a[0] + (y + 0.5 - a[1]) * (b[0] - a[0]) / (b[1] - a[1])]
-            a is b
-        cross is sort of cross
-        local i is 0
-        loop while i + 1 < (len of cross):
-            local x0 is round of cross[i]
-            local x1 is round of cross[i + 1]
-            if x1 > x0:
-                append of [out, [x0, y, x1 - x0]]
-            i is i + 2
-        y is y + 1
-    return out
-
-# SDL before 2.0.18 cannot fill a polygon. Rows of boxes can: slower, the
-# same shape. The first refusal switches the whole run over.
-define _paint_polygon(args) as:
-    if _draw.polygons:
-        try:
-            gfx_polygon of args
-            return null
-        catch err:
-            if err.kind != "io" or not (contains of [err.message, "SDL_RenderGeometry unavailable"]):
-                throw of err
-            _draw.polygons is false
-    local alpha is 255
-    if (len of args) > 4:
-        alpha is args[4]
-    for row in (polygon_rows of (args[0])):
-        gfx_rect of [row[0], row[1], row[2], 1, args[1], args[2], args[3], alpha]
-
-define draw_polygon(args) as:
-    if _draw.rec == 1:
-        append of [_draw.ops, {"op": "polygon", "a": args}]
-    else:
-        _paint_polygon of args
-
-define draw_line(args) as:
-    if _draw.rec == 1:
-        append of [_draw.ops, {"op": "line", "a": args}]
-    else:
-        gfx_line of args
 
 define draw_text(args) as:
     local a is args
@@ -202,35 +128,3 @@ define draw_rrect(args) as:
         append of [_draw.ops, {"op": "rrect", "a": a}]
     else:
         gfx_rrect of a
-
-define draw_point(args) as:
-    if _draw.rec == 1:
-        append of [_draw.ops, {"op": "point", "a": args}]
-    else:
-        gfx_point of args
-
-# Replay a captured draw-list to the real gfx_* primitives — e.g. to present
-# a frame that was built in record mode (or screenshot it under Xvfb). Not
-# used on the play path, where recorders draw immediately.
-define draw_replay(ops) as:
-    for o in ops:
-        if o.op == "clear":
-            gfx_clear of o.a
-        elif o.op == "image":
-            gfx_image_draw of o.a
-        elif o.op == "blend_mode":
-            gfx_blend_mode of o.a
-        elif o.op == "circle":
-            gfx_circle of o.a
-        elif o.op == "polygon":
-            _paint_polygon of o.a
-        elif o.op == "line":
-            gfx_line of o.a
-        elif o.op == "text":
-            gfx_text of o.a
-        elif o.op == "rect":
-            gfx_rect of o.a
-        elif o.op == "rrect":
-            gfx_rrect of o.a
-        elif o.op == "point":
-            gfx_point of o.a

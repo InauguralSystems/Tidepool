@@ -1,6 +1,7 @@
 # test: All design tests passed
 # The numbers printed in docs/DESIGN.md are the ones the game uses, every test
-# and tool it names is there, and so is every constant it speaks of.
+# and tool it names is there, and so is every constant it speaks of. And the
+# README explains the bar as it is.
 print of "=== Design tests ==="
 
 define lines_of(path) as:
@@ -40,4 +41,13 @@ for line in (lines_of of "docs/DESIGN.md"):
 assert of [rows >= 20, f"the table of numbers is there ({rows} rows)"]
 assert of [named >= 12, f"and the checks are named ({named})"]
 print of f"  {rows} numbers and {named} files: ok"
+
+counted is ["no", "one", "two", "three", "four", "five", "six"]
+bites is 100.0 / (num of code["BITE_COST"])
+assert of [bites == 4.0, "a bite is a quarter of the bar (or else the README, the hints and the bar itself have to say something new)"]
+enough is counted[round of ((num of code["DIVIDE_FROM"]) / (num of code["BITE_COST"]))]
+readme is str_replace of [read_text of "README.md", "\n  ", " "]
+for said in [f"once {enough} of the four quarters of your bar are full", f"With {enough} quarters you may divide", "a bite costs a quarter of it"]:
+    assert of [contains of [readme, said], f"the README says '{said}'"]
+print of "  the README explains the bar as it is: ok"
 print of "All design tests passed"

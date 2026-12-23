@@ -102,4 +102,16 @@ assert of [(print_of_run of [21, 0]) != (print_of_run of [22, 0]), "and another 
 assert of [(print_of_run of [21, 0]) != (print_of_run of [21, 2]), "and so is another depth"]
 print of "  the same seed is the same run: ok"
 
+# a scripted player can swim in any pool, whatever its number
+define forty_throws(seed) as:
+    try:
+        local p is new_pilot of [SKILLS["steady"], seed]
+        return [roll of p for i in range of 40]
+    catch e:
+        return [0.0]
+for seed in [0, 1, 97101, 1200001, 5000000000, 9000000000000000000, -7]:
+    local thrown is forty_throws of seed
+    assert of [(len of thrown) == 40 and (min of thrown) >= 0.0 and (max of thrown) < 1.0 and (max of thrown) > 0.7 and (min of thrown) < 0.3, f"a scripted player has dice in pool {seed}"]
+print of "  scripted players have dice in every pool: ok"
+
 print of "All run tests passed"

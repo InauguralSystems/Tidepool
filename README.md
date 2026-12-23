@@ -10,7 +10,7 @@ is bigger than you. Eat until you can divide; with every division you grow, and
 what hunted you a minute ago fits into your mouth. At the bottom, five waters
 down, lives the leviathan, and there is only one way to end this: eat it.
 
-It is in the tradition of Spore's cell stage, it takes about five minutes, and
+It is in the tradition of Spore's cell stage, it takes three to five minutes, and
 the cells **learned to play it themselves**.
 
 ![Tidepool](docs/screenshot.png)
@@ -21,21 +21,22 @@ the cells **learned to play it themselves**.
 |---|---|
 | WASD, the arrows, or hold the left mouse button | swim |
 | Space or the right mouse button | dash |
-| E | divide, once two of the three pieces of your bar are full |
+| E | divide, once three of the four quarters of your bar are full |
 | Esc | pause |
 | M | sound on or off |
 
-- **One bar is everything.** It empties slowly, a bite costs a third of it, and
+- **One bar is everything.** It empties slowly, a bite costs a quarter of it, and
   when it is gone you are too. Green things fill it.
 - **Nothing bites without a warning.** An open mouth shows its lane. Swim out of
   it or dash, and the hunter that missed is tired for a moment, with its tail
   alight: bite that.
-- **Divide early or wait?** At two thirds you may divide and grow one part. Wait
-  until the bar is full and you grow two. You choose them from what you ate:
-  a lancer's jet, an eel's coil, a shark's hide.
-- **Your daughter swims with you.** She learns from the way you play. When you
-  die, you go on as her.
-- Win, and a deeper pool opens, with your last winner waiting at its bottom.
+- **Divide early or wait?** With three quarters you may divide and grow a part from
+  what you ate: a lancer's jet, an eel's coil, a shark's hide. Wait until the bar is
+  full, and the part is twice as good.
+- **Your daughter swims with you.** She learns from the way you play, and she brings
+  you food when you have little left. When you die, you go on as her.
+- Win, and a deeper pool opens. At its bottom waits the cell you won with, wearing
+  the parts you gave her.
 
 [docs/DESIGN.md](docs/DESIGN.md) says why each rule is there.
 
@@ -79,7 +80,7 @@ tests and the pictures work without any setup.
 ## Change it
 
 ```bash
-make test        # every check, side by side: a minute or two
+make test        # every check, side by side: a few minutes
 make lint        # parse-check every source
 make moments     # every kind of moment in the game on one sheet: moments.png
 make playtest    # scripted players play whole runs: who wins, who dies of what

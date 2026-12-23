@@ -18,8 +18,8 @@ a promise to close it: section 11 of the design says what was left out and why.
 | Spore Cell Stage | Tidepool today | Gap |
 |---|---|---|
 | Diet choice: Filter Mouth (herbivore), Jaw (carnivore), Proboscis (omnivore, harvested mid-stage); what you eat moves a herb↔carn meter and decides the trait card | no choice in a menu: you may grow what you ate, and the end card says grazer, hunter or both | no meter on the screen; the diet has no consequence after the run |
-| Movement parts: Flagella (15 DNA), Cilia (15, fast turns, lvl 3), Jet (25, 2× speed in bursts, lvl 2) | Fins (a tenth faster), Jet (a dash goes half again as far), Coil (dash again twice as soon) | no currency, so no price: one part for a division, two for a full bar |
-| Weapons: Spike (10, ram; spike-vs-spike cancels, spike beats jaw), Poison (15, trailing cloud, immunity to poison), Electric (25, periodic shock 5–10 s recharge, immunity, the only epic-killer) | Jaw (bites twice as hard), Spikes (face a lunge: half the damage, and it is wounded), Poison (a dash leaves a cloud that tires a hunter), Hide (bites cost a third less) | no electric part; no immunities |
+| Movement parts: Flagella (15 DNA), Cilia (15, fast turns, lvl 3), Jet (25, 2× speed in bursts, lvl 2) | Fins (faster), Jet (a dash goes further), Coil (dash again sooner, for less) | no currency, so no price: one part for every division, twice as good if the bar was full |
+| Weapons: Spike (10, ram; spike-vs-spike cancels, spike beats jaw), Poison (15, trailing cloud, immunity to poison), Electric (25, periodic shock 5–10 s recharge, immunity, the only epic-killer) | Jaw (bites harder), Spikes (face a lunge: most of the damage is gone, and the hunter is wounded), Poison (a dash leaves a cloud that tires a hunter), Hide (bites cost less) | no electric part; no immunities |
 | Sight: Beady/Stalk/Button eyes (5 DNA each); without eyes vision is a small radius, meteors still visible | none, on purpose: whatever can kill you must be readable | eyes as parts |
 | 4 size classes: prey (one-hit), peer (3 meat), predator (immune to mouths; spikes/poison/electric hurt it), epic (only electric; each epic has a named weakness) | prey (swallowed whole), hunters (bite the soft tail while they rest, two or three times), the leviathan (six times) | — |
 | Growth: ~10 levels, 5 denoted by dividers on the progress bar; each spurt zooms out — peers become prey, background giants enter play; player turns opaque at level 4 | five waters; dividing halves the world around you, what hunted you is food, the shadow from below comes up | opacity-by-tier |
@@ -29,7 +29,7 @@ a promise to close it: section 11 of the design says what was left out and why.
 | World objects: small plants, large plant flakes, seaweed with obstacles, crystals/debris/shells as barriers, bubbles, currents (ripples; with/against flow), poison clouds, sparks | green in blooms and strays, clouds, scraps, bubbles, a web of light | plants as structures, barriers, currents |
 | Health 6 HP for every cell; damage tables per part | one bar is body, health, fuel and the price of growing; it runs down by living | starvation is Tidepool-only (Spore has no hunger death) — keep |
 | Missions (top-left instructions): eat 5, collect all parts (Completist) | one sentence at a time, when it is needed, until you have done it once | — |
-| Mate call → Cell Editor (stackable parts, placement matters) | dividing → a card for each of the last three kinds you ate | placement-as-strategy; see §6 |
+| Mate call → Cell Editor (stackable parts, placement matters) | dividing → two or three cards, each a part of something you ate | placement-as-strategy; see §6 |
 | Cutscene: comet → brain → trait card → Creature Stage | the end card: who your line was, what it learned from you, what it did | a cutscene |
 | Difficulty settings alter NPC aggression | a gentle pool, and after every win a deeper one | — |
 | Scripted NPC AI | **a learned mind flies your daughters; it can be watched and compared with its younger selves; your line takes over how you hunt, dash and divide** | Tidepool's moat; Spore has nothing here |
@@ -41,7 +41,7 @@ Thrive is the other axis: simulation over arcade.
 | Thrive Microbe Stage | Tidepool today | Gap / note |
 |---|---|---|
 | Compounds: glucose (and others) → ATP; osmoregulation, movement, engulfing and organelles all cost ATP; ammonia + phosphate to reproduce | one bar: living and dashing cost some of it, dividing halves it | an energy economy with a running cost (osmoregulation) is the single mechanic that makes idling lethal — Tidepool has the arcade version of it |
-| Organelle editor on reproduce; species (yours and NPC) speciate each generation; auto-evo of NPC species | a card or two on dividing; NPC species fixed | NPC evolution across a run — Tidepool already breeds a mind; evolving NPC *bodies* is the same machinery pointed outward |
+| Organelle editor on reproduce; species (yours and NPC) speciate each generation; auto-evo of NPC species | a card on dividing; NPC species fixed, but the leviathan of the next pool is the cell you won with | NPC evolution across a run — Tidepool already breeds a mind; evolving NPC *bodies* is the same machinery pointed outward |
 | Patches/biomes map (volcanic vents …), compound clouds coloured by type | five waters, each darker, with hunters of its own | — |
 | Engulfing (G, flash blue, slower), pili puncture, toxins (E) with Oxytoxisome; membrane types change damage | what you have outgrown is swallowed whole; spikes, poison, hide | — |
 | Colonies via binding agents → multicellular | none (out of scope: Tidepool is one stage) | — |
@@ -70,9 +70,9 @@ structural check can assert:
    and its back lies in the dark. Now and then in the first three waters the
    leviathan far below, dark, but whole: its head and its eyes say that it is a
    creature.
-4. HUD: the bar with its **three thirds** and the mark from which you may
-   divide, the dash, what you may grow, your daughter, and the ladder of what
-   hunts and what is food.
+4. HUD: the bar with its **four quarters** and the sign that you may divide, the
+   dash, what you may grow, your daughter and what she carries, and the ladder of
+   what hunts and what is food.
 5. Visible hazards: the lane or the ring of an open mouth, a poison cloud.
 
 `tools/gfx_oracle.sh` asserts this on the draw list (the renderer is
@@ -155,7 +155,7 @@ is Tidepool's identity too.
 
 **Tidepool has no editor since the redesign.** Its parts were free and nearly
 without limit, so choosing them decided nothing and only stopped the game. Now
-you choose one card when you divide, two when you were full, from what you ate:
+you choose one card when you divide, from what you ate:
 each card shows your own cell wearing the part, what it does, and who carries
 it. The table below is about the editor of September; it stays because it says
 what an editor would have to have if one comes back.

@@ -11,15 +11,20 @@
 #
 #   --steps N   how often the numbers are moved in the first school   (120)
 #   --later N   and in the second                                     (80)
+#   --litters N how many begin; the best of them goes on, see below   (3)
 #   --pairs N   pairs of lives for each step                          (24)
 #   --procs N   programs that live them side by side                  (4)
 #   --secs N    how long a life may last, see SCHOOLS                 (60)
 #   --from F    begin with the numbers in this file
 #   --log F     write one line of CSV for each step
 #   --keep D    also save the mind after some of the steps in D, see KEPT_AT
+#
+# FILE.now holds the numbers that are being tried. If the program is stopped,
+# --from FILE.now goes on with them.
 
 load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
+load_file of "tools/evolve.eigs"
 
 # In the first school lives are short, so there can be many: that is enough to
 # learn what is food and what bites. In the second they are four times as long
@@ -30,6 +35,13 @@ load_file of "tools/options.eigs"
 #   water; sigma: the size of a change; rate: how far the numbers move in a step
 SCHOOLS is [{"secs": 1, "longer": 2, "sigma": 0.18, "rate": 0.07}, {"secs": 4, "longer": 1, "sigma": 0.10, "rate": 0.02}]
 KEPT_AT is [0, 1, 3, 10, 30, 100]
+
+# One beginning in four comes out of the first school without having understood
+# what a tail is worth, and the second does not mend that (docs/MEASURED.md). So
+# several litters begin, each with changes and pools of its own, and only the one
+# whose last lives were worth most goes on.
+LITTER_APART is 1000
+LAST_STEPS is 10
 
 # Without the next two things half of the minds never found out that a tired
 # hunter's tail is good to bite, and one that has not found it out hardly gets
@@ -51,54 +63,33 @@ define water_of(seed) as:
 define depth_of(seed) as:
     return (floor of (seed / (WATERS + 1))) % DEPTHS_LIVED
 
-define changed(w, free, step, by) as:
+# The numbers of a mind that breeding may move, and a mind with those numbers.
+define numbers_of(w, free) as:
+    return [w[k] for k in free]
+define mind_with(w, free, numbers) as:
     local out is buffer of [SENSES, 2]
-    local stride is strides of free
     buf_copy of [w, 0, out, 0, SENSES * 2]
     for j in range of (len of free):
-        out[free[j]] is out[free[j]] + by * stride[j] * step[j]
+        out[free[j]] is numbers[j]
     return out
-
-# How much each pair of lives has to say, from how much better one of the two
-# went. Only the order counts: a win is worth so much more than a full bar that
-# one lucky life would drown all the others. The largest is 1.73, so that all of
-# them together weigh as if each were 1.
-define ranked(gains) as:
-    local n is len of gains
-    local out is buffer of n
-    for i in range of n:
-        local place is 1
-        for j in range of n:
-            if (abs of gains[j]) < (abs of gains[i]) or ((abs of gains[j]) == (abs of gains[i]) and j < i):
-                place is place + 1
-        out[i] is 1.73 * place / n
-        if gains[i] < 0.0:
-            out[i] is 0.0 - out[i]
-        elif gains[i] == 0.0:
-            out[i] is 0.0
-    return out
-
-define change_of(seed, count) as:
-    seed_random of seed
-    local rows is random_normal of [1, count, 1.0]
-    return rows[0]
 
 # One program's share: "seed forwards backwards" for each pair it is given.
 define live_share(o) as:
     local school is SCHOOLS[o.school]
     local w is (load_mind of o.from).w
     local free is mind_free of null
+    local at is numbers_of of [w, free]
+    local stride is strides of free
     local lines is []
     for i in range of o.pairs:
         local seed is o.seed + i * o.procs
-        local change is change_of of [seed, len of free]
         local water is water_of of seed
         local secs is o.secs * school.secs
         if water == BOSS_WATER:
             secs is secs * school.longer
         local worth is []
         for sign in [1.0, -1.0]:
-            local m is new_mind_of of (changed of [w, free, change, sign * school.sigma])
+            local m is new_mind_of of (mind_with of [w, free, shifted of [at, stride, seed, sign * school.sigma]])
             local r is live of [(game, c) => mind_pilot of [game, c, m], seed, water, secs, depth_of of seed]
             append of [worth, r.worth]
         append of [lines, f"{seed} {worth[0]} {worth[1]}"]
@@ -107,41 +98,28 @@ define live_share(o) as:
 define hire(command) as:
     return exec_capture of (command)
 
-define breed(o) as:
-    local w is blank_mind of null
-    local before is 0
-    if o.from != "":
-        local kept is load_mind of o.from
-        w is kept.w
-        before is kept.lives
+# One school. `born` is the mind that enters it: its numbers, the lives and the
+# steps it has seen, and its litter. The one that leaves also knows what the lives
+# of its last steps were worth. `book` is what the whole breeding writes down.
+define go_to_school(o, book, nr, born, steps) as:
+    local school is SCHOOLS[nr]
     local free is mind_free of null
-    local n is len of free
-    local stride is strides of free
-    local m1 is buffer of n
-    local m2 is buffer of n
+    local w is born.w
+    local c is new_climb of [numbers_of of [w, free], strides of free, school.rate]
     local me is exe_path of null
     local passing is f"{o.out}.now"
-    local began is monotonic_ns of null
     local each is ceil of (o.pairs / o.procs)
-    local diary is ["step,lives,worth,spread,seconds"]
-    local lived is before
-    local steps is o.steps + o.later
+    local lived is born.lives
+    local worths is []
+    local kept is []
     for step in range of steps:
-        local nr is 0
-        local taken is step
-        if step >= o.steps:
-            nr is 1
-            taken is step - o.steps
-        if step == o.steps:
-            # a new school, a new start: what a pull is worth is different here
-            m1 is buffer of n
-            m2 is buffer of n
-        if o.keep != "" and list_contains of [KEPT_AT, step]:
-            atomic_write_text of [f"{o.keep}/mind_{step}.txt", mind_to_text of [w, lived]]
-        atomic_write_text of [passing, mind_to_text of [w, lived]]
+        local text is mind_to_text of [w, lived]
+        if nr == 0 and list_contains of [KEPT_AT, step]:
+            append of [kept, [step, text]]
+        atomic_write_text of [passing, text]
         local hands is []
         for p in range of o.procs:
-            local first is o.seed * 1000003 + step * each * o.procs + p
+            local first is o.seed * 1000003 + (born.litter * LITTER_APART + born.steps + step) * each * o.procs + p
             append of [hands, spawn of [hire, [me, "train.eigs", "--work", "1", "--school", f"{nr}", "--from", passing, "--seed", f"{first}", "--pairs", f"{each}", "--procs", f"{o.procs}", "--secs", f"{o.secs}"]]]
         local rows is []
         for h in hands:
@@ -154,37 +132,54 @@ define breed(o) as:
         local count is len of rows
         lived is lived + 2 * count
         local average is (sum of [q[1] + q[2] for q in rows]) / (2 * count)
+        append of [worths, average]
         local spread is sqrt of ((sum of [(q[1] - q[2]) * (q[1] - q[2]) for q in rows]) / count + 0.000001)
-        local gains is ranked of ([q[1] - q[2] for q in rows])
-        local pull is buffer of n
-        for i in range of count:
-            local change is change_of of [floor of rows[i][0], n]
-            local by is gains[i] / count
-            for j in range of n:
-                pull[j] is pull[j] + by * change[j]
-        # Adam, uphill
-        local c1 is 1.0 - (pow of [0.9, taken + 1])
-        local c2 is 1.0 - (pow of [0.99, taken + 1])
-        for j in range of n:
-            m1[j] is 0.9 * m1[j] + 0.1 * pull[j]
-            m2[j] is 0.99 * m2[j] + 0.01 * pull[j] * pull[j]
-            w[free[j]] is w[free[j]] + SCHOOLS[nr].rate * stride[j] * (m1[j] / c1) / ((sqrt of (m2[j] / c2)) + 0.00000001)
-        local secs is floor of (((monotonic_ns of null) - began) / 1e9)
+        climb of [c, rows]
+        w is mind_with of [w, free, c.at]
+        book.steps is book.steps + 1
+        book.lives is book.lives + 2 * count
+        local secs is floor of (((monotonic_ns of null) - book.began) / 1e9)
         if o.log != "":
-            append of [diary, f"{step + 1},{lived},{average},{spread},{secs}"]
-            atomic_write_text of [o.log, (join of [diary, "\n"]) + "\n"]
+            append of [book.diary, f"{born.litter + 1},{born.steps + step + 1},{lived},{average},{spread},{secs}"]
+            atomic_write_text of [o.log, (join of [book.diary, "\n"]) + "\n"]
         if step % 10 == 9 or step == steps - 1:
-            print of f"step {step + 1}: {lived} lives, worth {(round of (average * 1000)) / 1000}, {secs} s"
-            atomic_write_text of [o.out, mind_to_text of [w, lived]]
-    remove_file of passing
-    local back is load_mind of o.out
-    print of f"{steps} steps, {back.lives - before} lives: the mind is in {o.out}"
+            print of f"litter {born.litter + 1}, step {born.steps + step + 1}: {lived} lives, worth {(round of (average * 1000)) / 1000}, {secs} s"
+            if nr == 1:
+                atomic_write_text of [o.out, mind_to_text of [w, lived]]
+    local last is worths[(max of [0, steps - LAST_STEPS]):]
+    return {"w": w, "lives": lived, "steps": born.steps + steps, "litter": born.litter, "worth": (sum of last) / (len of last), "kept": kept}
 
-o is read_options of [args of null, {"out": "", "steps": 120, "later": 80, "pairs": 24, "procs": 4, "secs": 60, "seed": 1, "from": "", "log": "", "keep": "", "work": "", "school": 0}, "train"]
+define breed(o) as:
+    local start is {"w": blank_mind of null, "lives": 0}
+    if o.from != "":
+        start is load_mind of o.from
+    local book is {"began": monotonic_ns of null, "steps": 0, "lives": 0, "diary": ["litter,step,lives,worth,spread,seconds"]}
+    local best is {"w": start.w, "lives": start.lives, "steps": 0, "litter": 0, "worth": 0.0, "kept": []}
+    if o.steps > 0:
+        for litter in range of o.litters:
+            local grown is go_to_school of [o, book, 0, {"w": start.w, "lives": start.lives, "steps": 0, "litter": litter}, o.steps]
+            if litter == 0 or grown.worth > best.worth:
+                best is grown
+                atomic_write_text of [o.out, mind_to_text of [best.w, best.lives]]
+        if o.litters > 1:
+            print of f"litter {best.litter + 1} goes on: its last lives were worth {(round of (best.worth * 1000)) / 1000}"
+        if o.keep != "":
+            for q in best.kept:
+                atomic_write_text of [f"{o.keep}/mind_{q[0]}.txt", q[1]]
+    if o.later > 0:
+        best is go_to_school of [o, book, 1, best, o.later]
+    remove_file of f"{o.out}.now"
+    local back is load_mind of o.out
+    print of f"{book.steps} steps, {book.lives} lives: the mind in {o.out} has seen {back.lives}"
+
+o is read_options of [args of null, {"out": "", "steps": 120, "later": 80, "litters": 3, "pairs": 24, "procs": 4, "secs": 60, "seed": 1, "from": "", "log": "", "keep": "", "work": "", "school": 0}, "train"]
 if o.work != "":
     live_share of o
 elif o.out == "":
     print of "train: where should the mind go? Say --out FILE"
+    exit of 2
+elif o.steps < 0 or o.later < 0 or o.steps + o.later == 0:
+    print of "train: --steps and --later are how many, and both cannot be none"
     exit of 2
 else:
     breed of o

@@ -43,9 +43,11 @@ SPIKY is _skill of [21, 6, 0.8, 1, 1, 1, 7.0, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25
 SPIKY.meets is 1
 SKILLS is {"novice": NOVICE, "casual": CASUAL, "steady": STEADY, "expert": EXPERT, "grazes-only": GRAZES_ONLY, "gentle": GENTLE, "fierce": FIERCE, "reckless": RECKLESS, "masher": MASHER, "spiky": SPIKY}
 
-# Its own dice, so that a pilot never disturbs the pool's.
+# Its own dice, so that a pilot never disturbs the pool's. They are kept small from
+# the first throw on: a number that no longer fits stops the program.
 define new_pilot(skill, seed) as:
-    return {"skill": skill, "dice": seed * 7919 + 13, "mouth": 0, "delay": 0, "moved": -100, "hx": 1.0, "hy": 0.0, "ht": 0.0}
+    local dice is ((abs of seed) % 2147483648 * 7919 + 13) % 2147483648
+    return {"skill": skill, "dice": dice, "mouth": 0, "delay": 0, "moved": -100, "hx": 1.0, "hy": 0.0, "ht": 0.0}
 
 define roll(mind) as:
     mind.dice is (mind.dice * 1103515245 + 12345) % 2147483648

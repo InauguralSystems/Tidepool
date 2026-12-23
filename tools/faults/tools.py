@@ -9,6 +9,9 @@ START = '"$EIGENSCRIPT" test_tools.eigs start'
 ANSWERS = '"$EIGENSCRIPT" test_tools.eigs answers'
 BESIDE = '"$EIGENSCRIPT" test_tools.eigs beside'
 WISHES = '"$EIGENSCRIPT" test_tools.eigs wishes'
+JUDGE = '"$EIGENSCRIPT" test_tools.eigs judge'
+TRAINER = '"$EIGENSCRIPT" test_tools.eigs trainer'
+EVOLVE = '"$EIGENSCRIPT" test_evolve.eigs'
 READING = '"$EIGENSCRIPT" test_reading.eigs novice 97101'
 
 FAULTS = [
@@ -29,4 +32,16 @@ FAULTS = [
     ("the tails that you bite are counted for her as well", "tools/playtest.eigs", 'elif e.what == "tail_bitten" and e.who != you:', 'elif e.what == "tail_bitten":', ANSWERS),
     ("the tails that she bites are not counted", "tools/playtest.eigs", 'by.kin_bites is by.kin_bites + 1', 'by.kin_bites is by.kin_bites', ANSWERS),
     ("a daughter counts as seen wherever she is", "tools/playtest.eigs", 'by.kin_seen is by.kin_seen + (_you_see of [game, k])', 'by.kin_seen is by.kin_seen + 1', ANSWERS),
+    ("any mind passes", "eval_policy.eigs", 'if total - off > ALL_LEAST and worst >= ONE_LEAST and rate >= TAILS_LEAST:', 'if total - off >= -1000.0:', JUDGE),
+    ("one good mind of two is enough", "eval_policy.eigs", 'return passed == (len of names)', 'return passed > 0', JUDGE),
+    ("the mind is judged against itself", "eval_policy.eigs", '                    fly is (game, c) => script_pilot of [game, c, p]\n', '                    local m is new_mind_of of minds[0]\n                    fly is (game, c) => mind_pilot of [game, c, m]\n', JUDGE),
+    ('the trainer climbs downhill', "tools/evolve.eigs", 'c.at[j] is c.at[j] + c.rate', 'c.at[j] is c.at[j] - c.rate', EVOLVE),
+    ('backwards is not the mirror of forwards', "tools/evolve.eigs", 'out[j] is at[j] + by * stride[j] * change[j]', 'out[j] is at[j] + (abs of by) * stride[j] * change[j]', EVOLVE),
+    ('one lucky life counts more than all the others', "tools/evolve.eigs", 'out[i] is 1.73 * place / n\n', 'out[i] is abs of gains[i]\n', EVOLVE),
+    ('a stride lengthens the tries and not the steps', "tools/evolve.eigs", 'c.rate * c.stride[j] *', 'c.rate *', EVOLVE),
+    ('whoever counts takes another change than whoever tried', "tools/evolve.eigs", 'change_of of [floor of rows[i][0], n]', 'change_of of [(floor of rows[i][0]) + 1, n]', EVOLVE),
+    ('the first litter always goes on', "train.eigs", 'if litter == 0 or grown.worth > best.worth:', 'if litter == 0:', TRAINER),
+    ('all litters are the same one', "train.eigs", 'born.litter * LITTER_APART + born.steps + step', 'born.steps + step', TRAINER),
+    ('the numbers of a mind never move', "train.eigs", '        w is mind_with of [w, free, c.at]\n', '', TRAINER),
+    ('a bred mind cannot go on without a first school', "train.eigs", 'elif o.steps < 0 or', 'elif o.steps < 1 or', TRAINER),
 ]
