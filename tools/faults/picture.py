@@ -106,4 +106,8 @@ FAULTS = [
     ('what your daughter does out of sight is told', STORY, '            return (_you_see of [game, k]) == 1\n    return false\n', '            return true\n    return false\n', DISPLAY),
     ('nobody says which part died with you', STORY, '            if e.lost >= 0:\n', '            if e.lost >= PARTS:\n', DISPLAY),
     ('half a part is called a dead one', STORY, '                if game.me.parts[e.lost] > 0:\n', '                if game.me.parts[e.lost] > 9:\n', DISPLAY),
+    ('the leviathan wears nothing while it is far below', VIEW, 'floor of (240 * fade), game.champion]', 'floor of (240 * fade), null]', PICTURE),
+    ('the leviathan wears nothing when it crosses', VIEW, 'links, s.t * 0.05, 255, game.champion]', 'links, s.t * 0.05, 255, null]', PICTURE),
+    ('the leviathan wears nothing in the deep', VIEW, 'links, _view.frame * 0.05, 255, game.champion]', 'links, _view.frame * 0.05, 255, null]', PICTURE),
+    ('what the giant below wears is as bright as if it were near', "src/creatures.eigs", 'WORN_BELOW is 0.35\n', 'WORN_BELOW is 1.0\n', PICTURE),
 ]

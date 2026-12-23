@@ -384,7 +384,45 @@ for size in [[1024, 640], [1366, 768], [480, 720], [2560, 1440], [1400, 300], [3
         assert of [head[0][2] < 0.85 * (max of size) and wide < 0.75 * last, f"water {water + 1} at {size}: its head is {head[0][2]} pixels wide, {wide} units after {last}"]
         last is wide
 cam_resize of [1024, 640]
-print of "  the giant below: ok"
+# It is the cell that won the last pool, and wherever you see it, it wears her parts:
+# dim while it is far below, and larger where they had grown double.
+WORN_PICS is ["part_filter", "me_fins", "part_jaw", "part_jet", "part_spikes", "part_coil", "part_poison", "part_hide"]
+define worn_in(place, champion) as:
+    local g is empty_pool of 0
+    if place == "below":
+        g.tick is g.entered + BELOW_FIRST + (floor of (0.42 * BELOW_LASTS))
+    elif place == "crossing":
+        g is empty_pool of SWEEP_WATER
+        new_sweep of g
+        g.sweep.t is SWEEP_WARNING + 20
+        g.sweep.along is 0.0
+    else:
+        g is empty_pool of BOSS_WATER
+        hunter_at of [g, LEVIATHAN, 5.0, 0.0, PI, CHASE]
+    g.champion is champion
+    draw_now of g
+    local pics is [o for o in (draw_ops of null) if o.op == "image"]
+    local head is [o for o in pics if (starts_with of [o.a[0], "levi"]) or o.a[0] == "deep_levi"]
+    head is [o for o in head if not (contains of [o.a[0], "arm"]) and not (contains of [o.a[0], "link"])]
+    assert of [(len of head) == 1, f"{place}: it is there ({[o.a[0] for o in head]})"]
+    return [head[0].a, [[o.a for o in pics if starts_with of [o.a[0], name]] for name in WORN_PICS]]
+for place in ["below", "crossing", "deep"]:
+    q is worn_in of [place, null]
+    assert of [(sum of [len of p for p in q[1]]) == 0, f"{place}: it wears nothing when nobody has won yet"]
+    q is worn_in of [place, [1 for i in range of PARTS]]
+    double is worn_in of [place, [2 for i in range of PARTS]]
+    for i in range of PARTS:
+        assert of [(len of q[1][i]) == 1, f"{place}: it wears the {PART_NAMES[i]} ({len of q[1][i]} times)"]
+        p is q[1][i][0]
+        # images are given by their corner
+        aside is max of [abs of (p[1] + p[3] / 2 - q[0][1] - q[0][3] / 2), abs of (p[2] + p[4] / 2 - q[0][2] - q[0][4] / 2)]
+        assert of [aside <= 1.5, f"{place}: the {PART_NAMES[i]} is where its head is ({aside} pixels off)"]
+        if place == "below":
+            assert of [p[5] < 0.5 * q[0][5] and p[5] > 0.2 * q[0][5], f"{place}: and dim ({p[5]} of {q[0][5]})"]
+        else:
+            assert of [p[5] == 255, f"{place}: and bright ({p[5]})"]
+        assert of [double[1][i][0][3] > 1.2 * p[3], f"{place}: larger where it had grown double ({double[1][i][0][3]}, {p[3]})"]
+print of "  the giant below, and who it is: ok"
 
 # ---- food beyond the edge ----------------------------------------------
 # With a bar that the next bite empties, and nothing green in sight, a glow at the

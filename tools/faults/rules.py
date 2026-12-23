@@ -195,4 +195,6 @@ FAULTS = [
     ('only in the first water does the first mouth warn longer', HUNTERS, ' and game.warned == 0 and game.depth <= 0:\n', ' and game.warned == 0 and game.depth <= 0 and game.water == 0:\n', RULES),
     ('in a deep pool too the first mouth warns longer', HUNTERS, ' and game.warned == 0 and game.depth <= 0:\n', ' and game.warned == 0:\n', RULES),
     ('somebody that lies in wait opens during the crossing', HUNTERS, '    if game.sweep != null:\n        return 0\n    for q in game.hunters:\n        if q.id != h.id', '    for q in game.hunters:\n        if q.id != h.id', RULES),
+    ('the leviathan has forgotten which cell it was', HUNTERS, '        way is _first_way of game.champion\n', '        way is 0\n', RULES),
+    ('any part of the champion counts as much as a double one', HUNTERS, '            if champion[WAY_PARTS[i]] > champion[WAY_PARTS[way]]:\n', '            if champion[WAY_PARTS[i]] > 0:\n', RULES),
 ]

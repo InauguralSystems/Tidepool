@@ -113,7 +113,7 @@ define app_start(app, who) as:
     local depth is app.record.depth
     if who == "auto":
         depth is 0
-    app.game is new_game of [seed, depth]
+    app.game is new_game of [seed, depth, app.record.wore]
     app.story is new_story of [seed, app.record.champion]
     app.who is who
     if who == "auto":
@@ -432,7 +432,12 @@ define _app_play(app, game) as:
         append of [app.events, {"what": "dash_ready", "x": me.px, "y": me.py, "n": me.id}]
     _app_follow of [app, game]
     if app.who == "you":
-        app.guide.below is below_shown of game
+        app.guide.below is 0
+        if (below_shown of game) == 1:
+            if app.story.champion == "":
+                app.guide.below is 1
+            else:
+                story_below of app.story
         guide_tick of [app.guide, game, app.hand, seen_for]
         app.slow is max of [app.slow, app.guide.slow]
     for e in game.events:

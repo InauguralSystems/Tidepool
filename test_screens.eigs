@@ -30,6 +30,7 @@ define long_record() as:
     r.hunter is 1234
     r.both is 1234
     r.champion is "Tamsin"
+    r.wore is [2, 2, 0, 0, 2, 0, 2, 0]
     r.line is {"took": [1.0, 6.5, 0.0], "had": [20.0, 20.0, 0.0], "lessons": LINE_KNOWS, "filled": [1.0, 1.0], "divided": [9, 0], "grew": [0 for p in range of PARTS]}
     return r
 

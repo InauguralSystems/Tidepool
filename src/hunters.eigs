@@ -65,6 +65,16 @@ LEVI_WAYS[2].windup is 44
 LEVI_WAYS[2].lead is 1.0
 LEVI_WAYS[2].second is 44
 HUNTER_SPECS[LEVIATHAN] is LEVI_WAYS[0]
+# Once it was the cell that won the last pool. It begins with the way of a hunter
+# whose part that cell had grown, and rather one that was double.
+WAY_PARTS is [JAW, JET, COIL]
+define _first_way(champion) as:
+    local way is 0
+    if champion != null:
+        for i in range of (len of WAY_PARTS):
+            if champion[WAY_PARTS[i]] > champion[WAY_PARTS[way]]:
+                way is i
+    return way
 
 define boss_radius(hp) as:
     return 1.0 + 0.175 * hp
@@ -89,16 +99,19 @@ define new_hunter(game, kind, x, y) as:
     local s is HUNTER_SPECS[kind]
     local r is s.r
     local count is 1
+    local way is 0
     if kind == LEVIATHAN:
         r is boss_radius of BOSS_HP
         count is BOSS_HP
+        way is _first_way of game.champion
+        s is LEVI_WAYS[way]
     # it comes in head first, with its tail behind it
     local ang is turn_of of ((atan2 of [torus_delta of [y, game.me.py, WORLD_H], torus_delta of [x, game.me.px, WORLD_W]]) + (rand_range_f of [-0.8, 0.8]))
     game.next_id is game.next_id + 1
     # small: 1 while what it hunts is a grazer; rest: until a lurker opens
     # again, or the beaten leviathan can be swallowed; fed: until it goes for
     # another grazer; sick: until a cloud can tire it again
-    local h is {"id": game.next_id, "active": 1, "kind": kind, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": ang, "r": r, "hp": s.hp, "state": PATROL, "t": 0, "windup": 0, "lock": s.lock, "openings": 0, "again": 0, "lunges": 0, "way": 0, "chased": 0, "rest": 0, "fed": 0, "sick": 0, "hit": 0, "sway": 0.0, "wander": ang, "stalking": 0, "small": 0, "prey": null, "lane_x": 0.0, "lane_y": 0.0, "links": [[x, y] for i in range of count], "spec": s}
+    local h is {"id": game.next_id, "active": 1, "kind": kind, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": ang, "r": r, "hp": s.hp, "state": PATROL, "t": 0, "windup": 0, "lock": s.lock, "openings": 0, "again": 0, "lunges": 0, "way": way, "chased": 0, "rest": 0, "fed": 0, "sick": 0, "hit": 0, "sway": 0.0, "wander": ang, "stalking": 0, "small": 0, "prey": null, "lane_x": 0.0, "lane_y": 0.0, "links": [[x, y] for i in range of count], "spec": s}
     lay_links of h
     return h
 

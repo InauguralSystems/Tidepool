@@ -21,7 +21,7 @@ define name_of(seed, n) as:
 # champion is who won the last pool: she is the leviathan of this one
 define new_story(seed, champion) as:
     local you is name_of of [seed, 0]
-    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "food": "", "gone": "", "family": "", "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "deed_t": 0 - DEED_EVERY, "yours": []}
+    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "food": "", "gone": "", "family": "", "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "met": 0, "deed_t": 0 - DEED_EVERY, "yours": []}
 
 define name_in(story, id) as:
     local key is f"{id}"
@@ -81,6 +81,13 @@ define _news(story, text) as:
     story.news is text
     story.news_t is NEWS_LASTS
 
+# The leviathan passes far below you, where you can see it. Whoever has won knows who
+# that is.
+define story_below(story) as:
+    if story.champion != "" and story.met == 0:
+        story.met is 1
+        story.next is f"Far below swims {story.champion}, who won the last pool."
+
 # Everything has been read somewhere else: on the cards.
 define story_hush(story) as:
     story.head_t is 0
@@ -138,7 +145,9 @@ define story_tick(story, game) as:
             _headline of [story, story.food]
             if game.water == BOSS_WATER and story.champion != "":
                 # after the line about the daughter that was just born
-                story.next is f"{story.champion}, who won the last pool, is the leviathan now."
+                story.next is f"{story.champion} is the leviathan now."
+                if story.met == 0:
+                    story.next is f"{story.champion}, who won the last pool, is the leviathan now."
         elif w == "became_kin":
             local name is name_in of [story, e.n]
             local mother is story.line[(len of story.line) - 1]

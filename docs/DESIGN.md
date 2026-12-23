@@ -229,8 +229,12 @@ you have changed your ways, it says that once: "They no longer hunt grazers."
 
 ## 7. After a win, and before one
 
-Win, and a deeper pool is open to you. There your last cell is the leviathan,
-under her own name. With each pool every aim is held a little shorter, a bite
+Win, and a deeper pool is open to you. **There the leviathan is the cell you won
+with.** From the first water on you see her pass far below you, dimly, with the parts
+you gave her; when you meet her you know her name, and she begins with the lunge of a
+hunter whose part she took. What you grow is what you will have to face.
+
+With each pool every aim is held a little shorter, a bite
 costs a little more, and the calm is shorter. **The hunters change
 places**: each may have swapped with its neighbour in the ladder, and so may the
 angler and the jelly, in ten ways in all, so you find out by going down what will

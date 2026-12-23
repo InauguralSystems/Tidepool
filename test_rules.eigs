@@ -925,6 +925,43 @@ for bitten in [0, 1]:
             set_state of [h, BOLT]
     assert of [ways == [(ways[0] + i) % 3 for i in range of 9], f"the three ways take turns ({ways})"]
 
+# Once it was the cell that won the last pool. It begins like a hunter whose part that
+# cell had grown: a jet is the lancer's long charge, a coil the eel's second lunge.
+# Of two parts the one counts that had grown double.
+define first_attack(had) as:
+    local g is empty_pool of BOSS_WATER
+    if had != null:
+        g.champion is [0 for i in range of PARTS]
+        for q in had:
+            g.champion[q[0]] is q[1]
+    local h is hunter_at of [g, LEVIATHAN, 5.0, 0.0, 0.0, CHASE]
+    h.lunges is 0
+    start_hunt of [h, g.me, 0]
+    local long is 0.0
+    local lunges is 0
+    for t in range of 900:
+        g.me.px is wrap_coord of [h.px + 5.0 * (cos of h.ang), WORLD_W]
+        g.me.py is wrap_coord of [h.py + 5.0 * (sin of h.ang), WORLD_H]
+        g.me.safe is 9
+        g.me.bar is 90.0
+        game_tick of g
+        if long == 0.0 and h.state == WINDUP:
+            long is (lane_of of h)[2]
+        lunges is lunges + (len of [e for e in g.events if e.what == "lunge"])
+        if h.state == TIRED:
+            return [long, lunges]
+    return [long, 0]
+usual is first_attack of null
+assert of [usual[1] == 1 and usual[0] > 0.0, f"with nobody before you it begins with one lunge ({usual})"]
+for q in [[[], "one"], [[[FINS, 2], [HIDE, 1]], "one"], [[[JAW, 1]], "one"], [[[JET, 1], [FINS, 2]], "long"], [[[COIL, 1]], "two"], [[[JAW, 1], [JET, 2]], "long"], [[[JAW, 2], [JET, 1], [COIL, 1]], "one"], [[[JET, 1], [COIL, 2]], "two"]]:
+    was is first_attack of (q[0])
+    like is "one"
+    if was[1] == 2:
+        like is "two"
+    elif was[0] > 1.3 * usual[0]:
+        like is "long"
+    assert of [was[1] > 0 and like == q[1], f"with the parts {q[0]} its first attack is '{like}', not '{q[1]}' ({was}, usually {usual})"]
+
 # the leviathan at last, however good your jaw
 g is empty_pool of BOSS_WATER
 g.me.bar is 90.0

@@ -5,11 +5,13 @@
 #   deepest    how many pools deep you may go: one more than you have won
 #   depth      the pool you chose to swim in, GENTLE_DEPTH for the gentle one
 #   champion   who won the last pool; she is the leviathan of the next one
+#   wore       the parts she had then, in the order of PART_NAMES: 0, 1, or 2 for one
+#              that had grown double
 #   grazer, hunter, both    runs won on that diet
 #   gentle     how often you won the gentle pool. Nothing you do there counts
 #              towards the rest: it is easier, and a time swum there says nothing.
 define blank_record() as:
-    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "grazer": 0, "hunter": 0, "both": 0, "gentle": 0, "learned": [], "sound": 1, "line": {}}
+    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "wore": [0 for i in range of PARTS], "grazer": 0, "hunter": 0, "both": 0, "gentle": 0, "learned": [], "sound": 1, "line": {}}
 
 # What was last read or written here. What is not new is never written: whoever only
 # opens the window and closes it again leaves the file as it is.
@@ -52,12 +54,21 @@ define _read_record(path) as:
             throw of err
     for k in ["runs", "wins", "fastest", "deepest", "grazer", "hunter", "both", "gentle"]:
         r[k] is clamp of [floor of r[k], 0, 1000000000]
+    r.wore is _parts_in of (r.wore)
     r.sound is clamp of [floor of r.sound, 0, 1]
     r.water is clamp of [floor of r.water, 0, WATERS]
     r.depth is clamp of [floor of r.depth, GENTLE_DEPTH, r.deepest]
     if r.depth < 0:
         r.depth is GENTLE_DEPTH
     return r
+
+# What a file says about parts, as far as it makes sense.
+define _parts_in(kept) as:
+    local out is [0 for i in range of PARTS]
+    for i in range of (min of [PARTS, len of kept]):
+        if (type of kept[i]) == "num":
+            out[i] is clamp of [floor of kept[i], 0, 2]
+    return out
 
 # how long the line in this record has watched you
 define _watched(r) as:
@@ -74,6 +85,7 @@ define _no_less(r, other) as:
         r.fastest is other.fastest
     if r.champion == "":
         r.champion is other.champion
+        r.wore is other.wore
     if (_watched of other) > (_watched of r):
         r.line is other.line
 
@@ -125,6 +137,7 @@ define record_run(r, game, name) as:
     if game.won == 1:
         r.wins is r.wins + 1
         r.champion is name
+        r.wore is [p for p in game.me.parts]
         local diet is diet_of of game
         r[diet] is r[diet] + 1
         if r.fastest == 0 or game.tick < r.fastest:

@@ -44,10 +44,12 @@ define ladder_of(seed, depth) as:
     return [[hunts[0]], [hunts[1], lurks[0], lurks[0], hunts[1]], [hunts[2], lurks[1], lurks[1], hunts[2]], [hunts[3], hunts[3], hunts[3]], []]
 
 # depth: how many pools you have won before this one
-define new_game(seed, depth is 0) as:
+# champion: the parts of the cell that won the last pool, who is the leviathan of
+# this one; null when nobody has won yet
+define new_game(seed, depth is 0, champion is null) as:
     seed_random of seed
     local me is new_cell of [1, WORLD_W * 0.5, WORLD_H * 0.5, BAR_START]
-    local game is {"seed": seed, "depth": depth, "tick": 0, "water": 0, "me": me, "cells": [me], "kin": [], "leavers": [], "next_id": 10, "blooms": [], "plants": [], "grazers": [], "hunters": [], "meat": [], "clouds": [], "ladder": ladder_of of [seed, depth], "calm": FIRST_CALM, "shown": 0, "entered": 0, "back": 0 - RETURN_HOLDS, "hunts": 0, "warned": 0, "spawn_wait": FIRST_SPAWN, "spawned": 0, "sweep": null, "sweep_wait": SWEEP_FIRST, "sweeps": 0, "mouths": 0, "aimed": -1000, "ate": [], "diet": {"green": 0.0, "flesh": 0.0}, "offer": [], "grows": 1, "events": [], "over": 0, "won": 0, "cause": ""}
+    local game is {"seed": seed, "depth": depth, "tick": 0, "water": 0, "me": me, "cells": [me], "kin": [], "leavers": [], "next_id": 10, "blooms": [], "plants": [], "grazers": [], "hunters": [], "meat": [], "clouds": [], "ladder": ladder_of of [seed, depth], "calm": FIRST_CALM, "shown": 0, "entered": 0, "back": 0 - RETURN_HOLDS, "hunts": 0, "warned": 0, "spawn_wait": FIRST_SPAWN, "spawned": 0, "sweep": null, "sweep_wait": SWEEP_FIRST, "sweeps": 0, "mouths": 0, "aimed": -1000, "ate": [], "diet": {"green": 0.0, "flesh": 0.0}, "offer": [], "grows": 1, "events": [], "over": 0, "won": 0, "cause": "", "champion": champion}
     for i in range of BLOOMS:
         append of [game.blooms, null]
     for i in range of (BLOOMS * BLOOM_PLANTS + STRAYS):

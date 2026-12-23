@@ -128,4 +128,11 @@ FAULTS = [
     ('the card does not say who left and who came', STORY, '            story.family is f"{story.gone}{name_in of [story, e.n]} swims with you."\n', '            story.family is ""\n            story.news is ""\n', APP),
     ('that she has turned round is told again and again', APP_SRC, '        line_said of app.line\n', '        app.line.lessons is app.line.lessons\n', APP),
     ("the Jaw's card promises three lives where a bite takes one", SCREENS, '    if part == JAW and game.water == BOSS_WATER:\n', '    if false:\n', APP),
+    ('what the winner wore is forgotten', RECORD, '        r.wore is [p for p in game.me.parts]\n', '        r.wore is r.wore\n', RECORD_TEST),
+    ("the winner's parts change with the game", RECORD, '        r.wore is [p for p in game.me.parts]\n', '        r.wore is game.me.parts\n', RECORD_TEST),
+    ("another window's champion comes without her parts", RECORD, '        r.wore is other.wore\n', '        r.wore is r.wore\n', RECORD_TEST),
+    ('a file may name parts that there are not', RECORD, '            out[i] is clamp of [floor of kept[i], 0, 2]\n', '            out[i] is kept[i]\n', RECORD_TEST),
+    ('the next pool does not know what the winner wore', APP_SRC, '    app.game is new_game of [seed, depth, app.record.wore]\n', '    app.game is new_game of [seed, depth]\n', APP),
+    ('who swims below is told each time she passes', STORY, '    if story.champion != "" and story.met == 0:\n', '    if story.champion != "":\n', APP),
+    ('whoever has won is told of a leviathan without a name', APP_SRC, '            if app.story.champion == "":\n', '            if true:\n', APP),
 ]

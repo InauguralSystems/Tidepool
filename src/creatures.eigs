@@ -80,20 +80,27 @@ define draw_tail(who, x, y, r, ang, t, alpha) as:
 #           grown double, and is drawn that much bigger
 #   gape 0..1, shut 1 with eyes closed, flash 0..1 lit white, alpha 0..255
 GROWN_SHOWN is [0.0, 1.0, 1.32]
+# Parts on a body of any size. Fins and jets stick out from under it, the others lie
+# on it. k is its size, beat 0, 1 or 2 how far the fins are spread, and gape 0..1.
+define _draw_under(who, has, x, y, k, ang, beat, alpha) as:
+    if has[FINS] > 0:
+        sprite of [f"{who}_fins{beat}", x, y, k * GROWN_SHOWN[has[FINS]], ang, alpha]
+    if has[JET] > 0:
+        sprite of ["part_jet", x, y, k * GROWN_SHOWN[has[JET]], ang, alpha]
+define _draw_upon(has, x, y, k, ang, gape, alpha) as:
+    for q in [[COIL, "part_coil"], [HIDE, "part_hide"], [POISON, "part_poison"], [SPIKES, "part_spikes"], [FILTER, "part_filter"], [JAW, f"part_jaw{(min of [2, floor of (gape * 3)])}"]]:
+        if has[q[0]] > 0:
+            sprite of [q[1], x, y, k * GROWN_SHOWN[has[q[0]]], ang, alpha]
+
 define draw_swimmer(who, x, y, r, ang, t, look) as:
     local k is r / SWIM_BAKED
     local alpha is look.alpha
     local has is look.parts
     draw_tail of [who, x, y, r, ang, t, alpha]
-    if has[FINS] > 0:
-        local beat is 1.0 + (sin of (t.beat * 0.5)) * (0.5 + 0.5 * t.effort)
-        sprite of [f"{who}_fins{(min of [2, floor of (beat * 1.5)])}", x, y, k * GROWN_SHOWN[has[FINS]], ang, alpha]
-    if has[JET] > 0:
-        sprite of ["part_jet", x, y, k * GROWN_SHOWN[has[JET]], ang, alpha]
+    local beat is 1.0 + (sin of (t.beat * 0.5)) * (0.5 + 0.5 * t.effort)
+    _draw_under of [who, has, x, y, k, ang, min of [2, floor of (beat * 1.5)], alpha]
     sprite of [f"{who}_body", x, y, k, ang, alpha]
-    for q in [[COIL, "part_coil"], [HIDE, "part_hide"], [POISON, "part_poison"], [SPIKES, "part_spikes"], [FILTER, "part_filter"], [JAW, f"part_jaw{(min of [2, floor of (look.gape * 3)])}"]]:
-        if has[q[0]] > 0:
-            sprite of [q[1], x, y, k * GROWN_SHOWN[has[q[0]]], ang, alpha]
+    _draw_upon of [has, x, y, k, ang, look.gape, alpha]
     if look.shut == 1:
         sprite of ["eyes_shut", x, y, k, ang, alpha]
     else:
@@ -206,11 +213,15 @@ define _draw_arms(dress, x, y, r, ang, sway, alpha) as:
 
 # links runs from the head backwards: [[x, y, r], ...] in pixels. face is the
 # picture of the head; dress "levi" near you and "deep" far below; sway goes on
-# with time.
+# with time; wears are the parts of the cell that it once was, or null.
 # Its horns and pincers stick out of the circle it bites with, so the head is
 # painted a little smaller.
 HEAD_SHOWN is 0.9
-define draw_leviathan(dress, face, x, y, r, ang, links, sway, alpha) as:
+# Those parts are smaller for its size than they were on the cell, or its mouth would
+# seem to reach further than it does; and far below little is seen of them.
+WORN_SIZE is 0.72
+WORN_BELOW is 0.35
+define draw_leviathan(dress, face, x, y, r, ang, links, sway, alpha, wears is null) as:
     local i is (len of links) - 1
     loop while i >= 0:
         local p is links[i]
@@ -224,7 +235,18 @@ define draw_leviathan(dress, face, x, y, r, ang, links, sway, alpha) as:
         i is i - 1
     local head is r * HEAD_SHOWN
     _draw_arms of [dress, x, y, head, ang, sway, alpha]
+    local seen is alpha
+    if dress == "deep":
+        seen is floor of (alpha * WORN_BELOW)
+    local k is head / SWIM_BAKED * WORN_SIZE
+    if wears != null:
+        _draw_under of ["me", wears, x, y, k, ang, 1 + (round of (sin of sway)), seen]
     sprite of [face, x, y, head / LEVI_BAKED, ang, alpha]
+    if wears != null:
+        local gape is 0.4
+        if face == "levi2":
+            gape is 1.0
+        _draw_upon of [wears, x, y, k, ang, gape, seen]
 
 # ---- marks in the water ------------------------------------------------
 # the lane a lunge will take, from x, y towards ang

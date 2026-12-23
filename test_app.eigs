@@ -451,6 +451,7 @@ assert of [g.tick > tick and g.water == 1, "and an E that was meant for her moth
 mira is name_in of [app.story, heir]
 assert of [app.story.line[1] == mira and (starts_with of [app.story.head, "A lancer ate "]) and (index_of of [app.story.head, una]) > 0 and (ends_with of [app.story.head, f"You are {mira} now."]), f"and are told what happened and who you are ('{app.story.head}')"]
 g.water is BOSS_WATER
+g.me.parts[COIL] is 2
 g.over is 1
 g.won is 1
 g.ended is g.tick
@@ -461,8 +462,23 @@ assert of [app.screen == "end" and app.record.wins == 1 and app.record.champion 
 assert of [app.record.deepest == 1 and app.record.depth == 1, "and opens the next pool"]
 run of UNREAD
 click of "again"
-assert of [app.game.depth == 1 and app.story.champion == mira, "where she is waiting"]
+assert of [app.game.depth == 1 and app.story.champion == mira and app.record.wore[COIL] == 2 and app.game.champion == app.record.wore, "where she is waiting, with the parts she had"]
 assert of [app.record.runs == 2 and app.record.wins == 1, "a win is counted once too"]
+# from the first time that she passes far below you
+told is 0
+for pass in range of 2:
+    _view.below is app.game.tick - (floor of (0.4 * BELOW_LASTS))
+    for i in range of 900:
+        app.game.hunters is []
+        app.game.calm is 1000
+        app.game.me.bar is 60.0
+        app.idle is 0
+        run of 1
+        if app.story.news_t > 0 and (index_of of [app.story.news, f"Far below swims {mira}"]) >= 0:
+            told is told + 1
+            assert of [pass == 0, "that is news only once"]
+        assert of [app.guide.now != "goal", "and nobody speaks of a leviathan without a name"]
+assert of [told > 100, f"you are told who swims below you ({told} ticks)"]
 app.game.water is BOSS_WATER - 1
 divide_at of [DIVIDE_FROM + 1.0, [GREEN]]
 tap of "1"

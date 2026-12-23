@@ -230,7 +230,7 @@ define draw_below(game) as:
         local back is b.along - b.r * (0.95 + 0.78 * i)
         local side is b.off + b.r * 0.16 * (i + 1) * (sin of (b.t * 0.02 - i * 0.7))
         append of [links, [_cam.w * 0.5 + ca * back - sa * side, _cam.h * 0.5 + sa * back + ca * side, b.r * (0.74 - 0.05 * i)]]
-    draw_leviathan of ["deep", "deep_levi", b.x, b.y, b.r, b.turn, links, b.t * 0.022, floor of (240 * fade)]
+    draw_leviathan of ["deep", "deep_levi", b.x, b.y, b.r, b.turn, links, b.t * 0.022, floor of (240 * fade), game.champion]
 
 # ---- one frame ---------------------------------------------------------
 define view_draw(game) as:
@@ -346,7 +346,7 @@ define view_draw(game) as:
         if h.kind == LEVIATHAN and h.state == FLEE:
             meal is h
         else:
-            _draw_one_hunter of h
+            _draw_one_hunter of [game, h]
     for c in game.leavers:
         # she fades as she goes
         local gone is torus_dist of [c.px, c.py, game.me.px, game.me.py]
@@ -358,7 +358,7 @@ define view_draw(game) as:
         _draw_cell of [game.me, "me"]
     if meal != null:
         # what this was all for: nothing hides it
-        _draw_one_hunter of meal
+        _draw_one_hunter of [game, meal]
     draw_particles of null
 
 # the bubble round a cell that is safe for a moment, in radii of the cell
@@ -391,7 +391,7 @@ define _draw_cell(c, who, alpha is 255) as:
         draw_blend_mode of "alpha"
         sprite_box of ["leaf0", x, y, big * 1.5, big * 1.5, 0.6, 255]
 
-define _draw_one_hunter(h) as:
+define _draw_one_hunter(game, h) as:
     local x is screen_x of h.px
     local y is screen_y of h.py
     local r is h.r * _cam.k
@@ -421,7 +421,7 @@ define _draw_one_hunter(h) as:
             awake is 2
         elif h.state == TIRED or h.state == FEED:
             awake is 0
-        draw_leviathan of ["levi", f"levi{awake}", x, y, r, h.ang, links, _view.frame * 0.05, 255]
+        draw_leviathan of ["levi", f"levi{awake}", x, y, r, h.ang, links, _view.frame * 0.05, 255, game.champion]
         if h.state == TIRED:
             local tip is links[(len of links) - 1]
             sprite of ["bead1", tip[0], tip[1], BOSS_BEAD_R * _cam.k / 14.0 * 0.8, 0, 255]
@@ -511,7 +511,7 @@ define _draw_sweep(game) as:
         local back is r * (0.95 + 0.78 * i)
         local side is r * 0.12 * (sin of (s.t * 0.08 - i * 0.8))
         append of [links, [x - ca * back - sa * side, y - sa * back + ca * side, r * (0.74 - 0.05 * i)]]
-    draw_leviathan of ["levi", "levi2", x, y, r, s.ang, links, s.t * 0.05, 255]
+    draw_leviathan of ["levi", "levi2", x, y, r, s.ang, links, s.t * 0.05, 255, game.champion]
 
 # ---- the way out -------------------------------------------------------
 # Until you have learned to leave a lane or a ring, arrows beside you show the
