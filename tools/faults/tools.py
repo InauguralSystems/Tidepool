@@ -15,13 +15,10 @@ EVOLVE = '"$EIGENSCRIPT" test_evolve.eigs'
 READING = '"$EIGENSCRIPT" test_reading.eigs novice 97101'
 GATES = '"$EIGENSCRIPT" test_tools.eigs gates'
 PROGRAM = '"$EIGENSCRIPT" test_tools.eigs program'
-STATS = '"$EIGENSCRIPT" test_run_stats.eigs'
 COMMANDS = '"$EIGENSCRIPT" test_commands.eigs'
 
 FAULTS = [
     ("a tool calls what the game no longer has", "src/pilots.eigs", "define new_pilot(", "define make_pilot(", START),
-    ("what_if runs the game unchanged", "tools/what_if.eigs", "write_text of [path, r[0]]", "write_text of [path, text]", ANSWERS),
-    ("what_if copies the game to wherever it may", "tools/what_if.eigs", "if made[0] != 0 or not (file_exists of dir):", "if false:", ANSWERS),
     ("same_runs looks at nothing", "tools/same_runs.eigs", "if g.tick % 10 == 0:", "if g.tick < 0:", ANSWERS),
     ("a misspelt option is taken", "tools/options.eigs", "not (has_key of [o, name]) or ", "", ANSWERS),
     ("the bite that kills you is in no water", "tools/playtest.eigs", "you_in of [game.events, game]", "game.me.id", ANSWERS),
@@ -49,13 +46,6 @@ FAULTS = [
     ('the numbers of a mind never move', "train.eigs", '        w is mind_with of [w, free, c.at]\n', '', TRAINER),
     ('a bred mind cannot go on without a first school', "train.eigs", 'elif o.steps < 0 or', 'elif o.steps < 1 or', TRAINER),
     ('same_runs does not hear what happens', "tools/same_runs.eigs", 'mark.n is mixed of [mark.n, json_encode of e]', 'mark.n is mixed of [mark.n, ""]', ANSWERS),
-    ('four pairs are a change if a coin wants it so', "tools/run_stats.eigs", 'FEWEST_DIFFER is 6', 'FEWEST_DIFFER is 4', STATS),
-    ('no change at all is only no clear one', "tools/run_stats.eigs", 'verdict is "the same"', 'verdict is "no clear change"', STATS),
-    ('a seed that occurs twice is paired with the last', "tools/run_stats.eigs", 'if has_key of [out, f"{row.seed}"]:', 'if false:', STATS),
-    ('the runs before may hold a seed twice', "tools/run_stats.eigs", '    _by_seed of before\n', '', STATS),
-    ('all players are thrown together', "tools/run_stats.eigs", 'if (len of a) < 2 and (len of b) < 2:', 'if true:', STATS),
-    ('whoever plays in one file only is not named', "tools/run_stats.eigs", 'out is [name for name in a if not (list_contains of [b, name])]', 'out is []', STATS),
-    ('files without a game in common are compared', "tools/compare_runs.eigs", 'if games == 0:', 'if false:', ANSWERS),
     ('a fraction is cut to a whole number', "tools/options.eigs", 'if v != (floor of v):', 'if false:', ANSWERS),
     ('a missing folder is found out after the work', "tools/options.eigs", 'WRITTEN is ["out", "log"]', 'WRITTEN is []', ANSWERS),
     ('a limit for frames that nobody paints', "tools/cost.eigs", 'if o.limit != "" and o.window == "":', 'if false:', ANSWERS),
@@ -68,6 +58,6 @@ FAULTS = [
     ('a dump always has four bytes a pixel', "tools/xwd2png.py", 'size = bits // 8', 'size = 4', GATES),
     ('some of the programs of the judge have nothing to do', "eval_policy.eigs", 'range of (min of [o.procs, o.pools * WATERS])', 'range of o.procs', JUDGE),
     ('a document shows an option that is gone', "CLAUDE.md", 'make hints HINTS="--pilot novice"', 'make hints HINTS="--player novice"', COMMANDS),
-    ('the example of what_if finds no such number', "tools/what_if.eigs", '\'s@"tired": 132@', '\'s@"tired": 106@', COMMANDS),
+    ('an example of what_if finds no such number', ".claude/skills/see-and-measure/SKILL.md", '\'s@"tired": 132@', '\'s@"tired": 106@', COMMANDS),
     ('a tool does not say what it takes', "tools/hints.eigs", '{"pilot": "novice", ', '{"pilot": "novice", "depth": 0, ', COMMANDS),
 ]

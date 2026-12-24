@@ -36,8 +36,10 @@ print of "=== Commands ==="
 tools is [f for f in (files_in of "*.eigs tools/*.eigs") if (reads_options of f) and not (starts_with of [f, "test_"])]
 tried is 0
 silent is []
-# (an audit speaks of the program of its day)
+# (an audit speaks of the program of its day, and what comes from the toolkit of any program)
 for file in (files_in of "README.md CLAUDE.md CONTRIBUTING.md $(ls docs/*.md | grep -v docs/audit) .claude/skills/*/SKILL.md .claude/rules/*.md *.eigs tools/*.eigs"):
+    if contains of [read_text of file, "\n# Copied from "] or (starts_with of [read_text of file, "# Copied from "]):
+        continue
     here is 0
     for line in (split of [read_text of file, "\n"]):
         command is command_in of line

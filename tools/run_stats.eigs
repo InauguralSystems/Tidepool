@@ -1,3 +1,5 @@
+# Copied from InauguralSystems/eigs-gfx-testkit 0.2.0; change it there, not here.
+#
 # Paired comparison of two sets of runs: the functions behind
 # tools/compare_runs.eigs, which says what the output means.
 import stats
@@ -80,8 +82,8 @@ define in_one_file(before, after) as:
 define compare_runs(before, after) as:
     seed_random of 1
     local matched is pair_runs of [before, after]
-    local out is {"games": len of matched.pairs, "alone": matched.alone, "numbers": [], "words": []}
-    if out.games == 0:
+    local out is {"runs": len of matched.pairs, "alone": matched.alone, "numbers": [], "words": []}
+    if out.runs == 0:
         return out
     for name in (keys of matched.pairs[0][0]):
         if name != "seed" and (has_key of [matched.pairs[0][1], name]):
@@ -97,8 +99,8 @@ define compare_runs(before, after) as:
                 local ci is mean_interval of (change)
                 local verdict is "no clear change"
                 local differ is len of [v for v in change if v != 0]
-                if out.games < FEWEST_PAIRS:
-                    verdict is "too few games"
+                if out.runs < FEWEST_PAIRS:
+                    verdict is "too few runs"
                 elif differ == 0:
                     verdict is "the same"
                 elif differ < FEWEST_DIFFER:
@@ -141,7 +143,7 @@ define _pad(text, width, right) as:
 
 define report_text(c) as:
     local lines is []
-    append of [lines, f"{c.games} games on the same seeds; {c.alone} left out for want of a partner"]
+    append of [lines, f"{c.runs} runs on the same seeds; {c.alone} left out for want of a partner"]
     if (len of c.numbers) > 0:
         append of [lines, (_pad of ["", 16, false]) + (_pad of ["before", 10, true]) + (_pad of ["after", 10, true]) + (_pad of ["change", 10, true]) + "   95% interval of the change"]
         for m in c.numbers:

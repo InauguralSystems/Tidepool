@@ -14,6 +14,7 @@ pictures can differ. All commands run in the root of the repository.
 | see any moment | `make moments MOMENTS="ring cards"`: one name gives the whole picture, none gives the sheet of all |
 | see the painted pictures | `make art-sheet`; repaint one with `make art ART="lane"` |
 | know what a rule would do | `$EIG tools/what_if.eigs "BITE_COST is 34.0" -- tools/playtest.eigs --pilot steady --out $PWD/new.csv` |
+| the same for a number inside a table | `$EIG tools/what_if.eigs 's@"tired": 132@"tired": 60' -- tools/dodge_window.eigs --kind eel` |
 | know whether that is luck | the same run without the change, then `$EIG tools/compare_runs.eigs old.csv new.csv`: each player has a table of their own |
 | know who wins and who dies of what | `make playtest PLAY="--pilot casual,expert --depth 3 --runs 100"`; a pilot can also be a mind, by its file. Below the first pool the leviathan wears what a winner wore: `--below fins,fins,hide` says what (a part named twice is double), `--below none` that it wears nothing |
 | know whether a lunge is fair | `$EIG tools/dodge_window.eigs --kind eel --depth 4` |
