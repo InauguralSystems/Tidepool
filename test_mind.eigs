@@ -42,11 +42,14 @@ for turned in [1, 5, 11]:
     assert of [worst < 0.000001, f"turning the pool by {turned} sixteenths turns the wishes (off by {worst})"]
 print of "  turning the pool turns the wishes: ok"
 
-# 2. a mind is text a person can read, and text that is not a mind is refused
-back is mind_from_text of (mind_to_text of [shipped, 4711])
+# 2. a mind is text a person can read, and text that is not a mind is refused. These
+# numbers have never been text: the mind that ships was read by the same function, and
+# what that loses would be missing on both sides.
+made_up is [0.37 * i - 5.3 for i in range of (SENSES * 2)]
+back is mind_from_text of (mind_to_text of [made_up, 4711])
 assert of [back.lives == 4711, "the number of lives survives the text"]
 for i in range of (SENSES * 2):
-    assert of [(abs of (back.w[i] - shipped[i])) < 0.0000001, "every number survives the text"]
+    assert of [(abs of (back.w[i] - made_up[i])) < 0.0000001, "every number survives the text"]
 define refused(text) as:
     try:
         mind_from_text of text
@@ -80,7 +83,7 @@ print of "  what is bred: ok"
 # the way before it lunges, and one that lies still (mind null) never is
 # (the first mouth of all waits longer, and in the first pool a snapper, a lancer or an
 # angler opens it)
-define bitten_by(seed, kind, mind, bait, first is 0) as:
+define bitten_by(seed, kind, mind, bait, first is 0, may_dash is 1) as:
     local g is empty_pool of [1, 0, seed]
     g.warned is 1 - first
     local s is HUNTER_SPECS[kind]
@@ -98,6 +101,8 @@ define bitten_by(seed, kind, mind, bait, first is 0) as:
         if mind != null:
             mind_pilot of [g, g.me, mind]
         g.me.divide is 0
+        if may_dash == 0:
+            g.me.dash is 0
         game_tick of g
         for e in g.events:
             if e.what == "bitten":
@@ -111,8 +116,17 @@ for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
     for seed in range of 12:
         hit is hit + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0])
         hit_still is hit_still + (bitten_by of [seed + 1, kind, null, 0])
-assert of [hit <= 7, f"the shipped mind gets out of the way ({hit} of 72 lunges hit)"]
+assert of [hit <= 2, f"the shipped mind gets out of the way ({hit} of 72 lunges hit)"]
 assert of [hit_still == 72, f"and that takes a mind: lying still, {hit_still} of 72 hit"]
+# Out of most lanes one can swim. With these three kinds that is not always enough,
+# and it takes the dash.
+hit_dashing is 0
+hit_swimming is 0
+for kind in [ANGLER, EEL, SHARK]:
+    for seed in range of 36:
+        hit_dashing is hit_dashing + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0])
+        hit_swimming is hit_swimming + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0, 0, 0])
+assert of [hit_dashing <= 3 and hit_swimming >= 10, f"it dashes where swimming is not enough: {hit_dashing} of 108 hit, and {hit_swimming} when it cannot dash"]
 for seed in range of 12:
     stung is stung + (bitten_by of [seed + 1, JELLY, new_mind_of of shipped, STRAYS])
 assert of [stung <= 2, f"it leaves a ring even when there is food in it ({stung} of 12 stung)"]
@@ -121,7 +135,7 @@ for kind in [SNAPPER, LANCER, ANGLER]:
     for seed in range of 12:
         early is early + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0, 1])
 assert of [early <= 3, f"nor does the longer warning of the first mouth lead it back into the lane ({early} of 36 hit)"]
-print of f"  72 lunges of six kinds: the shipped mind is hit {hit} times, lying still {hit_still}; by 36 first mouths {early} times"
+print of f"  72 lunges of six kinds: the shipped mind is hit {hit} times, lying still {hit_still}; by 108 fast ones {hit_dashing} times, without its dash {hit_swimming}; by 36 first mouths {early} times"
 # What she feels of a sting is the ring that is drawn. A third of a second before
 # it comes, no way leads out from near the middle, and near the edge one does.
 define ring_felt(off) as:

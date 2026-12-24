@@ -170,6 +170,8 @@ define compare_players() as:
     assert of [before == (said_by of (["same_runs", "--secs", "4"])), "same_runs says the same about the same game"]
     assert of [before != (said_by of (["what_if", "CELL_SPEED is 6.00000001", "--", "tools/same_runs.eigs", "--secs", "4"])), "and something else when a speed changes in its ninth place"]
     assert of [before != (said_by of (["what_if", "s@tell of [game, \"dash\"@tell of [game, \"splash\"", "--", "tools/same_runs.eigs", "--secs", "4"])), "or when everybody swims as before, and nothing hears them dash"]
+    assert of [before != (said_by of (["what_if", "s@\"speeds\": [2.4,@\"speeds\": [2.40000001,", "--", "tools/same_runs.eigs", "--secs", "4"])), "or when the hunters wander a hair faster, and nothing has come of it yet"]
+    assert of [before == (said_by of (["what_if", "WIN_AFTER is 181", "--", "tools/same_runs.eigs", "--secs", "4"])), "but not when nobody has won and what follows a win is changed"]
 
     for q in [["--tikcs", "20", "cannot read --tikcs"], ["--ticks", "many", "takes a whole number"], ["--ticks", "9.7", "takes a whole number"], ["--ticks", "0", "at least 1"], ["--limit", "16.7", "without --window none is painted"], ["--window", "0x0", "a size like"], ["--window", "1366", "a size like"]]:
         r is start of (["cost", q[0], q[1]])
