@@ -145,7 +145,10 @@ define every_card(size) as:
             app.story.news is "Tamsin was bitten by the leviathan."
             look of [app, f"hint {g.id} for {hand}", size]
     # the pause screen in every water, with nothing grown and with everything, and
-    # with a button that asks
+    # with a button that asks; and with the two longest things that you can be told last
+    local longest is sort_by of [[g.id for g in GUIDE], (id) => 0 - (len of (guide_text of [id, "mouse"]))]
+    app.guide.log is longest[0:2]
+    app.hand is "mouse"
     for water in range of WATERS:
         app.game.water is water
         app.game.me.parts is [water % 2 for i in range of PARTS]
@@ -178,11 +181,18 @@ define every_card(size) as:
         if cause != "crossing":
             append of [ends, [0, cause, ""]]
             append of [ends, [0, cause, "water"]]
+    # (the longest title: it bit her, and she starved of that)
+    append of [ends, [0, "bitten", "water"]]
     for who in ["you", "brain"]:
         app["who"] is who
         for q in ends:
             app.game.won is q[0]
             app.game.cause is q[1]
+            app.story.bit_t is 0 - BITE_KILLS - 1
+            if q[1] == "bitten":
+                app.game.cause is "hunger"
+                app.story.bit is LEVIATHAN
+                app.story.bit_t is app.game.tick
             app.best is q[2]
             app_goto of [app, "end"]
             look of [app, f"end {who} won {q[0]} {q[1]} {q[2]}", size]

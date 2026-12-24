@@ -20,13 +20,22 @@ define tap(key) as:
     up of key
 define mouse(what, x, y, button) as:
     app_event of [app, {"type": what, "x": x, "y": y, "button": button}]
+# what is written in this rectangle in the last picture: the middle of a line counts,
+# because in a tiny window it is higher than its button
+define words_in(r) as:
+    local found is []
+    for o in (draw_ops of null):
+        if o.op == "text" and o.a[0] >= r.x and o.a[0] < r.x + r.w:
+            local y is o.a[1] + (gfx_text_height of o.a[6]) / 2
+            if y >= r.y and y < r.y + r.h:
+                append of [found, o.a[2]]
+    return found
 # press a button where it was drawn in the last frame: its label must have been
 # painted inside the rectangle that takes the click
 define click(id) as:
     for r in _ui.hot:
         if r.id == id:
-            local labels is [o.a[2] for o in (draw_ops of null) if o.op == "text" and o.a[0] >= r.x and o.a[0] < r.x + r.w and o.a[1] >= r.y and o.a[1] < r.y + r.h]
-            assert of [(len of labels) > 0, f"button '{id}' is drawn where it can be pressed"]
+            assert of [(len of (words_in of r)) > 0, f"button '{id}' is drawn where it can be pressed"]
             local x is r.x + r.w * 0.5
             local y is r.y + r.h * 0.5
             mouse of ["mousemove", x, y, 0]
@@ -40,7 +49,7 @@ define click(id) as:
 define label_of(id) as:
     for r in _ui.hot:
         if r.id == id:
-            for o in (draw_ops of null):
-                if o.op == "text" and o.a[0] >= r.x and o.a[0] < r.x + r.w and o.a[1] >= r.y and o.a[1] < r.y + r.h:
-                    return o.a[2]
+            local words is words_in of r
+            if (len of words) > 0:
+                return words[0]
     return ""

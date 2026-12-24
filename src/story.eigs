@@ -18,10 +18,15 @@ DEED_EVERY is 300
 define name_of(seed, n) as:
     return NAMES[(seed * 17 + n * 7) % (len of NAMES)]
 
-# champion is who won the last pool: she is the leviathan of this one
-define new_story(seed, champion) as:
+# She may outlive a bite by a moment and starve on what it has left her. Up to so many
+# ticks later it was the bite that killed her.
+BITE_KILLS is 300
+
+# champion is who won the last pool: she is the leviathan of this one. mine is false
+# when you only watch: then nothing is said to you.
+define new_story(seed, champion, mine is true) as:
     local you is name_of of [seed, 0]
-    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "food": "", "gone": "", "family": "", "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "met": 0, "deed_t": 0 - DEED_EVERY, "rank": 0, "yours": [], "saved": -1, "stung": 0, "dared": 0, "did": _no_deeds of null, "sister": ""}
+    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "food": "", "gone": "", "family": "", "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "met": 0, "deed_t": 0 - DEED_EVERY, "rank": 0, "yours": [], "saved": -1, "stung": 0, "dared": 0, "did": _no_deeds of null, "sister": "", "mine": mine, "bit": 0, "bit_t": 0 - BITE_KILLS - 1}
 
 # what a daughter has done in this water
 define _no_deeds() as:
@@ -33,6 +38,12 @@ define name_in(story, id) as:
         return story.names[key]
     return "she"
 
+# who swims now, as the sentences call her
+define _swimmer(story) as:
+    if story.mine:
+        return "you"
+    return story.line[(len of story.line) - 1]
+
 # ---- words -------------------------------------------------------------
 define a_kind(kind) as:
     if kind == LEVIATHAN:
@@ -41,17 +52,28 @@ define a_kind(kind) as:
         return f"an {KIND_NAMES[kind]}"
     return f"a {KIND_NAMES[kind]}"
 
-# How a run ended: "An eel ate Mira"
-define end_line(name, game) as:
+# What ended her: the name of a kind, or "hunger".
+define cause_of(story, game) as:
+    if game.cause == "hunger" and game.tick - story.bit_t <= BITE_KILLS:
+        return KIND_NAMES[story.bit]
+    return game.cause
+
+# How it ended for who swam last: "An eel ate Mira"
+define end_line(story, game) as:
+    local name is story.line[(len of story.line) - 1]
     if game.won == 1:
         return f"{name} ate the leviathan"
-    if game.cause == "hunger":
+    local cause is cause_of of [story, game]
+    if cause == "hunger":
         return f"{name} starved"
-    local eater is game.cause
+    local eater is cause
     for k in range of (len of KIND_NAMES):
-        if KIND_NAMES[k] == game.cause:
+        if KIND_NAMES[k] == cause:
             eater is a_kind of k
-    return f"{str_upper of eater[0]}{eater[1:]} ate {name}"
+    eater is f"{str_upper of eater[0]}{eater[1:]}"
+    if game.cause == "hunger":
+        return f"{eater} bit {name} to death"
+    return f"{eater} ate {name}"
 
 define _many(kind) as:
     if kind == JELLY:
@@ -210,7 +232,7 @@ define _story_yours(story, game, deeds) as:
 # run it is told in large letters. Returns true then.
 define _story_saved(story, game, e, deeds) as:
     story.did.saved is story.did.saved + 1
-    local act is f"bit {a_kind of e.kind} off you"
+    local act is f"bit {a_kind of e.kind} off {_swimmer of story}"
     if story.saved >= 0:
         _deed of [story, game, e.who, act, 3]
         return false
@@ -282,7 +304,7 @@ define _story_goes_on(story, game) as:
             story.born is story.born + 1
             dict_set of [story.names, f"{e.n}", name_of of [story.seed, story.born]]
             # and the one before her, if there was one, left in the same moment
-            story.family is f"{story.gone}{name_in of [story, e.n]} swims with you."
+            story.family is f"{story.gone}{name_in of [story, e.n]} swims with {_swimmer of story}."
             story.gone is ""
             _news of [story, story.family]
             # her first deed may wait until this has been read
@@ -301,36 +323,51 @@ define _story_goes_on(story, game) as:
                     story.next is f"{story.champion}, who won the last pool, is the leviathan now."
         elif w == "became_kin":
             local name is name_in of [story, e.n]
-            local mother is story.line[(len of story.line) - 1]
+            local ended is end_line of [story, game]
             append of [story.line, name]
-            _headline of [story, f"{end_line of [mother, game]}. You are {name} now."]
+            local on is f"{name} swims on."
+            local has is f"{name} has"
+            if story.mine:
+                on is f"You are {name} now."
+                has is "You have"
+            _headline of [story, f"{ended}. {on}"]
             story.news_t is 0
+            story.bit_t is 0 - BITE_KILLS - 1
             story.did is _no_deeds of null
             story.sister is ""
             if e.lost >= 0:
                 local lost_part is str_lower of PART_NAMES[e.lost]
                 if game.me.parts[e.lost] > 0:
-                    _news of [story, f"You have her {lost_part}, but not double."]
+                    _news of [story, f"{has} her {lost_part}, but not double."]
                 else:
                     _news of [story, f"Her {lost_part} died with her."]
         elif w == "beaten":
-            _headline of [story, "It is small enough to swallow. Eat it!"]
+            if story.mine:
+                _headline of [story, "It is small enough to swallow. Eat it!"]
+            else:
+                _headline of [story, "It is small enough to swallow."]
             story.news_t is 0
         elif w == "won":
-            _headline of [story, "You ate the leviathan!"]
+            if story.mine:
+                _headline of [story, "You ate the leviathan!"]
+            else:
+                _headline of [story, f"{end_line of [story, game]}!"]
             story.news_t is 0
         elif w == "died":
             if game.over == 1:
-                _headline of [story, f"{end_line of [story.line[(len of story.line) - 1], game]}."]
+                _headline of [story, f"{end_line of [story, game]}."]
                 story.news_t is 0
         elif w == "ring_back":
-            _news of [story, "What it bit off you has healed it: a ring is back."]
+            _news of [story, f"What it bit off {_swimmer of story} has healed it: a ring is back."]
             story.deed_t is game.tick
             story.rank is 3
         elif w == "stung":
             if e.n == game.me.id and story.stung == 0:
                 story.stung is 1
-                _news of [story, "Its tail stings: that was a little of your bar."]
+                local whose is "her"
+                if story.mine:
+                    whose is "your"
+                _news of [story, f"Its tail stings: that was a little of {whose} bar."]
                 story.deed_t is game.tick
                 story.rank is 3
         elif w == "kin_died":
@@ -341,4 +378,7 @@ define _story_goes_on(story, game) as:
         elif w == "killed" or w == "swallowed":
             _deed of [story, game, e.who, f"ate {a_kind of e.n}", 1]
         elif w == "bitten":
+            if e.n == game.me.id:
+                story.bit is e.kind
+                story.bit_t is game.tick
             _deed of [story, game, e.n, f"was bitten by {a_kind of e.kind}", 1]

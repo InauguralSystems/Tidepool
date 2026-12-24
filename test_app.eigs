@@ -42,7 +42,7 @@ assert of [app.game.depth == 2 and app.record.depth == 2, "a run is swum in the 
 assert of [app.game.seed == 13, f"the first run is in the pool that was asked for ({app.game.seed})"]
 tap of "escape"
 frame of null
-assert of [(len of [o for o in (draw_ops of null) if o.op == "text" and o.a[2] == "#13"]) == 1, "and the pause screen names it"]
+assert of [(len of [o for o in (draw_ops of null) if o.op == "text" and o.a[2] == "seed 13"]) == 1, "and the pause screen names it"]
 tap of "escape"
 app.record.deepest is 0
 app.record.depth is 0
@@ -247,6 +247,22 @@ for ends in ["again", "title"]:
     tap of "escape"
     frame of null
     assert of [app.sure == "", f"'{ends}': nothing is asked when you come back"]
+    # A double click does not answer what nobody can have read yet.
+    click of ends
+    frame of null
+    for i in range of 3:
+        run of 8
+        click of ends
+        frame of null
+        assert of [app.screen == "pause" and app.game.seed == seed and app.sure == ends, f"'{ends}': clicked again after {8 * (i + 1)} ticks it still asks"]
+    click of "sound"
+    frame of null
+# What you were told last stands there, the newest first, and as something that was
+# said, not as something that is so now.
+app.guide.log is ["lunge", "swim"]
+frame of null
+told is join of [[o.a[2] for o in (draw_ops of null) if o.op == "text"], " "]
+assert of [contains of [told, f"Told last: {guide_text of ["lunge", "keys"]} Before that: {guide_text of ["swim", "keys"]}"], f"what you were told: '{told}'"]
 click of "resume"
 run of WAKES
 print of "  pause: ok"
@@ -386,7 +402,7 @@ for q in [[0.9, " hunt grazers"], [0.0, "no longer hunt grazers"], [0.0, "leave 
     text is on_the_cards of q[0]
     assert of [contains of [text, q[1]] and (contains of [text, "no longer"]) == (contains of [q[1], "no longer"]) and (contains of [text, "grazers now"]) == (contains of [q[1], "now"]), f"after {q[0]} of the grazers: '{q[1]}' in '{text}'"]
 # What a part does is on its card, and what it does when it grows double.
-for q in [[76.0, "only one ring of the leviathan"], [100.0, "two rings of the leviathan"]]:
+for q in [[76.0, "counts for two, except on the leviathan"], [100.0, "counts for two, on the leviathan too"]]:
     app.game.water is 1
     app.game.me.parts is [0 for i in range of PARTS]
     divide_at of [q[0], [SNAPPER]]
@@ -616,6 +632,7 @@ for leave in ["title", "again", "window"]:
             frame of null
             click of leave
             frame of null
+            run of UNREAD
             click of leave
         left is f"left by {leave}, won {wins}"
         assert of [app.save == 1 and app.record.runs == runs + 1 and app.record.wins == won + wins, f"{left}: the run is remembered ({app.record.runs - runs} runs, {app.record.wins - won} wins)"]
@@ -638,6 +655,7 @@ frame of null
 # the mouse moves in the frame in which the screen changes: the buttons it
 # would light are not there any more
 app_press of [app, "title"]
+run of UNREAD
 app_press of [app, "title"]
 for r in [[10, 10], [300, 300], [342, 330], [256, 360], [342, 400], [342, 450], [342, 500]]:
     mouse of ["mousemove", r[0], r[1], 0]

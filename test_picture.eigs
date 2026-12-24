@@ -194,6 +194,68 @@ for way in [0.2, 1.5, 3.0, -1.7]:
 assert of [frames > 4 * SWEEP_WARNING / 3 and seen_it > 100, f"the warning and the crossing were both drawn ({frames}, {seen_it})"]
 print of f"  the crossing, {frames} frames in four directions: ok"
 
+# Whatever you see of the giant, you see it come and go: it comes up where its lane
+# begins and goes down where that ends, ring after ring, long after its head is through.
+# That holds too for somebody who flees along its lane, further than half round the pool,
+# or swims to where it comes up.
+define giant_seen() as:
+    # its head and rings whose middle is in the window, each by its size: [alpha, inside]
+    local out is {}
+    for name in ["levi2", "levi_link"]:
+        for o in (draw_ops of null):
+            if o.op == "image" and o.a[0] == name:
+                local x is o.a[1] + o.a[3] * 0.5
+                local y is o.a[2] + o.a[4] * 0.5
+                local inside is min of [x, y, _cam.w - x, _cam.h - y]
+                if inside > 0.0:
+                    dict_set of [out, f"{name} {o.a[3]}", [o.a[5], inside]]
+    return out
+after is 0
+strong is 0
+far_along is 0.0
+# units a tick: slow enough that the giant swims beside you when you are that far
+FLEES_AT is 0.06
+for flees in [0, 1, -2]:
+    for way in [0.2, 1.5, 3.0, -1.7]:
+        g is empty_pool of SWEEP_WATER
+        g.sweeps is 1
+        g.sweep_wait is 1
+        game_tick of g
+        g.sweep.ang is way
+        begun is [g.me.px, g.me.py]
+        view_reset of g
+        was is {}
+        for i in range of 900:
+            if flees != 0:
+                along is i * FLEES_AT * flees
+                g.me.px is wrap_coord of [begun[0] + (cos of way) * along, WORLD_W]
+                g.me.py is wrap_coord of [begun[1] + (sin of way) * along, WORLD_H]
+                cam_jump of [g.me.px, g.me.py]
+                if (len of (keys of was)) > 0:
+                    far_along is max of [far_along, along]
+            draw_now of g
+            now is giant_seen of null
+            for pair in [[was, now, "is gone"], [now, was, "is there"]]:
+                for k in (keys of (pair[0])):
+                    a is pair[0][k]
+                    b is 0
+                    if has_key of [pair[1], k]:
+                        b is pair[1][k][0]
+                    strong is max of [strong, a[0]]
+                    # (whatever is nearer to the edge may have swum over it)
+                    if a[1] > 0.4 * _cam.k:
+                        assert of [a[0] - b <= 30, f"direction {way}, fleeing {flees}: {k} {pair[2]} at once {i} ticks after the warning ({a[0]}, {b})"]
+            if g.sweep == null and (len of (keys of now)) > 0:
+                after is after + 1
+            was is now
+            g.me.safe is 1000
+            game_tick of g
+            view_tick of g
+            g.sweep_wait is 100000
+        assert of [(len of (drawn of "levi_link")) + (len of (drawn of "levi2")) == 0, f"direction {way}: in the end it is all gone"]
+assert of [after > 300 and strong == 255 and far_along > WORLD_H / 2, f"its body was seen after its head was through ({after} ticks, {strong}, {far_along} units along)"]
+print of f"  the giant comes and goes, {after} ticks of it after its head was through: ok"
+
 # ---- the way out -------------------------------------------------------
 # The arrows beside you lead out of a lane by the nearer side, and out of a ring
 # away from its middle; whoever is out of it, or not meant, sees none. `id` is the one

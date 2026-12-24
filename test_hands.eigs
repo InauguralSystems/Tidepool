@@ -143,8 +143,9 @@ assert of [app.screen == "title" and app.record.wins == 1, "and back to the titl
 print of f"  with the {hand}: {clock_text of took}, told {len of (keys of said)} things"
 
 # The same keys, in a window of another shape, and with hardly a picture painted. (A
-# mouse points at what is in the picture, so it needs the same window; and two of the
-# hints are about what is in it, so what has been learned need not be the same.)
+# mouse points at what is in the picture, so it needs the same window; and one of the
+# hints, that the leviathan swims far below, waits until you have it in the window, so
+# what has been learned need not be the same.)
 define kept_of(app) as:
     app.record.learned is []
     return json_encode of app.record

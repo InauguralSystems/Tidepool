@@ -94,6 +94,7 @@ define app_goto(app, screen) as:
     app.since is 0
     app.idle is 0
     app.sure is ""
+    app.asked is 0
     app.under is ""
     # the buttons of the last screen are gone, though no picture was drawn yet
     _ui.hot is []
@@ -125,7 +126,7 @@ define app_start(app, who) as:
     if depth < 0:
         # nobody who has won anything swims below the gentle pool
         below is ""
-    app.story is new_story of [seed, below]
+    app.story is new_story of [seed, below, who == "you"]
     story_begins of [app.story, app.game]
     app["who"] is who
     if who == "auto":
@@ -225,8 +226,12 @@ define app_press(app, id) as:
     if app.screen == "pause" and (id == "again" or id == "title") and app.sure != id:
         # that would end the run: the button asks whether you mean it
         app.sure is id
+        app.asked is app.since
         append of [app.events, {"what": "press", "x": 0, "y": 0, "n": 0}]
         return 1
+    if app.sure == id and app.since - app.asked < UNREAD:
+        # nobody can have read the question yet: that was a double click
+        return 0
     app.sure is ""
     if id == "swim" or id == "again":
         app_start of [app, "you"]

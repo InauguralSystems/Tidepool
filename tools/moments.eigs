@@ -346,6 +346,14 @@ define _at_beaten(app) as:
     wound_hunter of [app.game, h, app.game.me, BOSS_HP]
     story_tick of [app.story, app.game]
     _run of [app, 10]
+# and out of the picture: a light at the edge leads to it
+define _at_flees(app) as:
+    _at_beaten of app
+    local h is app.game.hunters[0]
+    h.px is wrap_coord of [app.game.me.px + 20.0, WORLD_W]
+    h.py is wrap_coord of [app.game.me.py - 13.0, WORLD_H]
+    lay_links of h
+    _run of [app, 60]
 define _at_pause(app) as:
     _at_parts of app
     app_goto of [app, "pause"]
@@ -393,7 +401,7 @@ define _at_watch(app) as:
     # with a daughter beside it
     _run_until of [app, (a) => (len of [k for k in a.game.kin if (torus_dist of [k.px, k.py, a.game.me.px, a.game.me.py]) < 6.0]) > 0]
 
-MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["below", _at_below], ["nearer", _at_nearer], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["over", _at_over], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["saved", _at_saved], ["dead", _at_dead], ["arriving", _at_arriving], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["single", _at_single], ["dared", _at_dared], ["last_cards", _at_last_cards], ["carries", _at_carries], ["gift", _at_gift], ["away", _at_away], ["cloud", _at_cloud], ["parts", _at_parts], ["double", _at_double], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["stung", _at_stung], ["beaten", _at_beaten], ["pause", _at_pause], ["pause_last", _at_pause_last], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
+MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["below", _at_below], ["nearer", _at_nearer], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["over", _at_over], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["saved", _at_saved], ["dead", _at_dead], ["arriving", _at_arriving], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["single", _at_single], ["dared", _at_dared], ["last_cards", _at_last_cards], ["carries", _at_carries], ["gift", _at_gift], ["away", _at_away], ["cloud", _at_cloud], ["parts", _at_parts], ["double", _at_double], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["stung", _at_stung], ["beaten", _at_beaten], ["flees", _at_flees], ["pause", _at_pause], ["pause_last", _at_pause_last], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
 
 # a new app in one of these moments
 define moment(name, w, h, record) as:

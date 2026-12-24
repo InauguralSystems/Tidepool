@@ -85,6 +85,10 @@ define pool_for(id, learned) as:
         e["who"] is g.me.id
     elif id == "meat":
         meat_at of g
+    elif id == "away":
+        # beaten, and out of the picture
+        g.water is BOSS_WATER
+        hunter_at of [g, LEVIATHAN, 20.0, 0.0, 0.0, FLEE]
     elif id == "full":
         g.me.bar is BAR_FULL
         g.me.full is 1
@@ -109,6 +113,8 @@ define pool_for(id, learned) as:
         assert of [false, f"no pool is staged for '{id}'"]
     return {"g": g, "guide": guide}
 define tick(q, frames is 1) as:
+    # you are in the middle of the picture
+    cam_jump of [q.g.me.px, q.g.me.py]
     guide_tick of [q.guide, q.g, "keys", frames]
     q.g.events is []
 # that moment, one tick later
@@ -143,12 +149,13 @@ print of f"  {len of GUIDE} sentences, each at its moment: ok"
 # these times it is up whatever else there may be to say, unless that cannot wait; for
 # the second one if there is nothing else. It goes with its moment if it would become
 # untrue or useless: those are in the list. ("last" and "starving" ask for something to
-# be eaten. When their moment is over you have, and they say so in green: see below.)
+# be eaten, and "away" for something to be found. When their moment is over you have, and
+# they say so in green: see below.)
 define quickly_read(text) as:
     return 30 + 15 * (len of (split of [text, " "]))
 define slowly_read(text) as:
     return 30 + 24 * (len of (split of [text, " "]))
-GOES_WITH_ITS_MOMENT is ["sweep", "beside", "ring", "lead", "lunge", "aim", "again", "tail", "full", "divide"]
+GOES_WITH_ITS_MOMENT is ["sweep", "beside", "ring", "lead", "lunge", "aim", "again", "tail", "meat", "light", "full", "divide"]
 for kind in range of SCRAPS:
     append of [GOES_WITH_ITS_MOMENT, KIND_NAMES[kind]]
 # the moment goes by: nobody is about, and the bar is longer than a bite again
@@ -178,8 +185,8 @@ for s in GUIDE:
     up is lasts of [q, s.id]
     if list_contains of [GOES_WITH_ITS_MOMENT, s.id]:
         assert of [up <= 1, f"{s.id}: is not said any more when it is over ({up})"]
-    elif s.id == "last" or s.id == "starving":
-        assert of [q.guide.read[s.id] == 1 and up < 60, f"{s.id}: whoever has eaten has done it ({up})"]
+    elif list_contains of [["last", "starving", "away"], s.id]:
+        assert of [q.guide.read[s.id] == 1 and up < 60, f"{s.id}: whoever has eaten, or found it, has done it ({up})"]
     else:
         assert of [up >= takes_to_read of text, f"{s.id}: is read to its end even so ({up} pictures of {takes_to_read of text})"]
 print of "  long enough to be read: ok"
@@ -259,18 +266,18 @@ URGENT is [["swim", "lunge"], ["swim", "aim"], ["swim", "meat"], ["hurt", "tail"
 for p in URGENT:
     q is while_up of [p[0], p[1]]
     assert of [q.guide.now == p[1], f"'{p[1]}' does not wait for '{p[0]}' ({q.guide.now})"]
-WAITING is [["lunge", "tail"], ["lunge", "snapper"], ["sweep", "tail"], ["snapper", "tail"], ["meat", "hurt"], ["goal", "hurt"], ["lunge", "early"], ["eel", "angler"], ["tail", "hurt"], ["swim", "hurt"]]
+WAITING is [["lunge", "tail"], ["lunge", "snapper"], ["sweep", "tail"], ["lancer", "tail"], ["meat", "hurt"], ["goal", "hurt"], ["lunge", "early"], ["eel", "angler"], ["tail", "hurt"], ["swim", "hurt"]]
 for p in WAITING:
     q is while_up of [p[0], p[1]]
     assert of [q.guide.now == p[0], f"'{p[1]}' waits until '{p[0]}' has been read ({q.guide.now})"]
 # but only until somebody who reads slowly has read it, and what only explains something
 # comes a second after a quick reader is done, at the soonest
-for p in [["snapper", "tail", 0], ["meat", "hurt", 60], ["swim", "hurt", 60]]:
+for p in [["lancer", "tail", 0], ["meat", "hurt", 60], ["swim", "hurt", 60]]:
     q is while_up of [p[0], p[1]]
     q.g.hunters is [h for h in q.g.hunters if h.state == TIRED or p[1] != "tail"]
-    if p[0] == "snapper":
+    if p[0] == "lancer":
         # it can still be seen, or its sentence would go
-        mouth_at of [q.g, SNAPPER, 6.0, 1]
+        mouth_at of [q.g, LANCER, 6.0, 1]
     text is guide_says of [q.guide, "keys"]
     needs is max of [slowly_read of text, (quickly_read of text) + p[2]]
     up is 21
@@ -353,6 +360,119 @@ assert of [q.guide.now == "snapper", "a snapper is spoken of, though its mouth i
 mouth_at of [q.g, EEL, 4.0, 0]
 tick of (q)
 assert of [q.guide.now != "snapper", "and not while an eel opens its mouth at you"]
+# nor when you have divided, and it is food
+for kind in [SNAPPER, JELLY]:
+    q is told of (KIND_NAMES[kind])
+    q.g.hunters[0].state is FLEE
+    tick of (q)
+    assert of [q.guide.now == "", f"a {KIND_NAMES[kind]} that you can swallow is still introduced ('{q.guide.now}')"]
+# or when it is tired and its tail can be bitten, until you know that; it will be said
+# another time
+for knows in [0, 1]:
+    q is told of "snapper"
+    if knows == 1:
+        append of [q.guide.learned, "tail"]
+    for i in range of 20:
+        tick of (q)
+    q.g.hunters is []
+    hunter_at of [q.g, SNAPPER, 3.0, 0.0, PI, TIRED]
+    tick of (q)
+    assert of [q.guide.now == ["tail", "snapper"][knows], f"a tired snapper: '{q.guide.now}', and you know tails: {knows}"]
+    assert of [q.guide.read["snapper"] == null, "what it is has not been read yet"]
+
+# ---- nothing is said about what cannot be seen -------------------------
+# Of what lies in wait one speaks as soon as it can be seen well, of what hunts when it
+# opens its mouth. The first has a place, and you may swim past it while you read.
+for m in [[ANGLER, "angler"], [JELLY, "jelly"], [SNAPPER, ""], [EEL, ""]]:
+    for far in [6.0, 12.0, 20.0]:
+        q is {"g": empty_pool of 2, "guide": new_guide of (["swim"])}
+        hunter_at of [q.g, m[0], far, 0.0, PI, PATROL]
+        tick of (q)
+        want is ""
+        if far < 10.0:
+            want is m[1]
+        assert of [q.guide.now == want, f"{KIND_NAMES[m[0]]} at rest, {far} units away: '{q.guide.now}'"]
+        if want != "":
+            for i in range of 40:
+                q.g.hunters[0].px is wrap_coord of [q.g.me.px + far + i * 0.35, WORLD_W]
+                tick of (q)
+            assert of [q.guide.now == want, f"{KIND_NAMES[m[0]]}: it is still up {far + 14.0} units later ('{q.guide.now}')"]
+# ... and not while something is after you: there would be no time for it.
+for chased in [1, 0]:
+    q is {"g": empty_pool of 2, "guide": new_guide of (["swim", "eel"])}
+    hunter_at of [q.g, ANGLER, 6.0, 0.0, PI, PATROL]
+    hunter_at of [q.g, EEL, -9.0, 0.0, 0.0, [PATROL, CHASE][chased]]
+    tick of (q)
+    assert of [q.guide.now == ["angler", ""][chased], f"an angler at rest, hunted by an eel {chased}: '{q.guide.now}'"]
+# A tail has to be in the picture (which is wider than high), and the word about it goes
+# when its owner has left it for good.
+for at in [[7.0, 0.0, "tail"], [0.0, 3.0, "tail"], [0.0, 7.6, ""], [0.0, -7.6, ""]]:
+    q is {"g": empty_pool of 2, "guide": new_guide of (["swim"])}
+    # it looks at you, so its tail is on the far side
+    hunter_at of [q.g, SNAPPER, at[0], at[1], atan2 of [0.0 - at[1], 0.0 - at[0]], TIRED]
+    tick of (q)
+    assert of [q.guide.now == at[2], f"a tail behind {at[0]}, {at[1]}: '{q.guide.now}'"]
+q is told of "tail"
+for i in range of 10:
+    tick of (q)
+for at in [[9.0, "tail"], [13.0, ""]]:
+    q.g.hunters[0].py is wrap_coord of [q.g.me.py + at[0], WORLD_H]
+    tick of (q)
+    assert of [q.guide.now == at[1], f"it swam out of the picture, {at[0]} units away: '{q.guide.now}'"]
+# A red bit has to be in the picture as well, and not at your mouth already. If you eat
+# one while this is said, that was it.
+define with_meat(dx, dy) as:
+    local q is {"g": empty_pool of 2, "guide": new_guide of (["swim"])}
+    meat_at of (q.g)
+    q.g.meat[0].px is wrap_coord of [q.g.me.px + dx, WORLD_W]
+    q.g.meat[0].py is wrap_coord of [q.g.me.py + dy, WORLD_H]
+    tick of (q)
+    return q
+for at in [[4.0, 0.0, "meat"], [0.8, 0.0, ""], [0.0, 7.9, ""]]:
+    q is with_meat of [at[0], at[1]]
+    assert of [q.guide.now == at[2], f"a red bit at {at[0]}, {at[1]}: '{q.guide.now}'"]
+q is with_meat of [4.0, 0.0]
+q.g.meat[0].px is q.g.me.px
+tick of (q)
+assert of [q.guide.now == "meat" and q.guide.done == 0, "it stays until the bit is gone"]
+q.g.meat is []
+append of [q.g.events, {"what": "ate_meat", "n": q.g.me.id}]
+tick of (q)
+assert of [q.guide.now == "meat" and q.guide.done > 0, f"and turns green when you ate it ('{q.guide.now}', {q.guide.done})"]
+q is with_meat of [4.0, 0.0]
+q.g.meat is []
+tick of (q)
+assert of [q.guide.now == "", f"somebody else ate it: '{q.guide.now}'"]
+# The beaten leviathan: well out of sight there is a word about the light that leads to
+# it, until you have found it.
+for m in [[FLEE, 20.0, "away"], [FLEE, 14.0, ""], [FLEE, 6.0, ""], [PATROL, 20.0, ""], [TIRED, 20.0, ""]]:
+    q is {"g": empty_pool of BOSS_WATER, "guide": new_guide of (["swim", "boss"])}
+    hunter_at of [q.g, LEVIATHAN, m[1], 0.0, 0.0, m[0]]
+    tick of (q)
+    assert of [q.guide.now == m[2], f"the leviathan in state {m[0]}, {m[1]} units away: '{q.guide.now}'"]
+    if m[2] != "":
+        q.g.hunters[0].px is wrap_coord of [q.g.me.px + 14.0, WORLD_W]
+        tick of (q)
+        assert of [q.guide.now == "away" and q.guide.done == 0, "still behind the edge"]
+        q.g.hunters[0].px is wrap_coord of [q.g.me.px + 12.0, WORLD_W]
+        tick of (q)
+        assert of [q.guide.now == "away" and q.guide.done > 0, f"found: that is said in green ('{q.guide.now}', {q.guide.done})"]
+# The light that leads to food, when a bite would kill you and there is none to be seen.
+for m in [[20.0, "light"], [14.0, ""], [10.0, ""]]:
+    q is {"g": empty_pool of 2, "guide": new_guide of (["swim", "last"])}
+    cam_jump of [q.g.me.px, q.g.me.py]
+    q.g.me.bar is 20.0
+    plant_at of [q.g, 0, m[0], 0.0]
+    tick of (q)
+    assert of [q.guide.now == m[1], f"green {m[0]} units away: '{q.guide.now}'"]
+    if m[1] != "":
+        q.g.plants[0].px is wrap_coord of [q.g.me.px + 14.0, WORLD_W]
+        tick of (q)
+        assert of [q.guide.now == "light" and q.guide.done == 0, "still behind the edge"]
+        q.g.plants[0].px is wrap_coord of [q.g.me.px + 10.0, WORLD_W]
+        tick of (q)
+        assert of [q.guide.now == "light" and q.guide.done > 0, f"found: that is said in green ('{q.guide.now}', {q.guide.done})"]
+print of "  nothing about what cannot be seen: ok"
 # a moment of silence, before what can wait, and a long one before the same again
 # (while a mouth is open at you, though, nothing is begun that is about something else)
 for id in ["tail", "hurt", "meat", "last"]:
@@ -817,6 +937,12 @@ define press_e(water, bar) as:
     return app.guide.now
 assert of [(press_e of [1, 50.0]) == "early" and app.game.water == 1, f"E is answered when the bar is too short ({app.guide.now})"]
 assert of [(press_e of [BOSS_WATER, 95.0]) == "deepest", f"and where there is nowhere left to go ({app.guide.now})"]
+# ... but not when it is all over
+app.game.over is 1
+app.guide.now is ""
+app_event of [app, {"type": "keydown", "key": "e"}]
+ticks_in of [app, 2]
+assert of [app.guide.now == "" and app.guide.asked == "", f"nobody who has won is told to eat the leviathan ('{app.guide.now}')"]
 # after a bite, what the red line is; and when the next one kills, that
 app_start of [app, "you"]
 app.guide.learned is ["swim"]

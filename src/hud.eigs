@@ -35,20 +35,22 @@ define _draw_ladder(game, x, cy) as:
     local water is game.water
     local step is px of 36
     x is x + step / 2
+    # beaten, it is food as well
+    local beaten is (len of [h for h in game.hunters if h.kind == LEVIATHAN and h.state == FLEE]) > 0
     for q in (_rungs of game):
         local family is FAMILY[q[0]]
         # a lancer is all length: at the same scale it would touch its neighbours
         local r is px of 12
         if q[0] == LANCER:
             r is px of 9
-        if q[1] == water:
+        if q[1] == water - 1 or (beaten and q[0] == LEVIATHAN):
+            sprite of [f"fry_{family}", x, cy, r * 0.75 / HUNT_BAKED, 0, 235]
+        elif q[1] == water:
             if q[0] == LEVIATHAN:
                 sprite of ["levi1", x, cy, r / LEVI_BAKED, 0, 255]
             else:
                 sprite of [f"{family}0", x, cy, r / HUNT_BAKED, 0, 255]
             draw_rrect of [x - (px of 9), cy + (px of 17), px of 18, px of 3, 1, INK_AMBER[0], INK_AMBER[1], INK_AMBER[2], 230]
-        elif q[1] == water - 1:
-            sprite of [f"fry_{family}", x, cy, r * 0.75 / HUNT_BAKED, 0, 235]
         else:
             _icon of [f"dark_{family}", x, cy, px of 28, 255]
         x is x + step

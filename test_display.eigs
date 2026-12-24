@@ -221,6 +221,14 @@ for water in range of WATERS:
         assert of [there == want, f"water {water + 1}: a {KIND_NAMES[q[0]]} of water {q[1] + 1} is there {there} times, not {want}"]
         seen is seen + there
     assert of [seen >= 2, f"water {water + 1}: somebody is there"]
+# The beaten leviathan is food like everything you have outgrown: green, with no line
+# under it.
+for beaten in [0, 1]:
+    g is empty_pool of BOSS_WATER
+    hunter_at of [g, LEVIATHAN, 5.0, 0.0, PI, [PATROL, FLEE][beaten]]
+    show of g
+    lines is [p for p in (pieces of INK_AMBER) if p[3] == px of 3]
+    assert of [(len of (pics of "fry_levi")) == beaten and (len of (pics of "levi1")) == 1 - beaten and (len of lines) == 1 - beaten, f"the leviathan, beaten {beaten}: {len of (pics of "fry_levi")} green, {len of (pics of "levi1")} not, {len of lines} lines"]
 print of "  what you may do is lit: ok"
 
 # ---- your daughter -----------------------------------------------------
@@ -331,6 +339,38 @@ steady is [q[0][1] for q in near]
 beats is [q[0][1] for q in open_]
 assert of [(max of steady) == (min of steady) and (max of beats) - (min of beats) > 100, f"and it beats when a mouth is open ({beats})"]
 assert of [(len of (edge_light of [15.0, CHASE, 0])[0]) == 0 and (len of (edge_light of [5.0, CHASE, 1])[0]) == 0, "not for one that wants somebody else, nor for one that you can see"]
+# Of such a light one sees half at an edge, and not much less in a corner. The beaten
+# leviathan goes round the picture once.
+define seen_of(a) as:
+    # how much of the round light in this box is in the window
+    local all is 0
+    local seen is 0
+    for i in range of 21:
+        for j in range of 21:
+            local dx is (i - 10) / 10.0
+            local dy is (j - 10) / 10.0
+            if dx * dx + dy * dy <= 1.0:
+                all is all + 1
+                local x is a[1] + a[3] * (0.5 + dx / 2)
+                local y is a[2] + a[4] * (0.5 + dy / 2)
+                if x >= 0 and x <= 1024 and y >= 0 and y <= 640:
+                    seen is seen + 1
+    return seen / all
+least is 1.0
+for i in range of 72:
+    turned is i * 5 / DEGREES
+    g is empty_pool of BOSS_WATER
+    hunter_at of [g, LEVIATHAN, 22.0 * (cos of turned), 22.0 * (sin of turned), 0.0, FLEE]
+    looked_at of g
+    draw_record_begin of null
+    draw_edges of g
+    light is pics of "glow_green"
+    assert of [(len of light) == 1, f"one light leads to it, {i * 5} degrees round ({len of light})"]
+    x is light[0][1] + light[0][3] / 2 - 512
+    y is light[0][2] + light[0][4] / 2 - 320
+    assert of [x * (cos of turned) >= -1.0 and y * (sin of turned) >= -1.0, f"on the side where it is ({x}, {y}, {i * 5} degrees)"]
+    least is min of [least, seen_of of light[0]]
+assert of [least > 0.4, f"of the light at least {least} can be seen, wherever it is"]
 
 # What she gives you flies from her to you.
 for q in [[4.0, 1.0], [-3.0, -2.0], [0.5, 3.0]]:

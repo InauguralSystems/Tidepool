@@ -209,7 +209,8 @@ are no help against it.
 **One threat at a time.** Only one mouth is open in the whole pool, whoever owns
 it, and no mouth opens whose aim would stop before a dash that met the last one
 is back. While one is open no other hunter holds you in its lane: it is pushed aside.
-Nobody opens a mouth from the moment the leviathan is announced until it has crossed.
+Nobody opens a mouth from the moment the leviathan is announced until its head is through:
+the body that swims after it bites nobody.
 After a hunt there is a calm in which nobody starts another on you: graze, be hunted,
 breathe. The hunts are after you; only every third is after your daughter, and only if
 she swims within twelve units of you, in the picture or just outside it.
@@ -467,7 +468,7 @@ of them.
 | 2 | Whoever leaves the lane by the side they are nearer to (from its middle, by the one they are swimming to) and dashes when the light turns white is missed by every lunge of every kind, from every range it opens at: in the first pool from 5 ticks before until a third of a second after, in the ninth until 9 ticks after, in the deepest at that very moment. Whoever does nothing until the light is white, and then turns and dashes in one, has 18 ticks for it in the first pool and 9 in the ninth; in the deepest it has to be at once, and even then one time in twenty-four may be too late. Whoever stands still and does nothing is bitten every time. A dash much too soon saves nobody from a lancer, one in five from a shark and two in three from an eel; and of those who dash a little too soon by the side they are swimming to, a lancer catches half | `test_lunges` |
 | 3 | The next dash after that takes you to its tail while it is still soft, with a sixth of a second to spare | `test_lunges` |
 | 4 | Whoever starts within a third of a second of a ring being drawn is out of it in time by swimming alone, in every pool from the gentle one to the deepest | `test_rules` |
-| 5 | Never two mouths open; never two aims that stop closer together than a dash takes to come back; none opens from the moment the leviathan is announced until it has crossed; and while one is open no other hunter holds you in its lane | `test_whole_runs`, `test_rules` |
+| 5 | Never two mouths open; never two aims that stop closer together than a dash takes to come back; none opens from the moment the leviathan is announced until its head is through; and while one is open no other hunter holds you in its lane | `test_whole_runs`, `test_rules` |
 | 6 | No hunter comes in inside the picture, nor does its tail, whatever the shape of the window | `test_whole_runs`, `test_screens` |
 | 7 | What hunts in one water is food in the next and gone in the one after | `test_whole_runs` |
 | 8 | There are three cards for as long as that many parts are left, each for a part you do not have, and you grow one. Whoever was full, or divided in a lane that had lit up for them, grows it double, and her daughter grows it single. A death costs the part grown last, or half of it if it was double, and no other | `test_whole_runs`, `test_rules` |
@@ -521,7 +522,7 @@ four times as much as a middling part. The claims stand below as they were made.
   without limit, so choosing them decided nothing. Now it is one part for a
   division, first of all from what you ate, and never more than four of the eight.
 - **Choosing a diet from a menu.** You are what you ate, and the last card says
-  so: she lived on green, or on meat, or she ate everything.
+  so: mostly green, mostly meat, or both alike.
 - **Calling a mate.** Nothing came of it. Dividing does its job.
 - **The deep Q-network.** It never produced a policy good enough to ship, and
   its senses did not contain the leviathan. It is in the history at `53410e7`,
