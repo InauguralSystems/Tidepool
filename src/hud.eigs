@@ -26,14 +26,16 @@ PART_ICON is ["icon_filter", "icon_fins", "icon_jaw", "icon_jet", "icon_spikes",
 define _icon(name, x, y, size, alpha) as:
     sprite_box of [name, x, y, size, size, 0, alpha]
 
-# The ladder: amber hunts you now, green is food now, dark is still to come,
-# and what you have outgrown twice has faded away. It says so without colours
-# too: what hunts you is underlined, and food is smaller.
+# The ladder: amber hunts you now, green is food now, dark is still to come, and what
+# you have outgrown twice is gone. It says so without colours too: what hunts you is
+# underlined, and food is smaller.
+define _rungs(game) as:
+    return [q for q in (ladder_row of game) if q[1] >= game.water - 1]
 define _draw_ladder(game, x, cy) as:
     local water is game.water
     local step is px of 36
     x is x + step / 2
-    for q in (ladder_row of game):
+    for q in (_rungs of game):
         local family is FAMILY[q[0]]
         # a lancer is all length: at the same scale it would touch its neighbours
         local r is px of 12
@@ -47,10 +49,8 @@ define _draw_ladder(game, x, cy) as:
             draw_rrect of [x - (px of 9), cy + (px of 17), px of 18, px of 3, 1, INK_AMBER[0], INK_AMBER[1], INK_AMBER[2], 230]
         elif q[1] == water - 1:
             sprite of [f"fry_{family}", x, cy, r * 0.75 / HUNT_BAKED, 0, 235]
-        elif q[1] > water:
-            _icon of [f"dark_{family}", x, cy, px of 28, 210]
         else:
-            _icon of [f"dark_{family}", x, cy, px of 28, 60]
+            _icon of [f"dark_{family}", x, cy, px of 28, 255]
         x is x + step
 
 # How much of the bar the next bite takes: with no more than that left it kills
@@ -58,9 +58,17 @@ define _draw_ladder(game, x, cy) as:
 define bar_danger(game, me) as:
     return min of [BAR_FULL, next_bite of [game, me]]
 
+# A word of the display on a breath of dark: the water behind it may be a bright lane.
+define _small_word(x, y, text, ink) as:
+    local wide is (gfx_text_width of [text, _ui.small]) + (px of 10)
+    local tall is gfx_text_height of _ui.small
+    draw_rrect of [x - wide / 2, y, wide, tall, tall / 2, 8, 26, 36, 120]
+    ui_text_mid of [x, y, text, _ui.small, ink]
+
 # The bar has four quarters. A red line under it is as long as what the next bite
 # takes. With three quarters full you may divide, and with all four your part
-# grows double: the words under them say so.
+# grows double: the words under them say so. Where there is no room for both words,
+# only the one that comes next is there.
 QUARTERS is 4
 define _draw_bar(game, me, frame, x, y, w, h) as:
     local danger is bar_danger of [game, me]
@@ -78,24 +86,39 @@ define _draw_bar(game, me, frame, x, y, w, h) as:
         local frac is clamp of [me.bar * QUARTERS / BAR_FULL - i, 0.0, 1.0]
         if i == 0 and me.bar > 0.0:
             # whoever lives has something left, and it is seen
-            frac is max of [frac, (h - 2.0) / (wide - 4.0)]
+            frac is max of [frac, 2.0 / (wide - 4.0)]
         ui_gauge of [x + floor of (w * i / QUARTERS), y, wide, h, frac, c, glow]
     local line_y is y + h + (px of 4)
     draw_rrect of [x, line_y, (floor of (w * danger / BAR_FULL)) - gap, px of 3, 1, INK_RED[0], INK_RED[1], INK_RED[2], 210]
     local under is line_y + (px of 3)
-    ui_text_mid of [x + (w * danger / BAR_FULL - gap) / 2, under, "a bite", _ui.small, INK_RED]
+    _small_word of [x + (w * danger / BAR_FULL - gap) / 2, under, "a bite", INK_RED]
     if game.water < WATERS - 1:
-        local ink is INK_DIM
-        if me.bar >= DIVIDE_FROM:
-            ink is INK
-        ui_text_mid of [x + (w * 2.5 - gap * 2) / QUARTERS, under, "divide", _ui.small, ink]
-        ink is INK_DIM
-        if me.full == 1:
-            ink is INK
-        ui_text_mid of [x + (w * 3.5 - gap * 2) / QUARTERS, under, "double", _ui.small, ink]
+        local both is ((gfx_text_width of ["divide", _ui.small]) + (gfx_text_width of ["double", _ui.small])) / 2 + (px of 16) < w / QUARTERS
+        if both or me.bar < DIVIDE_FROM:
+            local ink is INK_DIM
+            if me.bar >= DIVIDE_FROM:
+                ink is INK
+            _small_word of [x + (w * 2.5 - gap * 2) / QUARTERS, under, "divide", ink]
+        if both or me.bar >= DIVIDE_FROM:
+            local ink is INK_DIM
+            if me.full == 1:
+                ink is INK
+            _small_word of [x + (w * 3.5 - gap * 2) / QUARTERS, under, "double", ink]
 
-# Is a mouth open behind this box, or does its lane or its ring lie there?
+# Is a mouth open behind this box, or does its lane or its ring lie there, or the way
+# of the leviathan that comes through?
 define _threat_behind(game, x, y, w, h) as:
+    if game.sweep != null:
+        local s is game.sweep
+        local ca is cos of s.ang
+        local sa is sin of s.ang
+        local dx is x + w / 2 - (screen_x of s.px)
+        local dy is y + h / 2 - (screen_y of s.py)
+        local half is SWEEP_R * _cam.k
+        if (abs of (dy * ca - dx * sa)) < half + (w * (abs of sa) + h * (abs of ca)) / 2:
+            # what is behind its head is over
+            if dx * ca + dy * sa - s.along * _cam.k > 0.0 - half - (w * (abs of ca) + h * (abs of sa)) / 2:
+                return true
     for q in game.hunters:
         if (is_open of q) == 1:
             local room is q.r * _cam.k
@@ -146,7 +169,7 @@ define _draw_daughter(game, d, name, x, cy) as:
     for i in range of 2:
         _thin_gauge of [gx + i * (wide + gap), y, wide, px of 7, (d.bar * 2.0 / KIN_KEEPS) - i, ink]
     _thin_gauge of [gx + 2 * (wide + gap), y, wide, px of 7, d.gift / GIFT_MOST, INK_GREEN]
-    ui_text of [gx, y - (gfx_text_height of _ui.small) - 2, name, _ui.small, INK_BLUE]
+    _small_word of [gx - (px of 5) + ((gfx_text_width of [name, _ui.small]) + (px of 10)) / 2, y - (gfx_text_height of _ui.small) - 2, name, INK_BLUE]
 
 define _thin_gauge(x, y, w, h, frac, c) as:
     draw_rrect of [x - 1, y - 1, w + 2, h + 2, h / 2 + 1, 170, 200, 240, 110]
@@ -168,12 +191,10 @@ define _draw_dash(me, x, y) as:
 # The button that divides, in the lower right corner: out of the way of whoever
 # swims with the mouse. It says what you would grow.
 define _draw_divide(game, frame, hand, taken, y) as:
-    local label is ["Divide", "Divide, grow a part", "Divide, grow it double"][growth_ahead of game]
+    local grows is growth_ahead of game
+    local label is ["Divide", "Divide, grow a part", "Divide, grow it double"][grows]
     if hand == "keys":
         label is f"E   {str_lower of label}"
-    local c is INK_DIM
-    if game.me.full == 1:
-        c is INK_TEAL
     local tw is (gfx_text_width of [label, _ui.body]) + (px of 36)
     local th is px of 28
     local x is _cam.w - (px of 14) - tw
@@ -181,11 +202,14 @@ define _draw_divide(game, frame, hand, taken, y) as:
     if x < taken:
         # a narrow window: above the line of the bar
         top is y - (px of 20) - th
-    if game.me.full == 1:
-        draw_blend_mode of "add"
-        sprite_box of ["glow_teal", x + tw / 2, top + th / 2, tw * 1.7, th * 3.4, 0, 90 + floor of (110 * (0.5 + 0.5 * (sin of (frame * 0.12))))]
-        draw_blend_mode of "alpha"
-    ui_button of ["divide", x, top, tw, th, label, c]
+    # it is lit for as long as you may, and beats when the part would grow double
+    local glow is 60
+    if grows == 2:
+        glow is 90 + floor of (110 * (0.5 + 0.5 * (sin of (frame * 0.12))))
+    draw_blend_mode of "add"
+    sprite_box of ["glow_teal", x + tw / 2, top + th / 2, tw * 1.7, th * 3.4, 0, glow]
+    draw_blend_mode of "alpha"
+    ui_button of ["divide", x, top, tw, th, label, INK_TEAL]
 
 # a button of its own in a corner: to pause, or to leave the brain alone
 define draw_corner(id, label, low) as:
@@ -210,7 +234,7 @@ define draw_hud(game, frame, daughter, hand) as:
     local ly is px of 24
     if watched:
         ly is y - (px of 26)
-    local rungs is (px of 36) * (len of (ladder_row of game))
+    local rungs is (px of 36) * (len of (_rungs of game))
     draw_fade of (_steps_back of [game, "ladder", px of 12, ly - (px of 14), rungs, px of 28])
     _draw_ladder of [game, px of 12, ly]
     local left is x - (px of 115)
@@ -225,11 +249,11 @@ define draw_hud(game, frame, daughter, hand) as:
                 _icon of [PART_ICON[PART_OF[game.ate[n]]], gx, y + bh / 2, px of 22, 255]
             else:
                 draw_circle of [gx, y + bh / 2, px of 2, 142, 178, 188, 110]
-        ui_text_mid of [x - (px of 77), y + bh + (px of 7), "to grow", _ui.small, INK_DIM]
+        _small_word of [x - (px of 77), y + bh + (px of 7), "to grow", INK_DIM]
     if (len of game.kin) > 0:
         _draw_daughter of [game, game.kin[0], daughter, x + bw + (px of 20), y + bh / 2]
     if (may_divide of [game, me]) == 1 and not watched:
-        _draw_divide of [game, frame, hand, x + bw + (px of 105), y + bh / 2]
+        _draw_divide of [game, frame, hand, x + bw + (px of 114), y + bh / 2]
     draw_fade of 1.0
     _draw_dash of [me, x - (px of 22), y + bh / 2]
 

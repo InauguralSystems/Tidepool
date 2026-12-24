@@ -14,7 +14,7 @@ define new_sweep(game) as:
     if game.sweeps == 1:
         # The first one passes beside you, so that you have seen one before
         # you must get out of the way of one.
-        local aside is LEVI_R[SWEEP_WATER] + SWEEP_BESIDE
+        local aside is SWEEP_R + SWEEP_BESIDE
         x is wrap_coord of [x - (sin of ang) * aside, WORLD_W]
         y is wrap_coord of [y + (cos of ang) * aside, WORLD_H]
     game.sweep is {"n": game.sweeps, "px": x, "py": y, "ang": ang, "t": 0, "along": 0.0 - SWEEP_REACH}
@@ -49,14 +49,14 @@ define sweep_tick(game) as:
     if s.t == SWEEP_WARNING + 1:
         tell of [game, "sweep", s.px, s.py, s.n]
     s.along is s.along + SWEEP_SPEED * TICK
-    local half is LEVI_R[SWEEP_WATER]
+    local half is SWEEP_R
     for c in game.cells:
         local q is sweep_place of [s, c.px, c.py]
         local reach is half + c.r * HURT_SHARE
         if c.swept != s.n and q[0] > 0.0 and q[0] * q[0] + q[1] * q[1] < reach * reach:
             c.swept is s.n
             if c.safe <= 0:
-                hurt_cell of [game, c, c.px - (cos of s.ang), c.py - (sin of s.ang), LEVI_COST, LEVIATHAN]
+                hurt_cell of [game, c, c.px - (cos of s.ang), c.py - (sin of s.ang), levi_cost of game, LEVIATHAN]
     # hunters get out of its way too
     for h in game.hunters:
         if h.state != FLEE and h.state != BOLT:

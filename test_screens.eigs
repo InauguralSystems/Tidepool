@@ -31,7 +31,7 @@ define long_record() as:
     r.both is 1234
     r.champion is "Tamsin"
     r.wore is [2, 2, 0, 0, 2, 0, 2, 0]
-    r.line is {"took": [1.0, 6.5, 0.0], "had": [20.0, 20.0, 0.0], "lessons": LINE_KNOWS, "filled": [1.0, 1.0], "divided": [9, 0], "grew": [0 for p in range of PARTS]}
+    r.line is {"took": [0.0, 6.5, 2.0], "had": [0.0, 20.0, 20.0], "lessons": LINE_KNOWS, "filled": [1.0, 1.0], "divided": [9, 0], "grew": [0 for p in range of PARTS]}
     return r
 
 # the ways in which the kinds can follow one another
@@ -96,7 +96,8 @@ define _see_yourself(app, name) as:
 
 define every_card(size) as:
     local app is new_app of [7, long_record of null, load_minds of null]
-    assert of [(len of (_learned_line of app.line)) > 75, f"its line has much to say ('{_learned_line of app.line}')"]
+    # (nothing longer can be said of a line, on a card or where it is watched)
+    assert of [(len of (_learned_line of app.line)) == 70 and (len of (_learned_line of [app.line, 1])) == 76, f"its line has much to say ('{_learned_line of app.line}', '{_learned_line of [app.line, 1]}')"]
     app_resize of [size[0], size[1]]
     app_goto of [app, "title"]
     look of [app, "title with a long record", size]

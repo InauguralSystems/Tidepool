@@ -10,7 +10,7 @@ define cell_radius(bar) as:
     return CELL_THIN + CELL_FAT * bar / BAR_FULL
 
 define new_cell(id, x, y, bar) as:
-    return {"id": id, "active": 1, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": 0.0, "bar": bar, "r": cell_radius of bar, "wx": 1.0, "wy": 0.0, "thr": 0.0, "dash": 0, "divide": 0, "dash_wait": 0, "full": 0, "safe": 0, "bite_wait": 0, "cause": "", "parts": [0 for i in range of PARTS], "kin": 0, "gift": 0.0, "born": 0, "swept": 0}
+    return {"id": id, "active": 1, "px": x, "py": y, "vx": 0.0, "vy": 0.0, "ang": 0.0, "bar": bar, "r": cell_radius of bar, "wx": 1.0, "wy": 0.0, "thr": 0.0, "dash": 0, "divide": 0, "dash_wait": 0, "full": 0, "ripe": 0, "safe": 0, "bite_wait": 0, "cause": "", "parts": [0 for i in range of PARTS], "kin": 0, "gift": 0.0, "born": 0, "swept": 0}
 
 # ---- what the parts do -------------------------------------------------
 # c.parts has for each part 0, or 1 if it is grown, or 2 if it is grown double.
@@ -20,7 +20,7 @@ define dash_speed(c) as:
     return JET_SPEED[c.parts[JET]]
 # a dash never takes the last point: the one that saves you must not kill you
 define dash_cost(c) as:
-    return min of [DASH_COST * COIL_SHARE[c.parts[COIL]], max of [0.0, c.bar - 1.0]]
+    return min of [DASH_COST, max of [0.0, c.bar - 1.0]]
 define dash_rest(c) as:
     return COIL_WAIT[c.parts[COIL]]
 define plant_pull(c) as:
@@ -31,11 +31,15 @@ define can_dash(c) as:
         return 0
     return 1
 
-# Whether a part grows double may not hang on a last bite of food: whoever has
-# been full still counts as full until a good part of it is gone.
-define _keep_full(c) as:
+# Whether you may divide, and whether a part grows double, may not hang on a last
+# bite of food: whoever has had enough for it still has until a good part is gone.
+define _keep_marks(c) as:
     if c.bar < FULL_UNTIL:
         c.full is 0
+    if c.bar >= DIVIDE_FROM:
+        c.ripe is 1
+    elif c.bar < DIVIDE_UNTIL:
+        c.ripe is 0
 
 # ---- swimming ----------------------------------------------------------
 define cell_swim(game, c) as:
@@ -71,7 +75,7 @@ define cell_swim(game, c) as:
         c.bite_wait is c.bite_wait - 1
     c.bar is c.bar - BAR_DRAIN * TICK
     c.r is cell_radius of (max of [c.bar, 0.0])
-    _keep_full of c
+    _keep_marks of c
 
 # ---- eating and being eaten --------------------------------------------
 # Everything a cell eats goes through here. What you eat yourself is also what
@@ -88,6 +92,7 @@ define feed_cell(game, c, amount, kind) as:
     if c.full == 0 and c.bar >= BAR_FULL:
         c.full is 1
         tell of [game, "full", c.px, c.py, c.id]
+    _keep_marks of c
     if c.id != game.me.id:
         return null
     if kind == GREEN:
@@ -102,6 +107,13 @@ define feed_cell(game, c, amount, kind) as:
             else:
                 tell of [game, "tasted", c.px, c.py, kind]
             append of [game.ate, kind]
+
+# What lies near you is yours: a daughter neither looks at it nor eats it. (So is the
+# last mouthful of all, wherever it is: _swallow_it in hunters.eigs.)
+define is_yours(game, c, e) as:
+    if c.kin == 0:
+        return false
+    return (torus_dist of [game.me.px, game.me.py, e.px, e.py]) < KIN_LEAVES
 
 # Does a thing of this size touch the jaws? (dx, dy) points from the cell to it.
 define in_jaws(c, dx, dy, size) as:
@@ -120,13 +132,19 @@ define cell_faces(c, dx, dy, dist, least) as:
 # what a bite takes from a cell here and now; `share` is what its spikes let
 # through
 define bite_price(game, c, cost, share is 1.0) as:
-    return (cost + (min of [DEEP_BITE_MOST, game.depth * DEEP_BITE])) * share * HIDE_SHARE[c.parts[HIDE]]
+    return (cost + game.depth * DEEP_BITE) * share * HIDE_SHARE[c.parts[HIDE]]
+
+# what the leviathan's bite takes, and its crossing: more, if it wears a double jaw
+define levi_cost(game) as:
+    if wears_double of [game, JAW]:
+        return LEVI_COST * WORN_JAW
+    return LEVI_COST
 
 # what the next bite would take from it, whoever comes: in the last water, and
 # while it crosses the one before, that is the leviathan
 define next_bite(game, c) as:
     if game.water == BOSS_WATER or game.sweep != null:
-        return bite_price of [game, c, LEVI_COST]
+        return bite_price of [game, c, levi_cost of game]
     return bite_price of [game, c, BITE_COST]
 
 # A bite thrown at a cell from (x, y). Some of what it costs can be won back
@@ -140,8 +158,10 @@ define hurt_cell(game, c, x, y, cost, kind, share is 1.0) as:
     c.bar is c.bar - (bite_price of [game, c, cost, share])
     c.safe is SAFE_AFTER_BITE
     c.r is cell_radius of (max of [c.bar, 0.0])
-    _keep_full of c
-    spill_meat of [game, c.px, c.py, 3, OWN_WORTH, SCRAPS]
+    _keep_marks of c
+    # what a poisonous leviathan bites off nobody can eat
+    if kind != LEVIATHAN or not (wears_double of [game, POISON]):
+        spill_meat of [game, c.px, c.py, 3, OWN_WORTH, SCRAPS]
     local e is tell of [game, "bitten", c.px, c.py, c.id]
     e.kind is kind
     if c.bar <= 0.0:

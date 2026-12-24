@@ -36,11 +36,11 @@ to match CI.
 ## Before you open a PR
 
 - `make lint` is clean and `make test` passes (CI enforces both).
-- A change of the rules comes with a test in `test_rules.eigs` that fails
-  without it. Whole screens can be tested too, without a window
-  (`test_screens.eigs`), and so can a whole session with keys and mouse
-  (`test_app.eigs`). A new test file enrols itself with a `# test:` line at its
-  top.
+- A change of the rules comes with a test in `test_rules.eigs` (for lunges in
+  `test_lunges.eigs`) that fails without it. Whole screens can be tested too,
+  without a window (`test_screens.eigs`), and so can a whole session with keys
+  and mouse (`test_hands.eigs`). A new test file enrols itself with a `# test:`
+  line at its top.
 - Not sure your test can fail? Add the fault to a list in `tools/faults/` and
   run `make faults`.
 - `docs/DESIGN.md` says what the game promises its player. If your change breaks

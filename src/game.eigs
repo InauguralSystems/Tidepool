@@ -48,8 +48,11 @@ define ladder_of(seed, depth) as:
 # this one; null when nobody has won yet
 define new_game(seed, depth is 0, champion is null) as:
     seed_random of seed
+    if depth < 0:
+        # the gentle pool has its own leviathan: nobody has won there yet
+        champion is null
     local me is new_cell of [1, WORLD_W * 0.5, WORLD_H * 0.5, BAR_START]
-    local game is {"seed": seed, "depth": depth, "tick": 0, "water": 0, "me": me, "cells": [me], "kin": [], "leavers": [], "next_id": 10, "blooms": [], "plants": [], "grazers": [], "hunters": [], "meat": [], "clouds": [], "ladder": ladder_of of [seed, depth], "calm": FIRST_CALM, "shown": 0, "entered": 0, "back": 0 - RETURN_HOLDS, "hunts": 0, "warned": 0, "spawn_wait": FIRST_SPAWN, "spawned": 0, "sweep": null, "sweep_wait": SWEEP_FIRST, "sweeps": 0, "mouths": 0, "aimed": -1000, "ate": [], "diet": {"green": 0.0, "flesh": 0.0}, "offer": [], "grows": 1, "events": [], "over": 0, "won": 0, "cause": "", "champion": champion}
+    local game is {"seed": seed, "depth": depth, "tick": 0, "water": 0, "me": me, "cells": [me], "kin": [], "leavers": [], "next_id": 10, "blooms": [], "plants": [], "grazers": [], "hunters": [], "meat": [], "clouds": [], "ladder": ladder_of of [seed, depth], "calm": FIRST_CALM, "shown": 0, "entered": 0, "back": 0 - RETURN_HOLDS, "hunts": 0, "warned": 0, "spawn_wait": FIRST_SPAWN, "spawned": 0, "sweep": null, "sweep_wait": SWEEP_FIRST, "sweeps": 0, "mouths": 0, "aimed": -1000, "ate": [], "diet": {"green": 0.0, "flesh": 0.0}, "offer": [], "grows": 1, "events": [], "over": 0, "won": 0, "cause": "", "champion": champion, "levi": levi_ways of (champion)}
     for i in range of BLOOMS:
         append of [game.blooms, null]
     for i in range of (BLOOMS * BLOOM_PLANTS + STRAYS):
@@ -91,20 +94,25 @@ define grow_waters(game, away_x, away_y) as:
 
 # ---- dividing ----------------------------------------------------------
 define may_divide(game, c) as:
-    if c.bar < DIVIDE_FROM or game.water >= WATERS - 1 or c.id != game.me.id:
+    if game.water >= WATERS - 1 or c.id != game.me.id:
         return 0
     if game.tick - game.back < RETURN_HOLDS:
         return 0
-    return 1
+    if c.bar >= DIVIDE_FROM or (c.ripe == 1 and c.bar >= DIVIDE_UNTIL):
+        return 1
+    return 0
 
 # You split in two and the old world shrinks to half its size around you:
 # what hunted you is now small enough to eat.
 define divide_cell(game, c) as:
     game.water is game.water + 1
-    game.grows is 1 + c.full
+    local lit is in_lit_lane of [game, c]
+    local full is c.full
+    game.grows is 1 + (max of [full, lit])
     c.bar is c.bar * 0.5
     c.r is cell_radius of c.bar
     c.full is 0
+    c.ripe is 0
     c.safe is max of [c.safe, SAFE_AFTER_DIVIDE]
     for h in game.hunters:
         h.px is wrap_coord of [c.px + (torus_delta of [c.px, h.px, WORLD_W]) * 0.5, WORLD_W]
@@ -133,7 +141,9 @@ define divide_cell(game, c) as:
         game.shown is 1
     bear_kin of [game, c]
     game.offer is offer_parts of [game, game.water - 1]
-    tell of [game, "divided", c.px, c.py, game.water]
+    local e is tell of [game, "divided", c.px, c.py, game.water]
+    if lit == 1 and full == 0:
+        e.dared is 1
 
 # She is your other half. The one before her goes her own way.
 define bear_kin(game, c) as:
@@ -202,7 +212,7 @@ define _leavers_tick(game) as:
 
 # ---- parts -------------------------------------------------------------
 # One card for each kind you ate whose part you do not have: the last ones you
-# ate, three at most. Fewer than two are filled up with what hunts in the water
+# ate, three at most. Fewer than three are filled up with what hunts in the water
 # you leave (w), and then in those before it.
 define offer_parts(game, w) as:
     local n is len of game.ate
@@ -215,16 +225,17 @@ define offer_parts(game, w) as:
         w is w - 1
     return offer
 
-# What you would grow if you divided now: 1 a part, 2 one that is double, or 0 if
+# What you would grow if you divided now: 1 a part, 2 one that is double (because you
+# are full, or because you dare to do it in a lane that has lit up for you), or 0 if
 # there is none left that you do not have.
 define growth_ahead(game) as:
     if (len of (offer_parts of [game, game.water])) == 0:
         return 0
-    return 1 + game.me.full
+    return 1 + (max of [game.me.full, in_lit_lane of [game, game.me]])
 
 # Grow the part on one of the cards. It is yours alone: your daughter stays as
-# you were before, and if you die you go on without it. But whoever divided full
-# grows it double, and her daughter grows it single.
+# you were before, and if you die you go on without it. But whoever divided full, or
+# in a lane that had lit up, grows it double, and her daughter grows it single.
 define take_part(game, part) as:
     if not (list_contains of [game.offer, part]):
         return 0

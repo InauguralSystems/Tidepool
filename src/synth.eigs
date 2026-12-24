@@ -171,7 +171,7 @@ SCALE is [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.7, 1318.5]
 # deliberate: what can kill you is louder than what feeds you, and what feeds
 # you is louder than the interface.
 define sound_names() as:
-    return ["move", "pick", "eat0", "eat1", "eat2", "eat3", "eat4", "eat5", "eat6", "eat7", "pool", "dash", "hurt", "gape", "lunge", "bite", "heart", "ready", "evolve", "hatch", "deep", "node", "dodge", "grow", "taste", "tick", "death", "win", "zap", "poison", "no"]
+    return ["move", "pick", "eat0", "eat1", "eat2", "eat3", "eat4", "eat5", "eat6", "eat7", "pool", "dash", "hurt", "gape", "lunge", "bite", "heart", "ready", "evolve", "hatch", "deep", "mend", "node", "dodge", "grow", "taste", "tick", "death", "win", "zap", "poison", "no"]
 
 define build_sound(name) as:
     if (starts_with of [name, "eat"]):
@@ -213,6 +213,11 @@ define build_sound(name) as:
         local beat is snd_tone of [43.5, 37, 3.2, WARM, 0, 0, 0.9, 1.9, 0.5]
         local wash is snd_hiss of [3.2, 160, 420, 40, 1.1, 1.9, 0.5]
         return snd_level of [(snd_drive of [(snd_lay of [3.2, [[deep, 0, 0.45], [beat, 0, 0.8], [wash, 0, 0.9]]]), 4.0]), 0.2]
+    if name == "mend":
+        # the leviathan has a ring back: two low notes, the second higher
+        local low is snd_tone of [55, 55, 0.6, ROUGH, 5, 0.01, 0.03, 0.18, 0.12]
+        local high is snd_tone of [82.5, 82.5, 0.9, ROUGH, 5, 0.01, 0.03, 0.30, 0.20]
+        return snd_level of [(snd_lay of [1.2, [[low, 0, 0.7], [high, 0.24, 0.7]]]), 0.17]
     if name == "node":
         local bell is snd_tone of [78.4, 77.6, 1.0, BELL, 0, 0, 0.002, 0.02, 0.24]
         local hit is snd_tone of [110, 50, 0.3, WARM, 0, 0, 0.002, 0.04, 0.08]

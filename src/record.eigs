@@ -7,11 +7,12 @@
 #   champion   who won the last pool; she is the leviathan of the next one
 #   wore       the parts she had then, in the order of PART_NAMES: 0, 1, or 2 for one
 #              that had grown double
+#   fed        what she lived on: grazer, hunter or both
 #   grazer, hunter, both    runs won on that diet
 #   gentle     how often you won the gentle pool. Nothing you do there counts
 #              towards the rest: it is easier, and a time swum there says nothing.
 define blank_record() as:
-    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "wore": [0 for i in range of PARTS], "grazer": 0, "hunter": 0, "both": 0, "gentle": 0, "learned": [], "sound": 1, "line": {}}
+    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "wore": [0 for i in range of PARTS], "fed": "", "grazer": 0, "hunter": 0, "both": 0, "gentle": 0, "learned": [], "sound": 1, "line": {}}
 
 # What was last read or written here. What is not new is never written: whoever only
 # opens the window and closes it again leaves the file as it is.
@@ -55,6 +56,8 @@ define _read_record(path) as:
     for k in ["runs", "wins", "fastest", "deepest", "grazer", "hunter", "both", "gentle"]:
         r[k] is clamp of [floor of r[k], 0, 1000000000]
     r.wore is _parts_in of (r.wore)
+    if not (list_contains of [["grazer", "hunter", "both"], r.fed]):
+        r.fed is ""
     r.sound is clamp of [floor of r.sound, 0, 1]
     r.water is clamp of [floor of r.water, 0, WATERS]
     r.depth is clamp of [floor of r.depth, GENTLE_DEPTH, r.deepest]
@@ -86,6 +89,7 @@ define _no_less(r, other) as:
     if r.champion == "":
         r.champion is other.champion
         r.wore is other.wore
+        r.fed is other.fed
     if (_watched of other) > (_watched of r):
         r.line is other.line
 
@@ -138,14 +142,18 @@ define record_run(r, game, name) as:
         r.wins is r.wins + 1
         r.champion is name
         r.wore is [p for p in game.me.parts]
-        local diet is diet_of of game
-        r[diet] is r[diet] + 1
+        r.fed is diet_of of game
+        r[r.fed] is r[r.fed] + 1
         if r.fastest == 0 or game.tick < r.fastest:
             r.fastest is game.tick
             best is "fastest"
-        if game.depth >= r.deepest:
-            r.deepest is game.depth + 1
-            r.depth is r.deepest
+        # whoever won without dying is not where it is hard yet: two pools at once
+        local opens is game.depth + 1
+        if game.back < 0:
+            opens is opens + 1
+        if opens > r.deepest:
+            r.deepest is opens
+            r.depth is opens
             best is "pool"
     if game.water + game.won > r.water:
         r.water is game.water + game.won

@@ -14,9 +14,12 @@ define luck() as:
     dice.s is (dice.s * 48271) % 2147483647
     return dice.s / 2147483647.0
 
+# in the deeper pools swims somebody who fed on what it bit off, among other things
+WORN is [2, 1, 1, 0, 2, 0, 0, 2]
+
 define play(seed, depth, ticks, fly) as:
     dice.s is seed * 7919 + 1
-    local g is new_game of [seed, depth]
+    local g is new_game of [seed, depth, [null, WORN][min of [1, depth]]]
     local w is null
     # nobody asks for the history of the values assigned in here
     unobserved:

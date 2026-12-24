@@ -51,6 +51,9 @@ for q in [[[9, -3, "x", 1.5], [2, 0, 0, 1, 0, 0, 0, 0]], [[1, 1, 1, 1, 1, 1, 1, 
     write_text of [PATH, json_encode of {"runs": 3, "wore": q[0]}]
     r is load_record of PATH
     assert of [r.wore == q[1] and r.runs == 3, f"and no parts that there are not ({q[0]}: {r.wore})"]
+for q in [["hunter", "hunter"], ["plankton", ""]]:
+    write_text of [PATH, json_encode of {"runs": 3, "fed": q[0]}]
+    assert of [(load_record of PATH).fed == q[1], f"nobody lived on {q[0]}"]
 print of "  a damaged record: ok"
 
 # Two windows: whichever is closed last takes nothing back that the other one won.
@@ -67,12 +70,13 @@ other.deepest is 1
 other.fastest is 7000
 other.champion is "Mira"
 other.wore is [0, 1, 2, 0, 0, 0, 0, 0]
+other.fed is "hunter"
 other.line is {"lessons": 90}
 save_record of [PATH, other]
 idle.sound is 0
 assert of [(save_record of [PATH, idle]) == 1, "the other window writes"]
 both is load_record of PATH
-assert of [both.runs == 4 and both.wins == 1 and both.deepest == 1 and both.fastest == 7000 and both.champion == "Mira" and both.wore == other.wore and both.line.lessons == 90 and both.sound == 0, f"nothing is lost ({json_encode of both})"]
+assert of [both.runs == 4 and both.wins == 1 and both.deepest == 1 and both.fastest == 7000 and both.champion == "Mira" and both.wore == other.wore and both.fed == "hunter" and both.line.lessons == 90 and both.sound == 0, f"nothing is lost ({json_encode of both})"]
 write_text of [PATH, "written by somebody else"]
 assert of [(save_record of [PATH, both]) == 1 and (read_text of PATH) == "written by somebody else", "and a window in which nothing happened writes nothing"]
 # somebody has changed it by hand
@@ -105,8 +109,10 @@ g.water is 4
 g.diet is {"green": 90.0, "flesh": 10.0}
 g.me.parts[COIL] is 2
 g.me.parts[FINS] is 1
+# (somebody died on the way)
+g.back is 700
 assert of [(record_run of [r, g, "Mira"]) == "pool" and r.wins == 1 and r.fastest == 9000, "a win opens the next pool"]
-assert of [r.deepest == 1 and r.depth == 1 and r.champion == "Mira", "chooses it, and remembers who won"]
+assert of [r.deepest == 1 and r.depth == 1 and r.champion == "Mira" and r.fed == "grazer", "chooses it, and remembers who won"]
 g.me.parts[COIL] is 0
 g.me.parts[FINS] is 0
 assert of [r.wore[COIL] == 2 and r.wore[FINS] == 1 and (sum of r.wore) == 3, f"and what she wore then ({r.wore})"]
@@ -117,6 +123,10 @@ g.diet is {"green": 50.0, "flesh": 50.0}
 g.tick is 9500
 assert of [(record_run of [r, g, "Una"]) == "" and r.fastest == 8000, "a slower one is not"]
 assert of [r.grazer == 1 and r.hunter == 1 and r.both == 1, "wins are counted by what you ate"]
+# whoever wins without having died dives two pools at once
+g.depth is 1
+g.back is 0 - RETURN_HOLDS
+assert of [(record_run of [r, g, "Una"]) == "pool" and r.deepest == 3 and r.depth == 3, f"a win without a death opens two pools ({r.deepest})"]
 print of "  bests: ok"
 
 # The gentle pool counts apart: a time swum there is no best, and whoever wins
@@ -132,11 +142,47 @@ g.won is 1
 assert of [(record_run of [r, g, "Pia"]) == "gentle" and r.depth == 0, "a win there is told apart, and the first pool is chosen"]
 was is json_decode of before
 assert of [r.gentle == was.gentle + 1 and r.runs == was.runs + 2, "both are counted"]
-for k in ["wins", "fastest", "champion", "wore", "deepest", "water", "grazer", "hunter", "both"]:
+for k in ["wins", "fastest", "champion", "wore", "fed", "deepest", "water", "grazer", "hunter", "both"]:
     assert of [r[k] == was[k], f"and nothing else is changed by it ({k}: {r[k]}, not {was[k]})"]
 save_record of [PATH, r]
 assert of [(load_record of PATH).gentle == 1, "it is kept with the rest"]
 print of "  the gentle pool: ok"
+
+# ---- what comes after --------------------------------------------------
+# The cell you won with goes on: as the leviathan of the next pool, and one day into
+# whatever comes after this stage. The file alone holds all of her: her name, what she
+# grew and what she lived on, and the line that watched you, which thinks as before.
+g is new_game of 1
+g.won is 1
+g.water is BOSS_WATER
+g.tick is 9000
+g.diet is {"green": 10.0, "flesh": 90.0}
+g.me.parts is [0, 2, 1, 0, 0, 2, 0, 0]
+line is new_line of ((load_minds of null)[-1].w)
+line.took is [19.0, 1.0, 16.0]
+line.had is [20.0, 20.0, 20.0]
+line.lessons is 900
+_own_weights of line
+line_sees_part of [line, COIL]
+r is blank_record of null
+record_run of [r, g, "Saga"]
+r.line is line_to_dict of line
+save_record of [PATH, r]
+kept is load_record of PATH
+assert of [kept.champion == "Saga" and kept.wore == [0, 2, 1, 0, 0, 2, 0, 0] and kept.fed == "hunter", f"who won is in the file ({kept.champion}, {kept.wore}, {kept.fed})"]
+heirs is line_from_dict of [new_line of ((load_minds of null)[-1].w), kept.line]
+define thinks(line) as:
+    # what she wants in a pool that is full of things to want
+    local g is new_game of 7
+    unobserved:
+        for i in range of 900:
+            game_tick of g
+    local m is mind_of_line of line
+    mind_think of [g, g.me, m]
+    return [[v for v in m.felt], line_traits of [line, 1], line_likes of line]
+assert of [(thinks of heirs) == (thinks of line), "and so is her line: it thinks as it did"]
+assert of [(thinks of heirs) != (thinks of (new_line of ((load_minds of null)[-1].w))), "which is not how it was born"]
+print of "  what comes after: ok"
 
 for f in [PATH, f"{PATH}.tmp", f"{PATH}.bad"]:
     if file_exists of f:

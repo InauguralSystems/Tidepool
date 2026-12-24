@@ -78,7 +78,7 @@ define draw_tail(who, x, y, r, ang, t, alpha) as:
 # who is "me" or "kin"; look holds what it wears and what it is doing:
 #   parts   for each part, in the order of PART_NAMES: 0, 1, or 2 where it has
 #           grown double, and is drawn that much bigger
-#   gape 0..1, shut 1 with eyes closed, flash 0..1 lit white, alpha 0..255
+#   gape 0..1, shut 1 with eyes closed, flash 0..1 red from a bite, alpha 0..255
 GROWN_SHOWN is [0.0, 1.0, 1.32]
 # Parts on a body of any size. Fins and jets stick out from under it, the others lie
 # on it. k is its size, beat 0, 1 or 2 how far the fins are spread, and gape 0..1.
@@ -101,15 +101,13 @@ define draw_swimmer(who, x, y, r, ang, t, look) as:
     _draw_under of [who, has, x, y, k, ang, min of [2, floor of (beat * 1.5)], alpha]
     sprite of [f"{who}_body", x, y, k, ang, alpha]
     _draw_upon of [has, x, y, k, ang, look.gape, alpha]
+    if look.flash > 0.0:
+        # red as a colour and not as light: on bright water red light turns white
+        sprite of ["hurt_body", x, y, k, ang, floor of (255 * (min of [1.0, look.flash * 1.7]))]
     if look.shut == 1:
         sprite of ["eyes_shut", x, y, k, ang, alpha]
     else:
         sprite of ["eyes_open", x, y, k, ang, alpha]
-    if look.flash > 0.0:
-        draw_blend_mode of "add"
-        sprite of [f"{who}_body", x, y, k, ang, floor of (255 * look.flash)]
-        sprite of [f"{who}_body", x, y, k, ang, floor of (255 * look.flash)]
-        draw_blend_mode of "alpha"
 
 # The sign that stands for your daughter: she herself, small, in a bubble.
 define draw_kin_sign(x, y, r, ang) as:
@@ -175,7 +173,7 @@ define draw_outgrown(family, x, y, r, ang, tail_x, tail_y, alpha) as:
     if family == "eel":
         tail is "fryeel"
     _draw_stalk of [tail, x, y, r, ang, tail_x, tail_y, alpha]
-    sprite of ["fry_bead", tail_x, tail_y, r * 0.30 / 14.0, 0, alpha]
+    sprite of ["fry_bead", tail_x, tail_y, r * OUTGROWN_TAIL / 14.0, 0, alpha]
     sprite of [f"fry_{family}", x, y, r / HUNT_BAKED, ang, alpha]
 
 define draw_grazer(x, y, r, ang, tick, alpha) as:

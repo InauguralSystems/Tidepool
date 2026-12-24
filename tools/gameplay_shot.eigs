@@ -1,31 +1,59 @@
-# The picture in the README, and the real frame the graphics oracle inspects:
-# the brain plays until a hunter of the fourth water has fixed its aim close by, with
-# her daughter beside her, one frame is drawn, and the window holds it until it has been
-# captured. (`make shot`)
+# The picture in the README, and the real frame that the graphics oracle inspects: the
+# brain plays until a hunter of the fourth water has fixed its aim at it close by, with
+# its daughter beside it. One frame is drawn, and the window holds it until it has been
+# captured (`make shot`). Not every pool comes to such a moment: then the next one is
+# tried, and after a few it says so and shows nothing.
 load_file of "src/all.eigs"
 
-SEED is 16
+FIRST_POOL is 18
+POOLS_TRIED is 12
+WATER is 3
 CLOSE is 5.0
+# ticks for which the lane has been white: long enough to see it well
+WHITE_FOR is 6
 W is 1024
 H is 640
+
+define this_near(g, q) as:
+    return (torus_dist of [q.px, q.py, g.me.px, g.me.py]) < CLOSE
+
+define is_the_moment(g) as:
+    if g.water != WATER or g.me.safe > 0:
+        return false
+    if (len of [k for k in g.kin if this_near of [g, k]]) == 0:
+        return false
+    for h in g.hunters:
+        if h.state == WINDUP and h.small == 0 and h.t == h.windup - h.lock + WHITE_FOR and (this_near of [g, h]):
+            return h.prey.id == g.me.id
+    return false
+
+# the program in that moment, or null if this pool has none
+define played(pool) as:
+    local app is new_app of [pool, blank_record of null, load_minds of null]
+    app_resize of [W, H]
+    app.other is pool - 1
+    app_start of [app, "brain"]
+    loop while app.game.over == 0 and app.game.water <= WATER:
+        app.idle is 0
+        app_tick of app
+        app.events is []
+        if app.game.tick > 0 and (is_the_moment of app.game):
+            return app
+    return null
+
 gfx_open of [W, H, "Tidepool"]
 sprites_open of null
-app is new_app of [SEED, blank_record of null, load_minds of null]
-app_resize of [W, H]
-app_start of [app, "you"]
-app.who is "brain"
-near is 0
-loop while near == 0 and app.game.over == 0 and app.game.tick < 20000:
-    app_tick of app
-    g is app.game
-    beside is [k for k in g.kin if (torus_dist of [k.px, k.py, g.me.px, g.me.py]) < CLOSE]
-    if g.water == 3 and (len of beside) > 0:
-        for h in g.hunters:
-            if h.state == WINDUP and h.t > h.lock and (torus_dist of [h.px, h.py, g.me.px, g.me.py]) < CLOSE:
-                near is 1
+app is null
+for pool in range of [FIRST_POOL, FIRST_POOL + POOLS_TRIED]:
+    if app == null:
+        app is played of (pool)
+if app == null:
+    print of f"gameplay_shot: no such moment in the pools {FIRST_POOL} to {FIRST_POOL + POOLS_TRIED - 1}"
+    exit of 1
+# as somebody sees it who swims there, without a sentence over it
 app.who is "you"
-app.idle is 0
 app.guide.now is ""
+app.story.news is ""
 app_draw of app
 gfx_present of null
 print of "TIDEPOOL_FRAME_READY"

@@ -65,6 +65,24 @@ assert of [(len of (heard of [[event of ["ate_plant", 0.0, 77, 77, 0], event of 
 assert of [(len of (heard of [[event of ["windup", 24.0, 12, 12, SNAPPER], event of ["killed", 24.0, 1, 77, 0]], 3000])) == 0, "nothing far away does"]
 assert of [(heard of [[event of ["windup", 6.0, 12, 12, SNAPPER]], 4000])[0] == "gape", "an open mouth near by does"]
 assert of [(heard of [[event of ["lunge", 6.0, 12, 12, JELLY]], 4000])[0] == "zap" and (heard of [[event of ["lunge", 6.0, 12, 12, EEL]], 4000])[0] == "lunge", "a sting does not sound like a lunge"]
+# what the leviathan does with the parts it wears, and what your Coil pays back
+for q in [["stung", me.id, 0.0, ["zap"]], ["stung", 77, 0.0, []], ["repaid", me.id, 0.0, ["tick"]], ["repaid", 77, 0.0, []], ["ring_back", 12, 6.0, ["mend"]], ["ring_back", 12, 24.0, ["mend"]]]:
+    got is heard of [[event of [q[0], q[2], q[1], 12, LEVIATHAN]], 6000 + 1000 * (len of climbs)]
+    append of [climbs, ""]
+    assert of [got == q[3], f"{q[0]} ({q[1]}, {q[2]} away) sounds like {q[3]}, not {got}"]
+# Your daughter has a voice of her own. It is heard when she gives you something and when
+# she bites a hunter off you, and not for any other tail.
+define saves_you(who, saved) as:
+    local e is event of ["tail_bitten", 3.0, 12, who, EEL]
+    if saved == 1:
+        e.saved is 1
+    append of [climbs, ""]
+    return heard of [[e], 6000 + 1000 * (len of climbs)]
+voice is heard of [[event of ["gift", 1.0, 77, 77, 0]], 5900]
+assert of [(len of voice) == 1 and (saves_you of [77, 1]) == voice, f"she is heard when she gives, and when she saves you ({voice})"]
+for q in [[77, 0], [me.id, 0]]:
+    got is saves_you of [q[0], q[1]]
+    assert of [(len of got) == 1 and got != voice, f"any other bite in a tail sounds like one ({q}, {got})"]
 # the same sound twice at once is one sound
 assert of [(len of (heard of [[event of ["killed", 1.0, 1, me.id, 0], event of ["killed", 2.0, 2, me.id, 0]], 5000])) == 1, "two of the same in a moment are one"]
 print of "  who hears what: ok"

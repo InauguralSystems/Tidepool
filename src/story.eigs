@@ -21,7 +21,11 @@ define name_of(seed, n) as:
 # champion is who won the last pool: she is the leviathan of this one
 define new_story(seed, champion) as:
     local you is name_of of [seed, 0]
-    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "food": "", "gone": "", "family": "", "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "met": 0, "deed_t": 0 - DEED_EVERY, "yours": []}
+    return {"seed": seed, "champion": champion, "names": {"1": you}, "born": 0, "line": [you], "food": "", "gone": "", "family": "", "head": "", "head_t": 0, "news": "", "news_t": 0, "next": "", "met": 0, "deed_t": 0 - DEED_EVERY, "rank": 0, "yours": [], "saved": -1, "stung": 0, "dared": 0, "did": _no_deeds of null, "sister": ""}
+
+# what a daughter has done in this water
+define _no_deeds() as:
+    return {"saved": 0, "gifts": 0, "bites": 0, "grazers": 0, "yours": 0}
 
 define name_in(story, id) as:
     local key is f"{id}"
@@ -72,6 +76,70 @@ define diet_of(game) as:
         return "hunter"
     return "both"
 
+# What is new in a pool of this depth, for whoever comes to it: "" for the first one.
+WATER_COUNT is ["first", "second", "third", "fourth"]
+HUNTER_COUNT is ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
+define pool_news(depth) as:
+    if depth < 0:
+        return "Longer warnings, smaller bites, and more rest."
+    if depth == 0:
+        return ""
+    for w in range of BOSS_WATER:
+        local most is most_at_once of [depth, w]
+        if most > (most_at_once of [depth - 1, w]):
+            local many is f"{most}"
+            if most < (len of HUNTER_COUNT):
+                many is HUNTER_COUNT[most]
+            if w == BOSS_WATER - 1:
+                return f"{many} hunters at once in the {WATER_COUNT[w]} water."
+            return f"{many} hunters at once, from the {WATER_COUNT[w]} water on."
+    if depth * DEEP_QUICKER > DEEP_QUICKEST:
+        # no mouth gets any quicker
+        return "Dearer bites."
+    return "Quicker mouths, and dearer bites."
+
+# What the leviathan does with a part that it had grown double when it was a cell, in
+# the order of PART_NAMES
+WORN_TEXT is ["what it bites off you heals it", "it comes faster", "its bite takes more", "it lunges farther", "its tail stings", "it is tired for less long", "its bite leaves no scraps", "it has one ring more"]
+# "It comes faster and has one ring more.", or "" when it has nothing of the kind.
+define worn_line(champion) as:
+    local has is []
+    if champion != null:
+        has is [WORN_TEXT[p] for p in range of PARTS if champion[p] == 2]
+    if (len of has) == 0:
+        return ""
+    local text is _in_a_row of has
+    return f"{str_upper of (char_at of [text, 0])}{text[1:]}."
+
+# "a", "a and b", "a, b and c"
+define _in_a_row(xs) as:
+    if (len of xs) == 1:
+        return xs[0]
+    return f"{join of [xs[:(len of xs) - 1], ", "]} and {xs[(len of xs) - 1]}"
+
+# What your last daughter did in the water that you have just left: "" for nothing.
+define _times(n) as:
+    if n < 3:
+        return ["never", "once", "twice"][n]
+    return f"{n} times"
+define _sister_line(story, name) as:
+    local d is story.did
+    local has is []
+    if d.saved > 0:
+        append of [has, f"drew a hunter off you {_times of d.saved}"]
+    if d.gifts > 0:
+        append of [has, f"fed you {_times of d.gifts}"]
+    if (len of has) < 2 and d.bites > 0:
+        append of [has, f"bit a tail {_times of d.bites}"]
+    if (len of has) < 2 and d.grazers > 0:
+        append of [has, f"caught a grazer {_times of d.grazers}"]
+    if (len of has) == 0:
+        return ""
+    local text is f"{name} {_in_a_row of has}."
+    if d.yours > 0:
+        text is f"{text} She had watched you."
+    return text
+
 # ---- following a run ---------------------------------------------------
 define _headline(story, text) as:
     story.head is text
@@ -100,10 +168,14 @@ define _in_sight(game, id) as:
             return (_you_see of [game, k]) == 1
     return false
 
-# A deed of a daughter: if you can see it, and unless there was news a moment ago.
-define _deed(story, game, id, text) as:
-    if game.tick - story.deed_t >= DEED_EVERY and (_in_sight of [game, id]):
+# A deed of a daughter: if you can see it, and unless there was news a moment ago that
+# matters as much. `rank` says how much: 3 for the leviathan's tail, 2 for what she has
+# from you, 1 for anything else, and 0 for a dash at her food.
+define _deed(story, game, id, text, rank) as:
+    local free is game.tick - story.deed_t >= DEED_EVERY
+    if (free or rank > story.rank) and (_in_sight of [game, id]):
         story.deed_t is game.tick
+        story.rank is rank
         _news of [story, f"{name_in of [story, id]} {text}."]
         return true
     return false
@@ -111,16 +183,90 @@ define _deed(story, game, id, text) as:
 # What a daughter did only because she had watched you (deeds_of_yours). Each of
 # them is told once in a run, and her dashes last: any cell dashes at food, and who
 # has not seen anything else of it yet would not believe that she has it from you.
-# Call it before story_tick: it has something better to say about the same deed.
+# Returns those that may be shown to you, by a thread of light between you and her: the
+# first ones only together with the words, and no others while a mouth is open.
 YOURS_TEXT is {"hunts": "caught a grazer, as you do", "bites": "bit a tail, as you showed her", "dashes": "dashed at her food, as you do"}
-define story_yours(story, game, deeds) as:
+YOURS_RANK is {"hunts": 2, "bites": 2, "dashes": 0}
+define _story_yours(story, game, deeds) as:
+    local shown is []
+    if (len of deeds) == 0:
+        return shown
+    local quiet is true
+    for h in game.hunters:
+        if (is_open of h) == 1:
+            quiet is false
     for d in deeds:
+        if d[1] != "dashes":
+            story.did.yours is story.did.yours + 1
         if not (list_contains of [story.yours, d[1]]) and (d[1] != "dashes" or (len of story.yours) > 0):
-            if _deed of [story, game, d[0], YOURS_TEXT[d[1]]]:
+            if _deed of [story, game, d[0], YOURS_TEXT[d[1]], YOURS_RANK[d[1]]]:
                 append of [story.yours, d[1]]
+                append of [shown, d]
+        elif quiet and (len of story.yours) > 0 and (_in_sight of [game, d[0]]):
+            append of [shown, d]
+    return shown
 
-# Call it after every tick of the rules.
-define story_tick(story, game) as:
+# She has bitten a hunter off you: that is what she is there for. The first time in a
+# run it is told in large letters. Returns true then.
+define _story_saved(story, game, e, deeds) as:
+    story.did.saved is story.did.saved + 1
+    local what is f"bit {a_kind of e.kind} off you"
+    if story.saved >= 0:
+        _deed of [story, game, e.who, what, 3]
+        return false
+    if not (_in_sight of [game, e.who]):
+        return false
+    local text is f"{name_in of [story, e.who]} {what}."
+    for d in deeds:
+        if d[0] == e.who and d[1] == "bites":
+            text is f"{text} You showed her how."
+    story.saved is game.tick
+    story.deed_t is game.tick
+    story.rank is 3
+    story.news_t is 0
+    _headline of [story, text]
+    if not (list_contains of [story.yours, "bites"]):
+        append of [story.yours, "bites"]
+    return true
+
+# A new run: which pool it is, if it is not the first.
+define story_begins(story, game) as:
+    local new is pool_news of game.depth
+    if new != "":
+        local name is pool_name of game.depth
+        _headline of [story, f"{str_upper of (char_at of [name, 0])}{name[1:]}"]
+        _news of [story, new]
+
+# Call it after every tick of the rules, with what a daughter did because of you
+# (deeds_of_yours). Returns those of them that may be shown.
+define story_tick(story, game, deeds is null) as:
+    if deeds == null:
+        deeds is []
+    local kin is {}
+    for k in game.kin:
+        kin[f"{k.id}"] is 1
+    local shown is []
+    for e in game.events:
+        if e.what == "tail_bitten":
+            if has_key of [kin, f"{e.who}"]:
+                if has_key of [e, "saved"]:
+                    if _story_saved of [story, game, e, deeds]:
+                        append of [shown, [e.who, "bites"]]
+                else:
+                    story.did.bites is story.did.bites + 1
+                    if e.kind == LEVIATHAN:
+                        _deed of [story, game, e.who, "bit the leviathan", 3]
+        elif e.what == "gift":
+            story.did.gifts is story.did.gifts + 1
+        elif e.what == "ate_grazer":
+            if has_key of [kin, f"{e.n}"]:
+                story.did.grazers is story.did.grazers + 1
+    if (len of shown) == 0:
+        shown is _story_yours of [story, game, deeds]
+    _story_goes_on of [story, game]
+    return shown
+
+define _story_goes_on(story, game) as:
     story.head_t is max of [0, story.head_t - 1]
     story.news_t is max of [0, story.news_t - 1]
     if story.news_t == 0 and story.next != "":
@@ -131,6 +277,7 @@ define story_tick(story, game) as:
         local w is e.what
         if w == "kin_left":
             story.gone is f"{name_in of [story, e.n]} goes her own way. "
+            story.sister is _sister_line of [story, name_in of [story, e.n]]
         elif w == "kin_born":
             story.born is story.born + 1
             dict_set of [story.names, f"{e.n}", name_of of [story.seed, story.born]]
@@ -141,6 +288,10 @@ define story_tick(story, game) as:
             # her first deed may wait until this has been read
             story.deed_t is game.tick
         elif w == "divided":
+            story.did is _no_deeds of null
+            story.dared is 0
+            if has_key of [e, "dared"]:
+                story.dared is 1
             story.food is outgrown_line of game.ladder[game.water - 1]
             _headline of [story, story.food]
             if game.water == BOSS_WATER and story.champion != "":
@@ -154,6 +305,8 @@ define story_tick(story, game) as:
             append of [story.line, name]
             _headline of [story, f"{end_line of [mother, game]}. You are {name} now."]
             story.news_t is 0
+            story.did is _no_deeds of null
+            story.sister is ""
             if e.lost >= 0:
                 local what is str_lower of PART_NAMES[e.lost]
                 if game.me.parts[e.lost] > 0:
@@ -166,11 +319,26 @@ define story_tick(story, game) as:
         elif w == "won":
             _headline of [story, "You ate the leviathan!"]
             story.news_t is 0
+        elif w == "died":
+            if game.over == 1:
+                _headline of [story, f"{end_line of [story.line[(len of story.line) - 1], game]}."]
+                story.news_t is 0
+        elif w == "ring_back":
+            _news of [story, "What it bit off you has healed it: a ring is back."]
+            story.deed_t is game.tick
+            story.rank is 3
+        elif w == "stung":
+            if e.n == game.me.id and story.stung == 0:
+                story.stung is 1
+                _news of [story, "Its tail stings: that was a little of your bar."]
+                story.deed_t is game.tick
+                story.rank is 3
         elif w == "kin_died":
             _news of [story, f"{name_in of [story, e.n]} is gone."]
+            story.sister is ""
         elif w == "tail_bitten":
-            _deed of [story, game, e.who, f"bit {a_kind of e.kind}"]
+            _deed of [story, game, e.who, f"bit {a_kind of e.kind}", 1]
         elif w == "killed" or w == "swallowed":
-            _deed of [story, game, e.who, f"ate {a_kind of e.n}"]
+            _deed of [story, game, e.who, f"ate {a_kind of e.n}", 1]
         elif w == "bitten":
-            _deed of [story, game, e.n, f"was bitten by {a_kind of e.kind}"]
+            _deed of [story, game, e.n, f"was bitten by {a_kind of e.kind}", 1]

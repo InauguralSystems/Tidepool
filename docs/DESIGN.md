@@ -9,17 +9,26 @@ This file says what the game is and why. The numbers live in
 repeated in section 9 are compared with the code by `test_design.eigs`. Section
 10 lists what must be true and the command that checks it.
 
+This is the first stage of a larger game, and it is built to be a whole game by itself.
+What it hands on lies in `saves/record.json` after a win: the name of the cell you won
+with, the parts she had, single or double, what she lived on, and your line, so that
+what your daughters have learned from you goes along (`src/record.eigs`; `test_record`
+checks that the file alone brings all of it back).
+
 Units: a world unit (u) is about the length of a small cell; a tick is 1/60 s;
-the bar runs from 0 to 100. The view is 30 u wide.
+the bar runs from 0 to 100. Every window shows the same amount of water: 25.6 u
+from side to side at 1024x640.
 
 ## 1. Three promises
 
 1. **Nothing hurts you without showing you first.** Only an open mouth bites. It
-   opens, draws the lane (or the ring) it will bite in, holds its aim, and only
-   then goes. One habit beats every one of them: leave what is drawn by the side
-   you are nearer to, and dash about when the aim stops. Your next dash takes you
-   to its tail. That side is not always the one you are heading for: a lancer aims
-   at where you are going, so there it means to turn back.
+   opens, draws the lane (or the ring) it will bite in, takes aim, holds it, and
+   only then goes. One habit beats every lane: **wait for the white light, then dash
+   out by the side you are nearer to.** Until the light is white the lane follows you;
+   from then on it stands still. Your next dash takes you to the hunter's tail. The
+   nearer side is not always the one you are heading for: a lancer aims at where you
+   are going, so there it means to turn back. A ring stands still from the start:
+   leave it at once.
 2. **One bar.** It is your body, your health, your fuel and the price of
    growing. Nothing else is counted: no score, no shop, no second currency.
 3. **You become what you eat.** Every kind in the pool carries one part. What
@@ -35,58 +44,77 @@ the pool waits for whoever has gone away. While it is paused you can see where y
 stopped, and it begins again slowly. Keys and buttons do the same on every screen.
 
 A run is five waters. The first lasts a quarter of a minute if you divide as soon
-as you may and half a minute if you wait until you are full, the last about a
-minute, and a run that is won three to five minutes. (Those are the times of the
-scripted players of section 10. Nobody else has played it yet.)
+as you may and a good half if you wait until you are full, the last a little more
+than one, and a run that is won between two and a half and four and a half minutes.
+(Those are the means of the scripted players of section 10. Nobody else has played it
+yet.)
 
 **It is learned by swimming; there is no tutorial.** One sentence at a time says
 what matters at this moment, the urgent before the useful: a lane over you comes
-before a meal beside you. It stays for as long as it takes to read, and comes up
-only when there is time for that. Only what cannot wait pushes it aside, and then
-it comes back later. Once you have read it, the next lane gets a few words instead
-of the whole sentence. Whoever does it by themselves is not told again, and what
-your daughter does teaches you nothing. The first lunges at you are shown in slow
-motion until one has missed you, small arrows show the way out of a lane or a
-ring, and the pause screen keeps the last two sentences and says who lives in
-which water, where you are and what you have grown.
+before a meal beside you. It stays for as long as it takes to read, and longer while
+nothing else has to be said; it comes up only when there is time for that. Only what
+cannot wait pushes it aside, and then it comes back later. Once you have read it, the
+next lane gets a word or two instead of the whole sentence. Whoever does it by
+themselves is not told again, and what your daughter does teaches you nothing. What only
+explains something waits until nothing is after you.
+
+**The first lesson is when to dash**, and nobody has to learn it by being bitten. The
+first mouths that open at you do so in slow motion, three at most, until a dash has saved
+you from one. While the lane still follows you the sentence says to wait. The first time
+it turns white with you in it the pool stands still until you dash: "Now!", small arrows
+show the way out, and that dash takes it whatever you hold down. (It stands still once
+more if the first time did not help, and once for the first hunter that aims ahead of
+you, where the way out is another one.) Then you are on your own.
+
+The pause screen repeats what was said last and shows who lives in the waters you have
+seen, where you are and what you have grown.
 
 ## 3. The bar
 
 It starts at 50. At 0 you die. Your body is as big as your bar is full. The bar
 has **four quarters**, marked on the screen:
 
-- a bite costs one. The red line under the bar is as long as what the next bite
-  takes, and when it would take everything the whole bar is red;
-- with three you may divide, and grow a part;
+- in the first pool a bite costs one, and the leviathan's a third of the bar; every
+  deeper pool makes both a little dearer. The red line under the bar is as long as what
+  the next bite takes, and when it would take everything the whole bar is red;
+- with three you may divide, and grow a part. The offer then stands until the bar has
+  fallen well below them, so nobody misses it for a point;
 - with all four that part grows double.
 
 Living costs half a point a second, in every water. A dash costs two, but never
-the last one. Green feeds 1, a grazer or anything small 6, a piece of meat 8.
+the last one. Green feeds 1, a grazer 6, a piece of meat or a small one that swims fast
+8, and a hunter you have just outgrown 10.
 
-A bite also buys a second in which nothing can bite you, and leaves scraps of
-you in the water that you can win back.
+A bite also buys a second in which nothing can bite you, and leaves three scraps of
+you in the water. Whoever fetches them all has half of it back.
 
 **When to divide is yours to choose.** You split into two equal halves: one is you,
 the other is your daughter. In that instant the world shrinks to half its size
 around you, and whatever was chasing you becomes food, even with its mouth already
-open. So dividing is the fast way down and a way out of any trouble. But with three
-quarters it leaves you a bite and a half in a harsher water. Waiting for the fourth
-leaves you two bites, a part that is twice as good, and a daughter who has it too:
-that wins more often and takes a quarter longer (section 10, claim C). There is
-no hurry, only less and less rest: the longer you stay in a water, the shorter the
-calm between hunts, down to two fifths after two minutes.
+open. So dividing is the fast way down and a way out of any trouble. There are three
+ways to do it:
 
-**What you grow** is chosen right after, while the pool stands still: one card
-for each of the last three kinds you ate whose part you do not have yet, and you
-take one. Three small marks beside the bar show them as you eat, and what you did
-not grow this time is still offered the next. If you ate fewer than two such kinds,
-the hunters of the waters you have left offer theirs, so there are always two cards
-at least. A run has four divisions and there are eight parts, so nobody ever has more
-than half of them.
+- **At once**, with three quarters. It is the quickest. The part grows single, and you
+  begin the next water with little more than a third of a bar.
+- **When you are full.** The part grows double, your daughter has the half of it, and you
+  begin with half a bar. It is the safest way, and takes a third longer.
+- **In the white light.** Whoever divides inside a lane that has lit up for them grows
+  the part double as well, full or not. It is almost as quick as the first and pays like
+  the second, for whoever has the nerve to wait for the light with an open mouth in
+  front of them. But you begin with as little as after the first.
 
-**A part is yours alone**, and it dies with you. The exception is one that grew
-double: your daughter grew it single, so half of it is left. What you stand to lose
-is the part you grew last.
+There is no hurry, only less and less rest: the longer you stay in a water, the shorter
+the calm between hunts, down to two fifths after two minutes.
+
+**What you grow** is chosen right after, while the pool stands still: three cards, for
+the last three kinds you ate whose part you do not have yet, and you take one. Three
+small marks beside the bar show them as you eat. What you did not grow this time is
+offered again, unless you have eaten three newer kinds since. If you ate fewer than
+three such kinds, the hunters of the waters you have left offer theirs. A run has four
+divisions and there are eight parts, so nobody ever has more than half of them.
+
+**The part you grew last is yours alone**, and it dies with you. Your daughter was born
+with the others, and of one that grew double she has the half.
 
 ## 4. The ladder
 
@@ -106,34 +134,37 @@ and gone in the one after.** In the first pool they come in this order:
 
 | Part | From | What it does | Double |
 |---|---|---|---|
-| Filter | green, in every water | green comes to you from two units away on all sides | from three |
-| Fins | grazers, in every water | you swim a tenth faster | a sixth |
-| Jaw | snappers | your bite takes two lives of a hunter, and one more piece of meat | three lives, two more pieces |
+| Filter | green, in every water | green comes to you from two units away on all sides | from two and a half |
+| Fins | grazers, in every water | you swim a tenth faster | an eighth |
+| Jaw | snappers | your bite in a tail takes two lives of a hunter | two rings of the leviathan as well, and tears off one more piece of meat |
 | Jet | lancers | you dash half again as far | nearly twice |
 | Spikes | anglers | face a lunge: it costs you a quarter of a bite, and the hunter a life and a piece of meat | a tenth of a bite |
-| Coil | eels | your dash is back in half the time, for half the price | a third of the time, a quarter of the price |
+| Coil | eels | your dash is back in half the time, and a lunge that misses you pays for the dash | in a third of the time, and pays twice |
 | Poison | jellies | your dash leaves a cloud that tires the first hunter in it at once | a wider one that lasts longer |
-| Hide | sharks | a bite costs you three fifths of itself | less than half |
+| Hide | sharks | a bite costs you three fifths of itself | half |
 
 **The leviathan is the one exception to the ladder.** It is one creature, in
-the pool from the start, and it is half as big each time you meet it. In waters
-1 to 3 it passes far below you now and then, a dark creature with cold eyes: it
-cannot reach you yet, and it looks smaller each time because you have grown. In
-water 4 it crosses the pool every fifteen to twenty-five seconds, with two and a
-half seconds of warning: the first time it passes beside you, after that through
-where you are. In water 5 it is three and a half times your size and hunts you
-like the others, in turn like a snapper, a lancer and an eel, for it has eaten
-them all. It has six lives, loses one with every bite, whatever your jaw, and is
-smaller after each. Then it bolts, and tires: it still swims away from you, but
-slower than you, and you swallow it. Only you can take that last bite; and it
-carries no part, for there is nothing left to grow into.
+the pool from the start. In waters 1 to 3 it passes far below you now and then, a dark
+creature with pale eyes: it cannot reach you yet, and it looks smaller each time because
+you have grown. In water 4 it crosses the pool with two and a half seconds of warning,
+every 22 to 32 seconds: the first time it passes beside you, after that through where you
+are. In water 5 it is about three times your
+size and hunts you like the others, in turn like a snapper, a lancer and an eel, for it
+has eaten them all.
+
+It has six lives, a ring of its tail for each. It loses one with every bite, or two if
+your jaw grew double, and hardly any of its size. **It gets angrier instead**: with every
+ring it has lost, its aim stands still a little shorter. Its tail feeds nobody, so you
+live on what you find in between. After the last bite it bolts, and tires: it still swims
+away from you, but slower than you, and you swallow it. Only you can take that last
+bite; and it carries no part, for there is nothing left to grow into.
 
 Amber hunts you, the leviathan too once it has come up. Green is food. Teal is
-you, blue is your daughter. The shape says the same as the colour: food is small
-and round, hunters are long and show teeth, and every kind has its own outline. A
-row of silhouettes in the corner shows the whole ladder: what is food now, what
-hunts you now, what is to come. There, too, colour is not needed: food is
-smaller, and what hunts you is underlined.
+you, blue is your daughter. The shape says the same as the colour: food is small and
+round; what hunts you is long and shows its teeth, but for the jelly, which is round and
+as big as they are; and every kind has its own outline. A row of silhouettes in the
+corner shows the whole ladder: what is food now, what hunts you now, what is to come.
+There, too, colour is not needed: food is smaller, and what hunts you is underlined.
 
 The light in the water is the only bright thing that means nothing, so it is wide,
 soft and slow, and a lane stands out more than any of it from the moment it opens.
@@ -145,19 +176,23 @@ water, one after the other. What feeds you, bites you or warns you always stays.
 
 `rove -> notice -> chase -> open -> lock -> lunge -> tired -> chase or give up`
 
-- **Notice** (0.4 s): it has seen you, and begins to glow amber.
-- **Open** (0.5 to 0.9 s in all): the lane is drawn in the water, as long and as
-  wide as the bite will be. It still turns, to where you are or to where you are
-  going. The very first mouth that opens at you in the first pool waits half a
+- **Notice** (0.4 s, the leviathan 0.6): it has seen you, and begins to glow amber.
+- **Chase**: whatever hunts is faster than you, whatever fins you have, and comes faster
+  still from far away. Swimming away buys seconds. It brakes for what is close and not
+  in front of its mouth, so it does not run in circles round you, and it brakes again to
+  take aim.
+- **Open** (0.65 to 1 s in all): the lane is drawn in the water, as long and as
+  wide as the bite will be. It is amber and still turns, to where you are or to where you
+  are going. The very first mouth that opens at you in the first pool waits half a
   second longer, whichever water you are in by then.
-- **Lock** (the last quarter to half second of it): the lane lights up and turns
-  no more.
+- **Lock** (the last 0.4 to 0.6 s of it): the lane turns white and stands still. This is
+  the moment. Whoever dashes much too soon is followed.
 - **Lunge**: straight down the lane. Whatever is in front of the mouth is
   bitten, grazers too.
 - **Tired** (1.6 to 2.5 s): the mouth is shut and the tail glows. There is time
   to get there after a dash. Bite the tail: the hunter loses a life and drops
   meat, bolts for half a second, and then comes for you again. It has two lives,
-  eels and sharks three. The last one leaves three pieces of meat.
+  eels and sharks three. The last one leaves four pieces of meat.
 
 The jelly does the same with a ring in place of a lane. The ring does not move
 from the moment it is drawn. A second one grows inside it, and when the two meet
@@ -166,20 +201,22 @@ are no help against it.
 
 **One threat at a time.** Only one mouth is open in the whole pool, whoever owns
 it, and no mouth opens whose aim would stop before a dash that met the last one
-is back. No other hunter stands in your way while you get out of a lane: it is
-pushed aside. Nobody opens a mouth from the moment the leviathan is announced until
-it has crossed. After a hunt there is a calm in which nobody starts another on you:
-graze, be hunted, breathe. The hunts are after you; only every third is after your
-daughter, and only if she swims within twelve units of you, in the picture or just
-outside it.
+is back. While one is open no other hunter holds you in its lane: it is pushed aside.
+Nobody opens a mouth from the moment the leviathan is announced until it has crossed.
+After a hunt there is a calm in which nobody starts another on you: graze, be hunted,
+breathe. The hunts are after you; only every third is after your daughter, and only if
+she swims within twelve units of you, in the picture or just outside it.
 
 **An angler or a jelly is a place, not a hunt.** It waits, and in the calm it
 opens too: keep away from it, or bring somebody there.
 
 **You see it before it is meant for you.** In the calm hunters go for grazers.
-The first hunter of every water drives one past you and opens its mouth where you
-cannot miss it, and nobody is after you until five seconds after that lunge. A
-tired hunter is there for whoever is brave. Bite one, and it comes for you.
+The first hunter of the first four waters drives one past you and opens its mouth where
+you cannot miss it, and nobody is after you until two seconds after that lunge, five in
+the first water. If you have seen none within ten seconds, that calm begins all the same.
+A tired
+hunter is there for whoever is brave. Bite one, and it comes for you. In the last water
+there is only the leviathan, and nobody to show it to you.
 
 Nothing that can hurt you ever appears on the screen: it swims in from outside.
 
@@ -191,9 +228,9 @@ now and then one is killed.
 **She feeds you.** She keeps two quarters of a bar for herself. What she eats beyond
 that she carries, one quarter at most, and it is for you: when you have less than two
 quarters left she comes and gives it to you, skin to skin. The leaf inside her shows
-that she has something. She leaves you what lies before your mouth, and the further
-away she is the more she wants to be back, so that seven tenths of the time she is in
-the picture.
+that she has something. What lies within five units of you is yours: she neither goes for
+it nor eats it. The further away she is the more she wants to be back, so that two
+thirds of the time she is in the picture.
 
 **When you die you go on as her**, with what she has and what she carries: about half
 a bar, as at the start of a run. The part you grew last is gone, or half of
@@ -210,16 +247,18 @@ hunters, and she dashes at no meal. While you swim, your line counts what was yo
 to choose. Of the grazers near you in quiet water, how many did you eat? Of the
 tails you could have reached, how many did you bite? She takes about as many of
 hers. And if you dash for half of your meals or more, she dashes too. The line also
-notes how full you are when you divide, and which parts you grow. What you did
-lately counts most, and all of it is kept between runs.
+notes how full you are when you divide, and which parts you grow; that shows when it
+swims by itself. What you did lately counts most, and all of it is kept between runs.
 
 She feeds you whatever your manners are: what she does not hunt she makes up for in
 the green, and when you die the bar you go on with is as full. But what you show her
-counts. A hunter that is bitten in its tail flees, so a daughter who learned that from
-you keeps them off you, and one who did not leaves it all to you (section 10, claim
-I). How to swim and what to flee is not up for teaching. In the lane of an open mouth nothing is counted and the habits
-are silent. And in the gentle pool she bites the leviathan's tail whatever you taught
-her: somebody who comes there to learn may never do it.
+changes what she does for you. **A hunter that she bites gives you up**: its hunt is over,
+and the calm begins. The leviathan's tail she takes only after you have, one bite for each
+of yours: she helps you to win, and does not do it for you. A daughter who learned
+nothing of the sort leaves it all to you (section 10, claim I). How to swim and what to
+flee is not up for teaching. In the lane of an open mouth nothing is counted and the
+habits are silent. And in the gentle pool she bites the leviathan's tail whatever you
+taught her: somebody who comes there to learn may never do it.
 
 She has a name, and the game tells you what she does when you can see it: "Mira bit
 a lancer." "You are Mira now." What she does because of you is told as that: "Mira bit
@@ -231,26 +270,49 @@ you have changed your ways, it says that once: "They no longer hunt grazers."
 
 ## 7. After a win, and before one
 
-Win, and a deeper pool is open to you. **There the leviathan is the cell you won
-with.** From the first water on you see her pass far below you, dimly, with the parts
-you gave her; when you meet her you know her name, and she begins with the lunge of a
-hunter whose part she took. What you grow is what you will have to face.
+Win, and a deeper pool is open to you; win without having died, and two are. **There the
+leviathan is the cell you won with.** From the first water on you see her pass far below
+you, dimly, with the parts you gave her; when you meet her you know her name, and if she
+has a Jaw, a Jet or a Coil she begins with the lunge of the hunter it came from. **What she
+had grown double she fights with:**
 
-With each pool every aim is held a little shorter, a bite
-costs a little more, and the calm is shorter. **The hunters change
-places**: each may have swapped with its neighbour in the ladder, and so may the
-angler and the jelly, in ten ways in all, so you find out by going down what will
-be food and which parts come early. From the tenth pool on one more hunter may be
-after you, at first only in its fourth water. So every pool is harder than the one
-before, until one is too hard for you; for the best of the scripts, which is faster
-than most people, that takes more than ten. An aim is never so short that a dash as
-it stops is too late, and one bite never kills the cell you begin with.
+| Double | What the leviathan does with it |
+|---|---|
+| Filter | what she bites off you feeds her: a ring grows back |
+| Fins | she comes faster |
+| Jaw | her bite costs a fifth more |
+| Jet | she lunges farther |
+| Spikes | her tail stings whoever bites it |
+| Coil | she rests for a shorter time |
+| Poison | what she bites off you nobody can eat |
+| Hide | she has one ring more |
+
+So what you grow double is what you will have to face. Each of these makes the last fight
+a little harder and none decides it; what waited for you full costs you some of what it
+gave.
+
+**The hunters change places**: each may have swapped with its neighbour in the ladder,
+and so may the angler and the jelly, in ten ways in all, so you find out by going down
+what will be food and which parts come early. **Deeper pools are denser before they are
+faster**: from the second pool on two hunters at a time are after you in the third water
+too, from the third pool on in the second, and from the fourth in every water before the
+last. With each pool every aim is a sixtieth of a second shorter, a bite costs two points
+more, and the calm is shorter. From the tenth pool on a third hunter joins them, at first
+only in the fourth water.
+
+The aims stop getting shorter in the seventeenth pool, where a dash just as the light
+turns white still saves you. The bites do not stop: down to the thirteenth pool one bite
+never kills the cell you begin with, and below that it does. So there is a pool
+that is too deep for anybody; for the best of the scripts, which is faster than most
+people, it lies below the twentieth.
 
 **The gentle pool** is open from the first run on: longer aims, bites at half the
-price, twice the calm. It is there for the first tries and for whoever wants a quiet swim.
+price and the leviathan's at two thirds, a calm two thirds longer, and a leviathan that
+does not get angry and never won anything. It is there for the first tries and for
+whoever wants a quiet swim.
 
-Nothing you keep between runs makes you stronger: only where you may dive, what
-your line has learned, and your record.
+What is kept between runs is where you may dive, what your line has learned, and your
+record. None of it makes the cell you begin with stronger.
 
 ## 8. The brain
 
@@ -261,17 +323,22 @@ the best. The weights are the same for every direction, so whatever it learns on
 one side it knows on all of them. It is small enough to print as a table and
 read.
 
+So what it feels is given and what that is worth is not. It feels in every direction
+whether a stroke or a dash that way gets it out of an open mouth's lane in time; that a
+lane is to be feared, and by how much, it found out by itself.
+
 It is bred, not taught. `train.eigs` begins with a mind that knows nothing, not
 even that green is food. It changes the numbers at random, lets both versions
 live in the same pools, and moves towards the better one. First come some six
 thousand short lives, in which it finds out what is food, what bites and what a
-soft tail is for. Three litters do that, each on its own, and only the best goes on;
-one in four never sees the point of a tail. Then come four thousand lives of four
-minutes each, in which it learns what it is worth to come through several waters and
-to beat the leviathan. What a life is worth is mostly time spent alive with a full
-bar, plus every water risen and the win. The dead hold nothing, so it never pays to
-die rich. Two numbers are set by hand, because they mean nothing to a cell that lives
-alone: a daughter gives way to you, and she wants to be near you.
+soft tail is for. How good a mind becomes is mostly decided there, so three litters
+do that, each on its own, and only the best goes on. Then come four thousand lives of
+four minutes each, in which it learns what it is worth to come through several waters
+and to beat the leviathan. A life is paid for the time it is alive, up to twice as much
+with a full bar, for every water it has risen, and for the win. The dead hold nothing,
+so it never pays to die rich. Three things are set by hand, because they mean nothing to
+a cell that lives alone or are a choice of taste: a daughter gives way to you, she wants
+to be near you, and the order in which the brain grows its parts.
 
 "Watch the brain swim" puts the trained mind in your place. The petals round it
 are what it feels in each of the sixteen directions: green pulls it, red scares
@@ -288,89 +355,103 @@ rule, not a habit. So the cells are the only thing in the water that surprises.
 | Name | Value | What it is |
 |---|---|---|
 | `BAR_START` | 50.0 | the bar at the start |
-| `BITE_COST` | 25.0 | a bite: a quarter of the bar |
+| `BITE_COST` | 25.0 | a bite in the first pool: a quarter of the bar |
 | `DIVIDE_FROM` | 75.0 | three quarters: from here on you may divide |
+| `DIVIDE_UNTIL` | 65.0 | and once you could, you still can down to here |
 | `BAR_DRAIN` | 0.5 | what living costs a second |
 | `FULL_UNTIL` | 90.0 | whoever was full still counts as full down to here |
-| `OFFER_LEAST` | 2 | cards at every division, while there are parts left |
+| `OFFER_LEAST` | 3 | cards at every division, while there are parts left |
 | `OFFER_MOST` | 3 | and at most |
-| `FILTER_PULL` | [0.35, 2.0, 3.0] | from how far green comes to you: without the part, with it, and when it grew double |
-| `FIN_SPEED` | [1.0, 1.10, 1.16] | how many times as fast you swim |
-| `JAW_BITES` | [1, 2, 3] | lives a bite takes; from the leviathan always one |
-| `JAW_MEAT` | [0, 1, 2] | pieces of meat more |
+| `FILTER_PULL` | [0.35, 2.0, 2.5] | from how far green comes to you: without the part, with it, and when it grew double |
+| `FIN_SPEED` | [1.0, 1.10, 1.13] | how many times as fast you swim |
+| `JAW_BITES` | [1, 2, 2] | lives of a hunter that a bite in its tail takes |
+| `JAW_RINGS` | [1, 1, 2] | rings that it takes from the leviathan |
+| `JAW_MEAT` | [0, 0, 1] | pieces of meat more |
 | `JET_SPEED` | [DASH_SPEED, 16.0, 19.0] | how hard a dash pushes; without the part 10 |
 | `SPIKE_SHARE` | [1.0, 0.25, 0.10] | the share of a bite that a lunge costs whoever faces it |
-| `COIL_WAIT` | [DASH_WAIT, 24, 16] | ticks until you can dash again |
-| `COIL_SHARE` | [1.0, 0.5, 0.25] | the share of its price that a dash costs |
+| `COIL_WAIT` | [DASH_WAIT, 24, 16] | ticks until you can dash again; without the part 48 |
+| `COIL_BACK` | [0.0, 2.0, 4.0] | what you get back for every lunge that misses you |
 | `CLOUD_R` | [0.0, 1.3, 1.8] | how wide a cloud of poison is |
 | `CLOUD_LIFE` | [0, 180, 300] | and for how many ticks it is there |
-| `HIDE_SHARE` | [1.0, 0.60, 0.45] | the share of a bite that comes through |
+| `HIDE_SHARE` | [1.0, 0.60, 0.50] | the share of a bite that comes through |
 | `DASH_COST` | 2.0 | a dash |
 | `DASH_WAIT` | 48 | ticks until you can dash again |
 | `PLANT_WORTH` | 1.0 | green |
 | `GRAZER_WORTH` | 6.0 | a grazer |
-| `SMALL_WORTH` | 6.0 | a small hunter, or one you have just outgrown |
+| `SMALL_WORTH` | 8.0 | a small one of a kind that hunted you in the last water |
+| `OUTGROWN_WORTH` | 10.0 | the very hunter that you have just outgrown |
 | `MEAT_WORTH` | 8.0 | a piece of meat |
-| `OWN_WORTH` | 2.0 | each of the three scraps a bite tears out of you |
+| `OWN_WORTH` | 4.0 | each of the three scraps a bite tears out of you |
 | `SAFE_AFTER_BITE` | 60 | ticks in which nothing can bite you again |
-| `LOCK_TICKS` | 22 | how long most aims stand still before the lunge |
-| `SECOND_LOCK` | 14 | the same for an eel's second lunge |
+| `COMES_AT` | 9.0 | how fast a hunter comes from afar; you swim at 6 |
+| `LOCK_TICKS` | 30 | how long the lane of a snapper or an angler is white before the lunge; the others 26 to 38 |
+| `SECOND_LOCK` | 22 | the same for an eel's second lunge |
 | `RING_SEEN` | 20 | whoever starts this late still gets out of a ring |
-| `CALM_TICKS` | [240, 180, 120, 90, 60] | the calm after a hunt, in each water |
+| `FIRST_LONGER` | 30 | ticks more for the first mouth that opens at you |
+| `CALM_TICKS` | [360, 300, 240, 150, 60] | the calm after a hunt, in each water |
 | `CALM_LEAST` | 0.4 | what is left of it when you stay for long |
 | `CALM_SHRINKS` | 7200 | how long it takes to shrink to that, in ticks |
+| `FIRST_CALM` | 300 | ticks from the first hunt you saw in the first water until one may be after you |
+| `SHOWN_CALM` | 120 | the same in the later waters; in the last one from the moment you are there |
+| `SHOW_LATEST` | 600 | after so many ticks in a water that calm begins even if you saw none |
 | `HUNTING_AT_ONCE` | [1, 1, 1, 2, 1] | how many may be after you at once |
-| `SHOWN_CALM` | 300 | ticks from the first hunt you saw in a water until one may be after you |
-| `SHOW_LATEST` | 900 | after so many ticks in a water they come even if you saw none |
+| `TWO_FROM` | [3, 2, 1] | pools won until there is one more of them in the first, second and third water |
+| `DEEP_STEP` | 12 | waters and pools down until there is one more in the later waters as well |
 | `KIN_EVERY` | 3 | every so many hunts one is after your daughter |
 | `KIN_HUNTED` | 12.0 | if she swims this near to you |
-| `FIRST_LONGER` | 30 | ticks more for the first mouth that opens at you |
 | `RETURN_HOLDS` | 90 | ticks after you became your daughter in which nothing comes and you cannot divide |
-| `LEVI_COST` | 37.5 | the leviathan's bite, or being in its way: a quarter and a half |
-| `SWEEP_WARNING` | 150 | ticks of warning before it crosses |
-| `SWEEP_GAP_MIN` | 900 | ticks from one crossing to the next, at least |
+| `SWEEP_WARNING` | 150 | ticks of warning before the leviathan crosses |
+| `SWEEP_GAP_MIN` | 900 | ticks from the end of one crossing to the next warning, at least |
 | `SWEEP_GAP_MAX` | 1500 | and at most |
+| `LEVI_COST` | 33.0 | the leviathan's bite, or being in its way: a third of the bar |
 | `BOSS_HP` | 6 | its lives |
+| `BOSS_GIRTH` | 1.75 | how big it is without any rings: half of how wide it is, in units |
+| `BOSS_RING_R` | 0.05 | and what each ring adds |
+| `BOSS_ANGER` | 2 | ticks its lane is white for less, for each ring it has lost |
 | `BOSS_BOLTS` | 36 | ticks it bolts for when it has none left; then you can swallow it |
+| `WORN_FINS` | 1.15 | how many times as fast it comes if its fins are double |
+| `WORN_JAW` | 1.2 | how many times as much its bite costs with a double jaw |
+| `WORN_JET` | 1.2 | how many times as far it lunges with a double jet |
+| `WORN_COIL` | 0.85 | the share of its rest that is left with a double coil |
+| `WORN_SPIKES` | 4.0 | what a bite in its tail costs you if its spikes are double |
 | `FAMILY_MOST` | 1 | daughters with you at a time |
 | `KIN_KEEPS` | 50.0 | what she keeps for herself |
 | `GIFT_MOST` | 25.0 | what she carries for you, at most |
 | `GIFT_LEAST` | 10.0 | she comes with no less than that |
 | `GIFT_BELOW` | 50.0 | and when you have less than this |
-| `KIN_LEAVES` | 4.0 | food this near to you, and nearer to you than to her, she leaves to you |
+| `KIN_LEAVES` | 5.0 | food this near to you is yours |
 | `HOME_NEAR` | 6.0 | from this far on she begins to want to be back |
 | `DEEP_QUICKER` | 1 | tick less for every aim, for each pool deeper |
-| `DEEP_QUICKEST` | 8 | and at most |
-| `DEEP_BITE` | 1.5 | what a bite costs more, for each pool deeper |
-| `DEEP_BITE_MOST` | 20.0 | and at most |
+| `DEEP_QUICKEST` | 16 | and at most |
+| `DEEP_BITE` | 2.0 | what a bite costs more, for each pool deeper |
 | `DEEP_CALM` | 0.92 | what is left of the calm, for each pool deeper |
-| `DEEP_STEP` | 12 | waters and pools down until one more may hunt you |
-| `GENTLE_DEPTH` | -8 | how deep the gentle pool lies |
+| `GENTLE_DEPTH` | -6 | how deep the gentle pool lies |
 
 ## 10. The checks
 
-**Promises.** Each is a test that runs on every change, and each was seen to
-fail when the promise was broken on purpose.
+**Promises.** Each is a test that runs on every change. For each there are faults in
+`tools/faults`, changes to the game that break it, and the test has to notice every one
+of them.
 
 | | Must be true | Checked by |
 |---|---|---|
-| 1 | Before every bite the mouth was open for half a second or more, and its aim stood still for the last 14 ticks or more (8 less each in the deepest pools) | `test_whole_runs`, `test_rules` |
-| 2 | Whoever swims out of the lane by the side they are nearer to (from its middle, by the one they are swimming to), and dashes between 10 ticks before the aim stops and 9 after, is missed by every lunge of every kind, from every range it opens at. In the deepest pools: between 5 ticks before and the moment it stops. Doing nothing is not enough, and neither is swimming on, except from a snapper. A lancer catches whoever always leaves by the side they are swimming to | `test_rules` |
-| 3 | The next dash after that takes you to its tail while it is still soft, with a sixth of a second to spare | `test_rules` |
+| 1 | Before every bite the mouth was open for 38 ticks or more, and the lane was white and still for the last 22 or more. With every pool both are a tick less, and at most 16 | `test_whole_runs`, `test_rules` |
+| 2 | Whoever leaves the lane by the side they are nearer to (from its middle, by the one they are swimming to) and dashes when the light turns white is missed by every lunge of every kind, from every range it opens at: in the first pool from 5 ticks before until a third of a second after, in the ninth until 9 ticks after, in the deepest at that very moment. Whoever does nothing until the light is white, and then turns and dashes in one, has 18 ticks for it in the first pool and 9 in the ninth; only in the deepest is that too late. Whoever does nothing at all is bitten. A dash much too soon does not save anybody from a lancer, an eel or a shark, and a lancer catches whoever always leaves by the side they are swimming to | `test_lunges` |
+| 3 | The next dash after that takes you to its tail while it is still soft, with a sixth of a second to spare | `test_lunges` |
 | 4 | Whoever starts within a third of a second of a ring being drawn is out of it in time: by swimming in the first pool and the gentle one, with a dash in the deepest | `test_rules` |
 | 5 | Never two mouths open; never two aims that stop closer together than a dash takes to come back; none opens from the moment the leviathan is announced until it has crossed; and while one is open no other hunter holds you in its lane | `test_whole_runs`, `test_rules` |
 | 6 | No hunter comes in inside the picture, nor does its tail, whatever the shape of the window | `test_whole_runs`, `test_screens` |
 | 7 | What hunts in one water is food in the next and gone in the one after | `test_whole_runs` |
-| 8 | There are two cards or three for as long as that many parts are left, each for a part you do not have, and you grow one. Whoever was full grows it double, and her daughter grows it single. A death costs the part grown last, or half of it if it was double, and no other | `test_whole_runs`, `test_rules` |
-| 9 | The same seed and the same keys give the same run | `test_runs` |
-| 10 | Nobody is after you before you have seen a hunter at work in this water, or fifteen seconds have gone by; and in more than nine waters of ten you have | `test_whole_runs`, `test_rules` |
+| 8 | There are three cards for as long as that many parts are left, each for a part you do not have, and you grow one. Whoever was full, or divided in a lane that had lit up for them, grows it double, and her daughter grows it single. A death costs the part grown last, or half of it if it was double, and no other | `test_whole_runs`, `test_rules` |
+| 9 | The same seed and the same keys give the same run, whatever the window and however many pictures of it are painted, for a player with the same record and the same line | `test_runs`, `test_hands` |
+| 10 | Nobody is after you before you have seen a hunter at work in this water, or ten seconds have gone by, and in at least five waters of six you have. (In the last water there is only the leviathan. It is not shown, and leaves you two seconds) | `test_whole_runs`, `test_rules` |
 | 11 | What is drawn is what bites, and a run that is watched is the same run. In every water a lane stands out more than the light does, from the first tick on. The display steps back for an open mouth or a lane behind it, and whether you may dash can be seen all the same | `test_picture`, `make gfx-oracle` |
 | 12 | Nobody opens a mouth at a grazer through you or your daughter, and a mouth that waits for a grazer never turns to you, nor does the second lunge of an eel | `test_rules` |
 | 13 | Every screen and every kind of moment fits at seven window sizes: no text leaves the window or meets another, no button covers another, no frame needs more than 250 draw calls or paints the window over more than ten times | `test_screens`; `test_watch` and `test_hands` in whole runs |
 | 14 | A run can be won from the title to the last card with the keys alone and with the mouse alone; whoever presses anything at all breaks nothing; the pool waits for whoever has gone away, and a run that is left early is remembered | `test_hands`, `test_app` |
 | 15 | Every sentence comes when it helps, one at a time, and only if there is time to read it; what was cut short comes back; and it does not come again once you have done what it says. In whole runs of three kinds of player at least six of ten are read to their end or done at once, and none is pushed aside by one that can wait | `test_guide`, `test_reading` |
-| 16 | What is written over the pool is what the rules do: the red line is as long as the next bite, the bar is red when that bite kills, "divide" and "double" are lit when that is what you would get, your daughter's gauges show what she has and carries, and a sentence stands where it hides no open mouth | `test_display` |
-| 17 | A daughter who carries something comes when you have less than half a bar and gives it to you, and leaves you the food before your mouth | `test_rules`, `test_mind` |
+| 16 | What is written over the pool is what the rules do: the red line is as long as the next bite, the bar is red when that bite kills, "divide" and "double" are lit when that is what you would get, your daughter's gauges show what she has and carries, a sentence stands where it hides no open mouth, and what is told of your deeds and of your daughter's happened | `test_display`, `test_story` |
+| 17 | A daughter who carries something comes when you have less than half a bar and gives it to you; what lies within five units of you she leaves to you; and a hunter that she has bitten gives you up | `test_rules`, `test_mind` |
 | 18 | The numbers in section 9 are the ones the game uses | `test_design` |
 
 **Measurements.** Scripts stand in for players. They rank skills and find broken
@@ -380,23 +461,27 @@ here before it is counted, on pools that were never used for choosing a number, 
 rules and did not hold. The pools count from 1, so the fourth is `--depth 3`. Unless
 it says otherwise everybody takes parts in the same order, divides as soon as
 possible (`--split 75`) and swims with daughters who learn from them, so that the
-scripts differ in nothing but skill. How the words are judged: "more often" and "worth
+scripts differ in nothing but skill. Below the first pool the leviathan is a cell with
+filter, fins, poison and hide, the parts most winners have: single after somebody who
+divided at once, and double after somebody who waited (`--below`).
+
+How the words are judged: "more often" and "worth
 more" mean that the whole 95% interval of the difference, taken pool by pool, lies above
 zero; "at least 5 points" that the difference is 5 or more, and its interval on the
 right side of zero; "at most 10 points" that the whole interval lies within them.
 
 | | Claim | Measured with |
 |---|---|---|
-| A | A better player gets further: in the seventh pool each step from novice to casual to steady to expert wins at least 10 points more often. And every pool is harder than the last: casual and steady players win at least 5 points less often in the fourth than in the first and in the seventh than in the fourth, an expert at least 5 points less often in the thirteenth than in the seventh | `tools/playtest.eigs`, 600 runs each |
-| B | There is a pool for everybody: in the gentle one somebody who never dashes and never bites wins at least 70 of 100, and in the first one a casual player does | the same, each dividing when they like |
-| C | When to divide is a choice: over casual, steady and expert players in the fourth and the seventh pool, whoever waits until full (`--split 101`) wins at least 5 points more often, and whoever divides as soon as possible needs at least a tenth less time for a win | the same |
-| D | No card is a trap and none is a must: a steady player who always takes one certain part first and the others in the usual order wins at most 10 points less often and at most 10 points more often than with the usual order, in the fourth and in the seventh pool | `tools/playtest.eigs --parts jaw,on`, 1,600 runs each |
-| E | Every part is worth having: in the fourth pool a steady player who grows only that one wins more often than one who grows none, or, for the spikes, one who meets lunges with them does; and none gains more than four times what the middle one gains | `tools/playtest.eigs --parts jaw`, 1,600 runs each |
-| F | Bad habits do not pay: whoever dashes whenever they can wins less than half as often as a steady player in the fourth pool, and of those who only graze fewer than 10 in 100 win the first pool and fewer than 5 the fourth. Spikes are another way to play and not a better one: whoever takes them first and meets every lunge with them wins as often, give or take 8 points, as whoever takes them first and dodges, in the fourth and in the seventh pool | `tools/playtest.eigs`, 600 runs each; `--pilot spiky --parts spikes,on`, 1,600 |
-| G | The brain plays better than the best of the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth more than those of the expert script over the five waters, and in no water more than 5% less; and over the first, fourth, seventh and tenth pool together it wins whole runs more often than the expert script | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 400 runs in each pool |
+| A | A better player gets further: in the tenth pool each step from novice to casual to steady to expert wins at least 10 points more often. And the pools get harder for everybody: three pools deeper a casual player wins at least 5 points less often, from the first pool and from the fourth; so does a steady one, from the fourth and from the seventh; and an expert, from the tenth and from the thirteenth | `tools/playtest.eigs`, 600 runs each |
+| B | There is a pool for everybody: in the gentle one somebody who never dashes and never bites wins at least 90 of 100, and in the first one a casual player does. But the first pool has to be learned: somebody who never dashes and never bites wins fewer than half of the runs there | the same, each dividing when they like |
+| C | When to divide is a choice. For casual and for steady players, in the fourth, the seventh and the tenth pool, none of the three ways (at once; in the white light, `--pilot daring` and `casual-daring`; when full, `--split 101`) wins more than 15 points more often than another. What they cost differs: over these six rows whoever waits until full needs at least a quarter more time for a win than whoever divides at once, and whoever divides in the light at most half as much more | the same |
+| D | No card is a trap and none is a must: of the eight steady players who always take one certain part first, and the others in the usual order, none wins more than 10 points more or less often than the mean of the eight, in the fourth and in the seventh pool | `tools/playtest.eigs --parts jaw,on`, 1,600 runs each |
+| E | Every part is worth having: in the seventh pool a steady player who grows only that one wins more often than one who grows none, or, for the spikes, one who meets lunges with them does; and none gains more than four times the mean of the fourth and the fifth of the eight gains | `tools/playtest.eigs --parts jaw`, 1,600 runs each |
+| F | Bad habits do not pay. In the seventh pool, with the hands of a steady player: whoever swims away from everything wins at least 10 points less often than the steady player does, whoever dashes whenever they can wins fewer than 20 in 100, and whoever leaves the leviathan to their daughter fewer than 10. With the hands of a casual player running away costs at least 5 points too. Of those who only graze fewer than 15 in 100 win the first pool and fewer than 10 the fourth. Spikes are another way to play and not a better one: whoever takes them first and meets every lunge with them wins as often, give or take 8 points, as whoever takes them first and dodges, in the fourth and in the seventh pool | `tools/playtest.eigs --pilot runner`, `masher`, `bystander`, `casual-runner` and `grazes-only`, 600 runs each; `--pilot spiky --parts spikes,on`, 1,600 |
+| G | The brain plays better than the best of the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth more than those of the expert script over the five waters, and in no water more than 5% less; and over the tenth, the thirteenth and the sixteenth pool together it wins whole runs more often. How much of that is quicker eyes and a steadier hand is counted as well, with the brain's wishes carried out by the eyes and the hand of the steady script, and is no claim | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 400 runs in each pool |
 | H | Your daughters do as you do: eight kinds of player, each with a line that has seen one run of theirs, in the first and the fourth pool. Of the grazers near them and of the tails within their reach the daughters take a share within 15 points of the player's. They dash for more than 80 of 100 meals beside a player who dashes for more than half of them, and for fewer than 10 beside everybody else | `tools/lessons.eigs --beside 1`, 200 runs each |
 | I | She swims with you, feeds you, and no manner is a trap: beside each of the eight, in the first, the fourth and the seventh pool, she is in the picture at least 55 hundredths of the time, and whoever goes on as her has between 35 and 60 in the bar in the mean. Of the seven who do more than graze none wins more than 15 points less often than with daughters who have all that was bred | `tools/playtest.eigs --kin taught` and `--kin on`, 2,000 runs each |
-| J | What the game says can be read: in the first run of a novice, a casual and a steady player, from the first sentence on, at least three sentences of four are up for as long as it takes to read them, or have been obeyed before | `tools/hints.eigs`, 6 runs each |
+| J | What the game says can be read: in the first run of a novice, a casual and a steady player, from the first sentence on, at least three sentences of four are up for as long as it takes to read them at 180 words a minute, or have been obeyed before | `tools/hints.eigs`, 6 runs each |
 
 ## 11. What was left out, and why
 

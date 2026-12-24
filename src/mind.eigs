@@ -64,14 +64,6 @@ define _splat(x, sense_no, dx, dy, w) as:
     x[i] is x[i] + w * (1.0 - part)
     x[j] is x[j] + w * part
 
-# Is this for you to eat? What lies near you, and nearer to you than to her, a
-# daughter does not look at. `far` is how far it is from her.
-define _is_yours(game, c, e, far) as:
-    if c.kin == 0:
-        return false
-    local d is torus_dist of [game.me.px, game.me.py, e.px, e.py]
-    return d < KIN_LEAVES and d < far
-
 define _sense_plants(game, c, x, first, count) as:
     local plants is game.plants
     for i in range of count:
@@ -80,7 +72,7 @@ define _sense_plants(game, c, x, first, count) as:
             local dx is torus_delta of [c.px, p.px, WORLD_W]
             local dy is torus_delta of [c.py, p.py, WORLD_H]
             local d is sqrt of (dx * dx + dy * dy)
-            if d < SEES and not (_is_yours of [game, c, p, d]):
+            if d < SEES and not (is_yours of [game, c, p]):
                 local gap is max of [0.0, d - c.r]
                 _splat of [x, S_PLANT, dx, dy, 1.0 / ((1.0 + gap) * (1.0 + gap))]
 
@@ -153,14 +145,14 @@ define sense(game, c) as:
             local dy is torus_delta of [c.py, g.py, WORLD_H]
             local d is sqrt of (dx * dx + dy * dy)
             local gap is d - c.r - g.r
-            if gap < SEES and not (_is_yours of [game, c, g, d]):
+            if gap < SEES and not (is_yours of [game, c, g]):
                 _splat of [x0, S_PREY, dx, dy, g.worth / GRAZER_WORTH / (1.0 + (max of [0.0, gap]))]
     for m in game.meat:
         local dx is torus_delta of [c.px, m.px, WORLD_W]
         local dy is torus_delta of [c.py, m.py, WORLD_H]
         local d is sqrt of (dx * dx + dy * dy)
         local gap is d - c.r
-        if gap < SEES and not (_is_yours of [game, c, m, d]):
+        if gap < SEES and not (is_yours of [game, c, m]):
             _splat of [x0, S_MEAT, dx, dy, 1.0 / (1.0 + (max of [0.0, gap]))]
     # kin, and for a daughter the way home to you
     for k in game.cells:
@@ -182,13 +174,14 @@ define sense(game, c) as:
         local d is sqrt of (dx * dx + dy * dy)
         local gap is max of [0.0, d - c.r - h.r]
         if h.state == FLEE:
-            _splat of [x0, S_PREY, dx, dy, 3.0 / (1.0 + gap)]
+            if not (is_yours of [game, c, h]) and (c.kin == 0 or h.kind != LEVIATHAN):
+                _splat of [x0, S_PREY, dx, dy, 3.0 / (1.0 + gap)]
         elif h.state == TIRED:
             local tail is h.links[(len of h.links) - 1]
             local tx is torus_delta of [c.px, tail[0], WORLD_W]
             local ty is torus_delta of [c.py, tail[1], WORLD_H]
             local far is max of [0.0, (sqrt of (tx * tx + ty * ty)) - c.r]
-            if can_reach_tail of [h, far]:
+            if (tail_is_free of [game, h, c]) and (can_reach_tail of [h, far]):
                 _splat of [x0, S_TAIL, tx, ty, 2.0 / (2.0 + far)]
         elif gap < SEES and h.state != FEED and h.state != BOLT:
             local q is 1.0 - gap / SEES
@@ -239,7 +232,7 @@ define sense(game, c) as:
         local ay is torus_delta of [s.py, c.py, WORLD_H]
         local fx is cos of s.ang
         local fy is sin of s.ang
-        local half is LEVI_R[SWEEP_WATER] + c.r * HURT_SHARE + 0.3
+        local half is SWEEP_R + c.r * HURT_SHARE + 0.3
         local ahead is ax * fx + ay * fy - s.along
         if ahead > 0.0 - half:
             # seen from the head of it
@@ -351,9 +344,10 @@ define load_minds() as:
     return out
 
 # What a mind makes of each direction, for showing it: how strongly it wants
-# to go there for something to eat, and how strongly it fears it.
+# to go there for something to eat, and how strongly it fears what is there. (A
+# hunter behind it holds it back too, but in that direction there is nothing to see.)
 WANT_SENSES is [S_PLANT, S_PREY, S_MEAT, S_TAIL, S_BLOOM]
-FEAR_SENSES is [S_HUNTER, S_BEHIND, S_LANE]
+FEAR_SENSES is [S_HUNTER, S_LANE]
 define mind_feelings(mind) as:
     local want is buffer of WAYS
     local fear is buffer of WAYS

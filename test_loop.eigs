@@ -62,15 +62,19 @@ define run_program(paints, keys_at, pictures) as:
 # The sound is switched in every run: the second one can only switch it on again
 # if it remembers the first.
 define sound_kept() as:
-    return (json_decode of (read_text of "saves/record.json")).sound
+    if file_exists of "saves/record.json":
+        return (json_decode of (read_text of "saves/record.json")).sound
+    return 1
+# (whatever was there before)
+heard is sound_kept of null
 
 run_program of [5.0, [[30, "return"], [300, "m"]], 420]
 assert of [has_key of [world.said, "90 Pause"] and not (has_key of [world.said, "90 Swim"]), "ENTER begins a run"]
-assert of [(sound_kept of null) == 0, "what you changed is written down when the window closes"]
+assert of [(sound_kept of null) == 1 - heard, "what you changed is written down when the window closes"]
 assert of [_light.less == 0, f"a machine that paints in time has all of its light ({_light.less} layers less)"]
 run_program of [40.0, [[30, "return"], [300, "m"]], 420]
 assert of [_light.less == 3, f"one that does not goes without most of it ({_light.less} layers less)"]
-assert of [(sound_kept of null) == 1, "and is there again in the next one"]
+assert of [(sound_kept of null) == heard, "and is there again in the next one"]
 run_program of [5.0, [[30, "m"]], 60]
-assert of [(sound_kept of null) == 0, "also when nobody has swum"]
+assert of [(sound_kept of null) == 1 - heard, "also when nobody has swum"]
 print of "The program ran and ended"

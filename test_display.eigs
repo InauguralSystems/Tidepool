@@ -57,7 +57,7 @@ define of_the_bar() as:
     # the whole bar, from the four empty gauges
     local four is [p for p in (pieces of [8, 26, 36]) if p[3] == px of 14]
     assert of [(len of four) == 4, f"the bar has four quarters ({four})"]
-    return {"x": four[0][0], "w": four[3][0] + four[3][2] - four[0][0], "four": four}
+    return {"x": four[0][0], "y": four[0][1], "w": four[3][0] + four[3][2] - four[0][0], "four": four}
 tried is 0
 for water in range of WATERS:
     for depth in [-6, 0, 6, 20]:
@@ -96,26 +96,30 @@ for water in [0, BOSS_WATER]:
             if (len of [e for e in g.events if e.what == "died"]) == 0 and g.over == 0:
                 game_tick of g
         assert of [(g.over == 1) == (more < 0.0), f"water {water + 1}, {more} from the last bite: it dies or not ({g.over})"]
-# it is as full as you are
-for bar in [0.4, 10.0, 25.0, 49.0, 50.0, 74.0, 88.0, 100.0]:
-    g is empty_pool of 1
-    g.me.bar is bar
-    show of g
-    q is of_the_bar of null
-    full is 0
-    for p in (pieces of INK_TEAL):
-        if p[3] == (px of 14) - 4:
-            full is full + p[2]
-    for p in (pieces of INK_RED):
-        if p[3] == (px of 14) - 4:
-            full is full + p[2]
-    whole is 4 * (q.four[0][2] - 4)
-    want is bar / BAR_FULL * whole
-    if bar < 3.0:
-        # whoever lives has something left, and it is seen
-        assert of [full >= 8 and full < 16, f"a bar of {bar}: {full} pixels are filled"]
-    else:
-        assert of [(abs of (full - want)) <= 4, f"a bar of {bar}: {full} of {whole} pixels are filled, not {want}"]
+# It is as full as you are, down to the last drops: it never stands still while you
+# lose something, and whoever lives has something left that can be seen.
+for size in [[1024, 640], [1366, 768], [480, 720]]:
+    cam_resize of [size[0], size[1]]
+    ui_open_fonts of (sqrt of (size[0] * size[1] / 655360.0))
+    last is 0
+    for i in range of 101:
+        bar is max of [0.4, 1.0 * i]
+        g is empty_pool of 1
+        g.me.bar is bar
+        show of g
+        q is of_the_bar of null
+        full is 0
+        for ink in [INK_TEAL, INK_RED]:
+            for p in (pieces of ink):
+                if p[1] >= q.y and p[1] + p[3] <= q.y + q.four[0][3]:
+                    full is full + p[2]
+        whole is 4 * (q.four[0][2] - 4)
+        want is bar / BAR_FULL * whole
+        assert of [full >= 2 and (abs of (full - want)) <= 4, f"a bar of {bar} at {size}: {full} of {whole} pixels are filled, not {want}"]
+        assert of [full > last or full == 2, f"a bar of {bar} at {size}: one more is seen ({full} pixels after {last})"]
+        last is full
+cam_resize of [1024, 640]
+ui_open_fonts of 1.0
 print of f"  your bar, and {tried} bites as long as the red line: ok"
 
 # What you may do is lit, under the quarter with which you may.
@@ -144,6 +148,74 @@ for q in [[74.0, 0, "dim", "dim"], [76.0, 0, "lit", "dim"], [100.0, 1, "lit", "l
 g is empty_pool of BOSS_WATER
 show of g
 assert of [(lit of "divide") == "nowhere" and (lit of "double") == "nowhere", "where nobody divides nothing is said of it"]
+# Each of these words lies on a breath of dark, whatever the water behind it; and in a
+# narrow window, where two of them would touch, there is the one that comes next.
+for size in [[1024, 640], [480, 720]]:
+    cam_resize of [size[0], size[1]]
+    ui_open_fonts of (sqrt of (size[0] * size[1] / 655360.0))
+    for q in [[60.0, 0, "divide"], [80.0, 0, "double"], [100.0, 1, "double"]]:
+        g is empty_pool of 1
+        g.me.bar is q[0]
+        g.me.full is q[1]
+        g.ate is [GREEN]
+        bear_kin of [g, g.me]
+        show of g
+        there is []
+        for o in (draw_ops of null):
+            if o.op == "text" and (list_contains of [["a bite", "divide", "double", "to grow", "Mira"], o.a[2]]):
+                append of [there, o.a]
+        words is [a[2] for a in there]
+        both is (list_contains of [words, "divide"]) and (list_contains of [words, "double"])
+        assert of [both == (size[0] > 1000) and (list_contains of [words, q[2]]), f"{size}, a bar of {q[0]}: {words}"]
+        for i in range of (len of there):
+            a is there[i]
+            wide is gfx_text_width of [a[2], a[6]]
+            under is [o.a for o in (draw_ops of null) if o.op == "rrect" and o.a[0] < a[0] and o.a[0] + o.a[2] > a[0] + wide and o.a[1] <= a[1] and o.a[1] + o.a[3] >= a[1] + (gfx_text_height of a[6]) and o.a[5] < 40]
+            assert of [(len of under) == 1, f"{size}: '{a[2]}' lies on one dark pill ({len of under})"]
+            for b in there[i + 1:]:
+                assert of [b[1] != a[1] or b[0] >= a[0] + wide or b[0] + (gfx_text_width of [b[2], b[6]]) <= a[0], f"{size}: '{a[2]}' and '{b[2]}' do not touch"]
+cam_resize of [1024, 640]
+ui_open_fonts of 1.0
+# The button that divides is lit for as long as you may press it, and beats when the
+# part would grow double.
+define button_light(bar, full) as:
+    local out is []
+    local g is empty_pool of 1
+    g.me.bar is bar
+    g.me.full is full
+    looked_at of g
+    for i in range of 60:
+        draw_record_begin of null
+        _ui.hot is []
+        draw_hud of [g, i, "", "keys"]
+        local there is [r for r in _ui.hot if r.id == "divide"]
+        local light is 0
+        if (len of there) == 1:
+            local r is there[0]
+            for a in (pics of "glow_teal"):
+                if (abs of (a[1] + a[3] / 2 - r.x - r.w / 2)) < 2.0 and (abs of (a[2] + a[4] / 2 - r.y - r.h / 2)) < 2.0:
+                    light is a[5]
+        append of [out, light]
+    return [min of out, max of out]
+for q in [[74.0, 0, 0, 0], [76.0, 0, 50, 70], [100.0, 1, 80, 200]]:
+    light is button_light of [q[0], q[1]]
+    assert of [light[0] >= q[2] and light[1] <= q[3] and (light[1] - light[0] > 80) == (q[1] == 1), f"a bar of {q[0]}: the button is lit from {light[0]} to {light[1]}"]
+# What hunted you two waters ago is past, and has left the ladder.
+for water in range of WATERS:
+    g is empty_pool of (water)
+    show of g
+    seen is 0
+    for q in (ladder_row of g):
+        family is FAMILY[q[0]]
+        there is (len of (pics of f"{family}0")) + (len of (pics of f"dark_{family}")) + (len of (pics of f"fry_{family}"))
+        if q[0] == LEVIATHAN:
+            there is there + (len of (pics of "levi1"))
+        want is 1
+        if q[1] < water - 1:
+            want is 0
+        assert of [there == want, f"water {water + 1}: a {KIND_NAMES[q[0]]} of water {q[1] + 1} is there {there} times, not {want}"]
+        seen is seen + there
+    assert of [seen >= 2, f"water {water + 1}: somebody is there"]
 print of "  what you may do is lit: ok"
 
 # ---- your daughter -----------------------------------------------------
@@ -199,11 +271,61 @@ for q in [[14.0, 0.0], [-14.0, 0.0], [0.0, 9.0], [0.0, -9.0], [12.0, 8.0], [5.0,
         x is sign[0][1] + sign[0][3] / 2
         y is sign[0][2] + sign[0][4] / 2
         assert of [x > 10 and x < 1014 and y > 10 and y < 630, f"the sign is inside the window ({x}, {y})"]
+        # and between the lines of the display, so that neither lies on the other
+        draw_record_begin of null
+        draw_hud of [g, 0, "Mira", "keys"]
+        draw_help of [g, "", "", INK]
+        draw_help of [g, "swim", guide_text of ["swim", "keys"], INK]
+        for o in (draw_ops of null):
+            if o.op == "text":
+                wide is gfx_text_width of [o.a[2], o.a[6]]
+                tall is gfx_text_height of o.a[6]
+                half is sign[0][3] / 2
+                assert of [x + half < o.a[0] or x - half > o.a[0] + wide or y + half < o.a[1] or y - half > o.a[1] + tall, f"she is {q} away: her sign does not lie on '{o.a[2]}'"]
+        # it glows amber while something is after her, and then only
+        for after in [0, 1, 2]:
+            g.hunters is []
+            if after > 0:
+                hunter is hunter_at of [g, SNAPPER, q[0] * 1.5, q[1] * 1.5, 0.0, CHASE]
+                hunter.prey is d
+                if after == 2:
+                    # that one is after you
+                    hunter.prey is g.me
+            draw_record_begin of null
+            draw_edges of g
+            warm is [a for a in (pics of "glow_amber") if (abs of (a[1] + a[3] / 2 - x)) < 2.0 and (abs of (a[2] + a[4] / 2 - y)) < 2.0]
+            assert of [(len of warm) == [0, 1, 0][after], f"she is {q} away: her sign glows {len of warm} times when {["nothing", "something", "something else"][after]} is after her"]
+        g.hunters is []
         # it lies towards her, and looks that way
         points is sign[0][6] / DEGREES
         to_her is atan2 of [(screen_y of d.py) - y, (screen_x of d.px) - x]
         assert of [(abs of (turn_of of (points - to_her))) < 0.05, f"and looks to where she is ({points}, {to_her})"]
         assert of [(x - 512) * q[0] >= -1.0 and (y - 320) * q[1] >= -1.0, f"on the side where she is ({x}, {y}, she is {q})"]
+
+# What comes for you from beyond the edge lights it up: the more the nearer it is, and
+# beating once its mouth is open.
+define edge_light(dist, state, prey) as:
+    local out is []
+    local g is empty_pool of 2
+    local h is hunter_at of [g, SNAPPER, dist, 0.0, PI, state]
+    h.windup is 50
+    if prey == 1:
+        h.prey is g.me
+    looked_at of g
+    for i in range of 40:
+        _view.frame is i
+        draw_record_begin of null
+        draw_edges of g
+        append of [out, [[a[3], a[5]] for a in (pics of "glow_amber")]]
+    return out
+far is edge_light of [24.0, CHASE, 1]
+near is edge_light of [15.0, CHASE, 1]
+open_ is edge_light of [15.0, WINDUP, 1]
+assert of [(len of far[0]) == 1 and near[0][0][0] > 1.4 * far[0][0][0] and near[0][0][1] > far[0][0][1], f"the nearer the larger ({far[0]}, then {near[0]})"]
+steady is [q[0][1] for q in near]
+beats is [q[0][1] for q in open_]
+assert of [(max of steady) == (min of steady) and (max of beats) - (min of beats) > 100, f"and it beats when a mouth is open ({beats})"]
+assert of [(len of (edge_light of [15.0, CHASE, 0])[0]) == 0 and (len of (edge_light of [5.0, CHASE, 1])[0]) == 0, "not for one that wants somebody else, nor for one that you can see"]
 
 # What she gives you flies from her to you.
 for q in [[4.0, 1.0], [-3.0, -2.0], [0.5, 3.0]]:
@@ -297,7 +419,9 @@ unobserved:
         if (below_shown of g) == 1:
             draw_record_begin of null
             view_draw of g
-            head is (pics of "deep_levi")[0]
+            head is pics of "deep_levi"
+            assert of [(len of head) == 1, "it can be seen when it is spoken of"]
+            head is head[0]
             x is head[1] + head[3] / 2
             y is head[2] + head[4] / 2
             assert of [x > 0 and x < 1024 and y > 0 and y < 640, f"its head is in the window when it is spoken of ({x}, {y})"]

@@ -49,5 +49,7 @@ enough is counted[round of ((num of code["DIVIDE_FROM"]) / (num of code["BITE_CO
 readme is str_replace of [read_text of "README.md", "\n  ", " "]
 for said in [f"once {enough} of the four quarters of your bar are full", f"With {enough} quarters you may divide", "a bite costs a quarter of it"]:
     assert of [contains of [readme, said], f"the README says '{said}'"]
+keys_ is read_text of "tidepool.eigs"
+assert of [contains of [keys_, f"divide, from {enough} quarters of the bar"], "and so does the head of the program"]
 print of "  the README explains the bar as it is: ok"
 print of "All design tests passed"

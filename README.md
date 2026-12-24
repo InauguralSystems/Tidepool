@@ -10,8 +10,9 @@ is bigger than you. Eat until you can divide; with every division you grow, and
 what hunted you a minute ago fits into your mouth. At the bottom, five waters
 down, lives the leviathan, and there is only one way to end this: eat it.
 
-It is in the tradition of Spore's cell stage, it takes three to five minutes, and
-the cells **learned to play it themselves**.
+It is in the tradition of Spore's cell stage, a run takes a few minutes, and the
+cells **learned to play it themselves**. It is the first stage of a larger game, and
+a whole game by itself.
 
 ![Tidepool](docs/screenshot.png)
 
@@ -27,26 +28,28 @@ the cells **learned to play it themselves**.
 
 - **One bar is everything.** It empties slowly, a bite costs a quarter of it, and
   when it is gone you are too. Green things fill it.
-- **Nothing bites without a warning.** An open mouth shows its lane. Swim out of
-  it or dash, and the hunter that missed is tired for a moment, with its tail
-  alight: bite that.
+- **Nothing bites without a warning.** An open mouth shows its lane, and the lane
+  follows you until it turns white. Dash out of it then, by the side you are nearer
+  to. The hunter that missed is tired for a moment, with its tail alight: bite that.
 - **Divide early or wait?** With three quarters you may divide and grow a part from
   what you ate: a lancer's jet, an eel's coil, a shark's hide. Wait until the bar is
-  full, and the part is twice as good.
+  full, and the part grows double. So it does for whoever dares to divide inside a
+  white lane.
 - **Your daughter swims with you.** She learns from the way you play, and she brings
   you food when you have little left. When you die, you go on as her.
-- Win, and a deeper pool opens. At its bottom waits the cell you won with, wearing
-  the parts you gave her.
+- Win, and a deeper pool opens. At its bottom waits the cell you won with, and she
+  fights with every part that you had grown double.
 
 [docs/DESIGN.md](docs/DESIGN.md) says why each rule is there.
 
 ## The cells learned
 
 Spore's creatures followed scripts. Here a mind looks round itself in sixteen
-directions, senses in each the same few things a player sees, and swims where it
-feels best. Nobody told it how: its weights were bred over thousands of lives,
-and what they are worth is measured against scripted players in pools it has
-never seen ([docs/MEASURED.md](docs/MEASURED.md)). "Watch the brain swim" on the
+directions and swims where it feels best. In each it senses what lies there, the same
+few things a player sees, and whether a stroke or a dash that way gets it out of an
+open mouth's lane in time. What each of these is worth to it nobody told it: that was
+bred over thousands of lives, and what it makes of them is measured against scripted
+players in pools it has never seen ([docs/MEASURED.md](docs/MEASURED.md)). "Watch the brain swim" on the
 title shows it at work: the petals round it are what it feels, and the buttons
 above swap in its younger selves, back to the one that knew nothing at all.
 

@@ -112,7 +112,8 @@ define lunged(kind, way, dist, moving, late, depth, first is 0, leave is null) a
         h.spec is LEVI_WAYS[way]
     start_hunt of [h, me, 0]
     h.lunges is 90
-    h.vx is h.spec.speeds[CHASE]
+    # as fast as it can be when it gets there; whoever lurks lies still
+    h.vx is (max of [h.spec.speeds[STALK], h.spec.speeds[CHASE]]) * (1 - h.spec.lurks)
     open_mouth of [g, h, h.spec.windup, h.spec.lock]
     me.ang is MOVING[moving][2] * PI / 180.0
     steer of [me, cos of me.ang, sin of me.ang, MOVING[moving][1]]

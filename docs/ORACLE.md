@@ -18,20 +18,20 @@ a promise to close it: section 11 of the design says what was left out and why.
 | Spore Cell Stage | Tidepool today | Gap |
 |---|---|---|
 | Diet choice: Filter Mouth (herbivore), Jaw (carnivore), Proboscis (omnivore, harvested mid-stage); what you eat moves a herb↔carn meter and decides the trait card | no choice in a menu: you may grow what you ate, and the end card says grazer, hunter or both | no meter on the screen; the diet has no consequence after the run |
-| Movement parts: Flagella (15 DNA), Cilia (15, fast turns, lvl 3), Jet (25, 2× speed in bursts, lvl 2) | Fins (faster), Jet (a dash goes further), Coil (dash again sooner, for less) | no currency, so no price: one part for every division, twice as good if the bar was full |
+| Movement parts: Flagella (15 DNA), Cilia (15, fast turns, lvl 3), Jet (25, 2× speed in bursts, lvl 2) | Fins (faster), Jet (a dash goes further), Coil (dash again sooner, and a lunge that misses you pays for it) | no currency, so no price: one part for every division, double if the bar was full or if you dared to divide in a white lane |
 | Weapons: Spike (10, ram; spike-vs-spike cancels, spike beats jaw), Poison (15, trailing cloud, immunity to poison), Electric (25, periodic shock 5–10 s recharge, immunity, the only epic-killer) | Jaw (bites harder), Spikes (face a lunge: most of the damage is gone, and the hunter is wounded), Poison (a dash leaves a cloud that tires a hunter), Hide (bites cost less) | no electric part; no immunities |
 | Sight: Beady/Stalk/Button eyes (5 DNA each); without eyes vision is a small radius, meteors still visible | none, on purpose: whatever can kill you must be readable | eyes as parts |
 | 4 size classes: prey (one-hit), peer (3 meat), predator (immune to mouths; spikes/poison/electric hurt it), epic (only electric; each epic has a named weakness) | prey (swallowed whole), hunters (bite the soft tail while they rest, two or three times), the leviathan (six times) | — |
 | Growth: ~10 levels, 5 denoted by dividers on the progress bar; each spurt zooms out — peers become prey, background giants enter play; player turns opaque at level 4 | five waters; dividing halves the world around you, what hunted you is food, the shadow from below comes up | opacity-by-tier |
-| Kills explode into 1–4 meat chunks (poison/electric kills flip over instead and must be bitten); meat too big must be cut with spikes | one piece for a bitten tail, three for a kill | the "flip over" state |
+| Kills explode into 1–4 meat chunks (poison/electric kills flip over instead and must be bitten); meat too big must be cut with spikes | one piece for a bitten tail, four for the last bite | the "flip over" state |
 | Parts arrive by meteor shard (swim over) or by killing a cell that has the part (golden shield marks it) | every kind carries one part, and eating of it is what lets you grow it | meteor shards as objects |
 | 28 named NPC cells (Minno … Bloato), each level introduces named ones; Maa/Paa lay eggs → Junior swarms | seven hunters with a silhouette and a way of lunging of their own, one or two new ones in each water | eggs and swarms; four times as many kinds |
-| World objects: small plants, large plant flakes, seaweed with obstacles, crystals/debris/shells as barriers, bubbles, currents (ripples; with/against flow), poison clouds, sparks | green in blooms and strays, clouds, scraps, bubbles, a web of light | plants as structures, barriers, currents |
+| World objects: small plants, large plant flakes, seaweed with obstacles, crystals/debris/shells as barriers, bubbles, currents (ripples; with/against flow), poison clouds, sparks | green in blooms and strays, clouds, scraps, bubbles, a net of light | plants as structures, barriers, currents |
 | Health 6 HP for every cell; damage tables per part | one bar is body, health, fuel and the price of growing; it runs down by living | starvation is Tidepool-only (Spore has no hunger death) — keep |
 | Missions (top-left instructions): eat 5, collect all parts (Completist) | one sentence at a time, when it is needed, until you have done it once | — |
-| Mate call → Cell Editor (stackable parts, placement matters) | dividing → two or three cards, each a part of something you ate | placement-as-strategy; see §6 |
+| Mate call → Cell Editor (stackable parts, placement matters) | dividing → three cards, each a part of something you ate | placement-as-strategy; see §6 |
 | Cutscene: comet → brain → trait card → Creature Stage | the end card: who your line was, what it learned from you, what it did | a cutscene |
-| Difficulty settings alter NPC aggression | a gentle pool, and after every win a deeper one | — |
+| Difficulty settings alter NPC aggression | a gentle pool, and after every win a deeper one, or two if you did not die | — |
 | Scripted NPC AI | **a learned mind flies your daughters; it can be watched and compared with its younger selves; your line takes over how you hunt, dash and divide** | Tidepool's moat; Spore has nothing here |
 
 ## 2. Mechanics — Thrive Microbe Stage vs Tidepool
@@ -41,7 +41,7 @@ Thrive is the other axis: simulation over arcade.
 | Thrive Microbe Stage | Tidepool today | Gap / note |
 |---|---|---|
 | Compounds: glucose (and others) → ATP; osmoregulation, movement, engulfing and organelles all cost ATP; ammonia + phosphate to reproduce | one bar: living and dashing cost some of it, dividing halves it | an energy economy with a running cost (osmoregulation) is the single mechanic that makes idling lethal — Tidepool has the arcade version of it |
-| Organelle editor on reproduce; species (yours and NPC) speciate each generation; auto-evo of NPC species | a card on dividing; NPC species fixed, but the leviathan of the next pool is the cell you won with | NPC evolution across a run — Tidepool already breeds a mind; evolving NPC *bodies* is the same machinery pointed outward |
+| Organelle editor on reproduce; species (yours and NPC) speciate each generation; auto-evo of NPC species | a card on dividing; NPC species fixed, but the leviathan of the next pool is the cell you won with, and it fights with what she had grown double | NPC evolution across a run — Tidepool already breeds a mind; evolving NPC *bodies* is the same machinery pointed outward |
 | Patches/biomes map (volcanic vents …), compound clouds coloured by type | five waters, each darker, with hunters of its own | — |
 | Engulfing (G, flash blue, slower), pili puncture, toxins (E) with Oxytoxisome; membrane types change damage | what you have outgrown is swallowed whole; spikes, poison, hide | — |
 | Colonies via binding agents → multicellular | none (out of scope: Tidepool is one stage) | — |
@@ -62,8 +62,9 @@ A headless frame (`make shot`) of a mid-run tier-2 cell should contain, and a
 structural check can assert:
 
 1. Top-down pool with a depth gradient, caustics and drifting plankton. The
-   caustics are few, wide and soft, and lie across the picture; they are never
-   the brightest thing in it.
+   caustics are a net of thin branching threads that lies across the picture, and the
+   edges of the window are darker than its middle. A lane that has turned white is
+   always brighter than the threads.
 2. The player cell, translucent, with its parts visible where they are
    grown — and as big as its bar is full.
 3. Food (green, meat) and at least one hunter with a solid body: its face is lit
@@ -80,11 +81,16 @@ headless-inspectable) and then on a real frame; `make moments` shows such
 frames of every kind of moment on one sheet, and `test_screens.eigs` checks
 them all at seven window sizes. Pixel goldens drift; draw-list structure does not.
 
-**What is still missing towards the picture** (measured on 2026-12-23 on staged
-moments, one in each water). Its water has violet corners round a teal middle, so
-that 45 in 100 of its coloured pixels lie within the same 40 degrees of hue; in
-ours it is 63 to 89, because each water keeps to a colour of its own. It is also a
-little less colourful: a mean chroma of 15, against 16 to 19 in ours.
+**What is still missing towards the picture** (344 pictures out of three whole runs
+of scripts, without the display, measured on 2026-12-24). The first water has the
+picture's light: half of its pixels are darker than L* 31 there and here, and the net
+of threads and the dark edges have come from it. The deeper ones are darker on purpose.
+But there is less to see: 5 pixels in 100 lie on an edge, against 7 in the picture
+(before the threads it was between 3 and 4), and 1 in 100 is warm, against 4, because
+the picture shows a hunter with its lane, and in a run there is often none near you.
+Its water also has violet corners round a teal middle, so that half of its coloured
+pixels lie within the same 40 degrees of hue; in ours it is two thirds in the first two
+waters and nine tenths in the others, because each water keeps to a colour of its own.
 
 ## 4. Where Tidepool is ahead
 

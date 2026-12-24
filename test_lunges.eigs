@@ -1,0 +1,85 @@
+# test: All lunge tests passed
+# Every lunge of every kind, staged from every distance at a cell that does this or
+# that: what saves you from it, and what does not. It takes a while, so the kinds are
+# shared out between two that run side by side.
+# test-with: 0
+# test-with: 1
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+
+half is num of ((args of null)[-1])
+assert of [half == 0 or half == 1, "which half: 0 or 1"]
+print of f"=== Lunge tests, half {half} ==="
+
+# One habit beats every lunge in the game: when a mouth opens, swim out of its
+# lane by the side you are nearer to, and dash as the aim stops turning and the light
+# goes white. Your next dash then takes you to its tail in time. The hunter comes on
+# at full speed, whatever you were doing when it opened its mouth. In the first pool
+# you have a third of a second for it, in the ninth a sixth, and in the deepest you
+# must know when it comes. Whoever does nothing at all until the light is white, and
+# then turns, swims and dashes in one, has nearly as long; only in the deepest is that
+# too late.
+define waits(me, h) as:
+    if h.t >= h.windup - h.lock:
+        nearer_side of [me, h]
+for q in [LUNGES_OF[i] for i in range of (len of LUNGES_OF) if i % 2 == half]:
+    name is f"a {KIND_NAMES[q[0]]} (way {q[1]})"
+    stood is 0
+    ignored is 0
+    caught is 0
+    spare is 1000
+    for dist in (distances of [q[0], q[1]]):
+        for m in range of (len of MOVING):
+            bit is (lunged of [q[0], q[1], dist, m, NEVER, 0])[0]
+            ignored is ignored + bit
+            if m == 0:
+                stood is stood + bit
+            for when in [[-5, 0, 0], [0, 0, 0], [9, 0, 0], [20, 0, 0], [0, 8, 0], [9, 8, 0], [0, 30, 0], [0, 0, 1]]:
+                r is lunged of [q[0], q[1], dist, m, when[0], when[1], when[2]]
+                assert of [r[0] == 0, f"dashing {when[0]} ticks after the aim stops saves you from {name} (from {dist}, a cell that {MOVING[m][0]}, depth {when[1]}, the very first mouth: {when[2]})"]
+                if when[0] == 0:
+                    caught is caught + r[1]
+                    spare is min of [spare, r[2]]
+            for when in [[0, 0], [18, 0], [9, 8]]:
+                bit is (lunged of [q[0], q[1], dist, m, when[0], when[1], 0, waits])[0]
+                assert of [bit == 0, f"nor need you begin to swim before the light: {when[0]} ticks after it is soon enough for {name} (from {dist}, a cell that {MOVING[m][0]}, depth {when[1]})"]
+    # an angler is a place: whoever stays is bitten, and whoever swims on is out of
+    # its reach
+    least is 12
+    if q[0] == ANGLER:
+        least is 4
+    assert of [stood == 4 and ignored >= least, f"doing nothing does not save you from {name} (standing still {stood} of 4 bitten, in all {ignored} of 24)"]
+    assert of [caught == 96 and spare >= 10, f"after the dash there is time to reach its tail ({name}, {caught} of 96, {spare} ticks to spare)"]
+    print of f"  {name}: ok"
+
+if half == 0:
+    print of "All lunge tests passed"
+    exit of 0
+
+# It is the white light that you have to wait for. Those that aim at where you will be
+# follow a dash that comes too soon.
+for q in [[LANCER, -20, 14], [EEL, -15, 8], [SHARK, -15, 14]]:
+    early is 0
+    for dist in (distances of [q[0], 0]):
+        early is early + (sum of [(lunged of [q[0], 0, dist, m, q[1], 0])[0] for m in range of (len of MOVING)])
+    assert of [early >= q[2], f"a dash {0 - q[1]} ticks before the aim stops does not save you from a {KIND_NAMES[q[0]]} (bitten {early} of 24 times)"]
+# The nearer side is not always the one you are swimming to: a lancer aims at where
+# you are going, and there it means to turn back.
+on_ is 0
+for dist in (distances of [LANCER, 0]):
+    on_ is on_ + (sum of [(lunged of [LANCER, 0, dist, m, -10, 0, 0, straight_on])[0] for m in range of (len of MOVING)])
+assert of [on_ >= 12, f"whoever leaves a lancer's lane on the way they are going is caught in it ({on_} of 24)"]
+# A snapper goes for where you are, so it is enough to swim on across its lane.
+# The others have learned where you will be.
+for q in [[SNAPPER, 0], [LANCER, 4], [EEL, 4], [SHARK, 2]]:
+    hits is sum of [(lunged of [q[0], 0, dist, 3, NEVER, 0])[0] for dist in (distances of [q[0], 0])]
+    assert of [hits >= q[1] and (hits > 0) == (q[1] > 0), f"a cell that swims straight on is bitten by every hunter but the snapper ({KIND_NAMES[q[0]]}, {hits} of 4)"]
+# An angler does not follow you: whoever swims on, wherever to but into its mouth, is
+# out of its reach before it lunges.
+for m in range of [1, 5]:
+    hits is sum of [(lunged of [ANGLER, 0, dist, m, NEVER, 0])[0] for dist in (distances of [ANGLER, 0])]
+    assert of [hits == 0, f"an angler misses whoever {MOVING[m][0]} ({hits} of 4 bitten)"]
+# the numbers behind it
+for s in [HUNTER_SPECS[k] for k in [SNAPPER, LANCER, ANGLER, EEL, SHARK]]:
+    assert of [s.windup >= 30 and s.lock >= SECOND_LOCK and (s.second == 0 or s.second >= 30), "no aim is shorter than half a second"]
+print of "All lunge tests passed"

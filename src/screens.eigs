@@ -7,16 +7,9 @@
 # press, at any window size.
 
 # what a part does, and what it does once it has grown double
-PART_TEXT is [["Green comes to you from all around.", "Green comes to you from far around."], ["Swim a tenth faster.", "Swim a sixth faster."], ["Your bite takes two lives, and tears off more meat.", "Your bite takes three lives, and tears off much more meat."], ["Dash half again as far.", "Dash nearly twice as far."], ["Face a lunge: it takes little from you, and wounds the hunter.", "Face a lunge: it takes next to nothing, and wounds the hunter."], ["Dash twice as often, for half the price.", "Dash three times as often, for a quarter of the price."], ["Your dash leaves a cloud that tires a hunter at once.", "Your dash leaves a large cloud that tires hunters at once."], ["A bite costs you little more than half.", "A bite costs you less than half."]]
-# The leviathan loses one life a bite, whatever the jaw, and nobody else is left
-# there to be bitten.
-JAW_TEXT_LAST is ["Your bite tears off more meat.", "Your bite tears off much more meat."]
-define part_text(game, part, grown) as:
-    if part == JAW and game.water == BOSS_WATER:
-        return JAW_TEXT_LAST[grown - 1]
-    return PART_TEXT[part][grown - 1]
+PART_TEXT is [["Green comes to you from all around.", "Green comes to you from far around."], ["Swim a tenth faster.", "Swim an eighth faster."], ["Your bite takes two lives, but only one ring of the leviathan.", "Your bite takes two lives, two rings of the leviathan, and more meat."], ["Dash half again as far.", "Dash nearly twice as far."], ["Face a lunge: it takes little from you, and wounds the hunter.", "Face a lunge: it takes next to nothing, and wounds the hunter."], ["Dash twice as often. A lunge that misses you pays for the dash.", "Dash three times as often. A lunge that misses you pays for two."], ["Your dash leaves a cloud that tires a hunter at once.", "Your dash leaves a large cloud that tires hunters at once."], ["A bite costs you little more than half.", "A bite costs you half."]]
 # what to do about whatever ended the run
-LESSONS is {"snapper": "A snapper lunges in a straight line. Swim out of its lane, not away from it.", "lancer": "A lancer aims at where you are going. Turn back, and dash when its lane lights up.", "angler": "An angler lies still among the green, and lunges at what comes close.", "eel": "An eel lunges twice. Dash when the lane lights up, and your dash is back for the second.", "jelly": "A jelly stings all that is inside its ring. Leave by the nearest side as soon as you see it.", "shark": "A shark lunges again and again. Dash when the lane lights up, and your dash is back for the next.", "crossing": "The leviathan crosses along its lane. Be out of it before it arrives.", "leviathan": "It lunges, it charges, it turns back. Its tail is soft only while it is tired.", "hunger": "Your bar always falls. Green fills it, and what you bite fills it faster."}
+LESSONS is {"snapper": "A snapper's aim follows you until its lane turns white. Then dash out of the lane, not along it.", "lancer": "A lancer aims ahead of you. When its lane turns white, dash back.", "angler": "An angler lies still among the green, and lunges at what comes close.", "eel": "An eel lunges twice. Dash when the lane turns white, and your dash is back for the second.", "jelly": "A jelly stings all that is inside its ring. Leave by the nearest side as soon as you see it.", "shark": "A shark lunges again and again. Dash when the lane turns white, and your dash is back for the next.", "crossing": "The leviathan crosses along its lane. Be out of it before it arrives.", "leviathan": "It lunges, it charges, it turns back. Its tail is soft only while it is tired.", "hunger": "Your bar always falls. Green fills it, and what you bite fills it faster."}
 define lesson_text(game) as:
     if game.cause == "leviathan" and game.water == SWEEP_WATER:
         return LESSONS.crossing
@@ -90,7 +83,7 @@ define draw_title(app) as:
     sprite_glow of ["glow_teal", w / 2, h * 0.24, (px of 330), 70]
     draw_blend_mode of "alpha"
     sprite of ["title", w / 2, h * 0.24, k, 0, 255]
-    draw_sentence of ["Eat. Divide. Outgrow what hunts you. Eat the leviathan.", h * 0.24 + (px of 88)]
+    draw_sentence of ["Eat, divide, and outgrow what hunts you. Your daughters learn it from you.", h * 0.24 + (px of 88)]
     local watch is "Watch the brain swim"
     if (app_picks of app) > (len of app.young):
         watch is "Watch your line swim"
@@ -176,6 +169,9 @@ define draw_pause(app) as:
     local cx is w / 2
     local y is ui_lines of [cx, h * 0.05, "Paused", _ui.title, INK, w]
     y is ui_lines of [cx, y, f"{pool_name of game.depth}: {WATER_PLACES[game.water]}", _ui.body, INK_DIM, w]
+    local worn is _worn_below of app
+    if worn != "":
+        y is ui_lines of [cx, y, f"{app.story.champion}, who won the last pool, is the leviathan. {worn}", _ui.small, INK_AMBER, w - (px of 28)]
     # what you were told last: there may have been no time to read it
     local told is app.guide.log
     if w < h and (len of told) > 1:
@@ -242,20 +238,24 @@ define _portrait(x, y, r, ang, parts, frame) as:
 
 # "they hunt grazers and leave tired hunters alone", or "" while there is nothing
 # to say
-define _learned_line(line) as:
-    local t is line_traits of line
+define _learned_line(line, all is 0) as:
+    local t is line_traits of [line, all]
     if (len of t) == 0:
         return ""
     if (len of t) == 1:
         return f"they {t[0]}"
     return f"they {t[0]} and {t[1]}"
 
-# What the line says of you when you divide: what has changed in it, or, before
-# anything has, what it has seen.
-define _watched_you(app) as:
+# What is said of your daughters when you divide, and never the same twice in a run:
+# what they have learned, if that is new; or what your last one did in the water that
+# you have just left; or what this one has seen.
+define card_line(app) as:
+    local lines is []
     local learned is _learned_line of app.line
     if learned != "":
-        return f"Your daughters have watched you: {learned}."
+        append of [lines, f"Your daughters have watched you: {learned}."]
+    if app.story.sister != "":
+        append of [lines, app.story.sister]
     local t is app.tally
     local saw is []
     if t.grazers > 0:
@@ -264,7 +264,12 @@ define _watched_you(app) as:
         append of [saw, f"bite {count_text of [t.bites, "tail"]}"]
     if (len of saw) == 0:
         append of [saw, "graze"]
-    return f"Your daughter has watched you {join of [saw, " and "]}. She will do as you do."
+    append of [lines, f"Your daughter has watched you {join of [saw, " and "]}. She will do as you do."]
+    for line in lines:
+        if not (list_contains of [app.told, line]):
+            append of [app.told, line]
+            return line
+    return ""
 
 define part_title(part, grown) as:
     if grown == 2:
@@ -286,9 +291,9 @@ define _draw_card(app, i, x, y, w, h) as:
     local worn is [q for q in me.parts]
     worn[part] is grown
     local cx is x + w / 2
-    _portrait of [cx + (px of 16), y + h * 0.25, px of 32, -1.5708, worn, app.frame]
-    local foot is ui_lines of [cx, y + h * 0.56, part_title of [part, grown], _ui.head, INK, w]
-    ui_lines of [cx, foot + 2, part_text of [app.game, part, grown], _ui.small, INK_DIM, w - (px of 24)]
+    _portrait of [cx + (px of 16), y + (px of 75), px of 32, -1.5708, worn, app.frame]
+    local foot is ui_lines of [cx, y + (px of 168), part_title of [part, grown], _ui.head, INK, w]
+    ui_lines of [cx, foot + 2, PART_TEXT[part][grown - 1], _ui.small, INK_DIM, w - (px of 24)]
     # you become what you eat
     local from_y is y + h - (px of 22)
     for kind in range of SCRAPS:
@@ -313,20 +318,33 @@ define draw_part_choice(app) as:
     local y is ui_lines of [w / 2, h * 0.05, "You divided", _ui.title, INK, w]
     y is ui_lines of [w / 2, y, f"{app.story.food} You keep half of your bar.", _ui.body, INK_GREEN, w - (px of 40)]
     local ask is "Grow one part. It is yours alone."
-    if game.grows == 2:
+    if app.story.dared == 1:
+        ask is "You divided in its very jaws: it grows double, and your daughter grows it with you."
+    elif game.grows == 2:
         ask is "You were full: it grows double, and your daughter grows it with you."
     y is (ui_lines of [w / 2, y, ask, _ui.body, INK_DIM, w - (px of 40)]) + (px of 14)
     local n is len of game.offer
     local gap is px of 18
     local cw is min of [px of 230, floor of ((w - (px of 40) - (n - 1) * gap) / n)]
-    local ch is px of 300
+    # as tall as the longest of their texts needs
+    local most is max of [len of (ui_wrap of [PART_TEXT[p][game.grows - 1], _ui.small, cw - (px of 24)]) for p in game.offer]
+    local ch is (px of 300) + (max of [0, most - 3]) * ((gfx_text_height of _ui.small) + 1)
     # they rise into their place, and can be pressed once they are there
     local below is 1.0 - (min of [1.0, app.since / UNREAD])
     for i in range of n:
         _draw_card of [app, i, (w - n * cw - (n - 1) * gap) / 2 + i * (cw + gap), y + below * below * (px of 60), cw, ch]
     y is y + ch + (px of 14) + below * below * (px of 60)
     y is ui_lines of [w / 2, y, f"{app.story.family} If you die, you go on as her.", _ui.body, INK, w - (px of 40)]
-    ui_lines of [w / 2, y, _watched_you of app, _ui.body, INK_BLUE, w - (px of 40)]
+    y is ui_lines of [w / 2, y, app.card, _ui.body, INK_BLUE, w - (px of 40)]
+    local worn is _worn_below of app
+    if worn != "":
+        ui_lines of [w / 2, y, f"{app.story.champion} is the leviathan now. {worn}", _ui.body, INK_AMBER, w - (px of 40)]
+
+# In the last water: what the leviathan has from the cell that it once was.
+define _worn_below(app) as:
+    if app.game.water != BOSS_WATER or app.story.champion == "":
+        return ""
+    return worn_line of (app.game.champion)
 
 DIET_TEXT is {"grazer": "She lived on green.", "hunter": "She lived on meat.", "both": "She ate everything."}
 define _diet_line(game) as:
@@ -348,6 +366,13 @@ define _draw_glory(cx, cy, frame) as:
 # may want an easier one.
 define _offers_gentle(app) as:
     return app.who == "you" and app.game.won == 0 and app.game.depth == 0 and app.game.water < 2 and app.record.wins == 0
+
+# Whoever wins is the leviathan of the pool that opens, with what she had double.
+define waits_line(name, parts) as:
+    local worn is worn_line of (parts)
+    if worn == "":
+        return f"{name} waits at its bottom."
+    return f"{name} waits at its bottom, as its leviathan. {worn}"
 
 define draw_end(app) as:
     local game is app.game
@@ -373,7 +398,7 @@ define draw_end(app) as:
     local t is app.tally
     local wide is w - (px of 40)
     local y is ui_lines of [w / 2, h * 0.485, f"{clock_text of game.tick} in {pool_name of game.depth}, {WATER_NAMES[game.water]}", _ui.head, INK, wide]
-    y is ui_lines of [w / 2, y, f"{_diet_line of game}  She dodged {count_text of [t.dodged, "lunge"]}, bit {count_text of [t.bites, "tail"]} and ate {count_text of [t.kills + t.swallowed, "hunter"]}.", _ui.small, INK_DIM, wide]
+    y is ui_lines of [w / 2, y, f"{_diet_line of game}  She dodged {count_text of [t.dodged, "lunge"]}, bit {count_text of [t.bites, "tail"]} and ate {count_text of [t.kills + t.swallowed + t.outgrown, "hunter"]}.", _ui.small, INK_DIM, wide]
     local people is []
     if (len of names) > 1:
         append of [people, f"You were {join of [names, ", then "]}."]
@@ -390,22 +415,29 @@ define draw_end(app) as:
     elif app.best == "fastest":
         best is "Your fastest yet."
     elif app.best == "pool":
-        best is f"Pool {game.depth + 2} is open to you, and {name} will be waiting at the bottom."
+        best is f"Pool {app.record.depth + 1} is open to you."
+        if app.record.depth > game.depth + 1:
+            best is f"Nobody died: you may dive two pools down, into pool {app.record.depth + 1}."
     elif app.best == "gentle":
         best is "You are ready for the first pool, where the mouths are quicker."
     if best != "":
         y is ui_lines of [w / 2, y + 2, best, _ui.body, INK_GREEN, wide]
+    if app.best == "pool":
+        y is ui_lines of [w / 2, y, waits_line of [name, game.me.parts], _ui.small, INK_AMBER, wide]
     if game.won == 0:
         draw_sentence of [lesson_text of game, max of [h * 0.63, y + (px of 6)]]
     local menu is [["again", "Swim again"], ["title", "Title"]]
     if app.who == "brain":
         menu[0] is ["watch", "Watch again"]
     elif app.best == "pool":
-        menu[0] is ["again", f"Dive into pool {game.depth + 2}"]
+        menu[0] is ["again", f"Dive into pool {app.record.depth + 1}"]
     elif app.best == "gentle":
         menu[0] is ["again", "Dive into pool 1"]
     elif _offers_gentle of app:
         menu is [["again", "Swim again"], ["gentle", "Try the gentle pool"], ["title", "Title"]]
+    elif app.who == "you" and game.won == 0 and game.depth > 0:
+        # where two pools open at once somebody may find themselves too deep
+        menu is [["again", "Swim again"], ["higher", f"Go up to pool {game.depth}"], ["title", "Title"]]
     local tall is px of 34
     local gap is px of 8
     _menu of [menu, w / 2, h - (px of 24) - (len of menu) * (tall + gap), px of 250, tall, gap]
@@ -414,14 +446,14 @@ define draw_end(app) as:
 # what is swimming there, in one line
 define _watched_line(app) as:
     local mind is "Your own line: the trained brain, and what it has learned from you."
-    local learned is _learned_line of app.line
+    local learned is _learned_line of [app.line, 1]
     if learned != "":
         mind is f"Your own line. Like you, {learned}."
     if app.pick < (len of app.young):
-        mind is f"The same brain after {pick_name of [app, app.pick]}."
         if app.pick == 0:
-            mind is "The brain before its first life."
-    return f"{mind}  Green draws it, red scares it, and the white point is where it goes."
+            return "The brain before its first life. It feels nothing yet, and swims straight on."
+        mind is f"The same brain after {pick_name of [app, app.pick]}."
+    return f"{mind}  Green streaks draw it, red dots scare it, and the white point is where it goes."
 
 # The minds side by side, youngest first; the one that swims is lit. Returns where
 # all this ends.
@@ -446,19 +478,21 @@ define app_draw(app) as:
         app.frame is app.frame + 1
         ui_begin of null
         cam_update of app.frame
-        view_draw of app.game
+        # behind the cards there is only water: nothing swims behind the words
+        view_draw of [app.game, app.screen == "part" or app.screen == "end"]
         if app.screen == "play":
             # one sentence of help, and under it what just changed: both above what
             # happens round you
             local foot is 0
+            draw_edges of app.game
             if app.who == "brain":
-                foot is draw_watch of app
                 if app.game.me.active == 1:
                     draw_wishes of [app.game.me, app.mind]
-            draw_edges of app.game
-            if app.who == "you" and app.game.me.active == 1:
+                foot is draw_watch of app
+            elif app.game.me.active == 1:
                 draw_way_out of [app.game, app.guide]
-            if app.game.me.active == 1:
+            local lost is app.game.over == 1 and app.game.won == 0
+            if app.game.me.active == 1 or lost:
                 local daughter is ""
                 if (len of app.game.kin) > 0:
                     daughter is name_in of [app.story, app.game.kin[0].id]
@@ -472,7 +506,7 @@ define app_draw(app) as:
                     if app.swum == 0:
                         text is "The pool waits for you. Swim with WASD or the arrows, or hold the left mouse button."
                     foot is draw_sentence of [text, px of 44]
-                elif app.who == "you":
+                elif app.who == "you" and not lost:
                     local ink is INK
                     if app.guide.done > 0:
                         # you did it

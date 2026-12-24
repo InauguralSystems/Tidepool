@@ -15,7 +15,7 @@ _audio is {"on": 0, "bank": {}, "todo": [], "pool": 0, "heart": 0, "muted": 0, "
 #   me     only when it happened to you
 #   by me  only when it was your doing
 #   near   only where you can see it: nothing far away makes a sound
-EVENT_SOUND is {"ate_grazer": ["bite", 6, "me"], "ate_meat": ["bite", 6, "me"], "tasted": ["taste", 10, ""], "full": ["ready", 60, "me"], "dash": ["dash", 4, "me"], "dash_ready": ["tick", 10, ""], "bitten": ["hurt", 10, "me"], "windup": ["gape", 20, "near"], "lunge": ["lunge", 10, "near"], "missed": ["dodge", 10, "by me"], "tail_bitten": ["node", 10, "near"], "spiked": ["node", 10, "near"], "poisoned": ["poison", 10, "near"], "killed": ["bite", 6, "near"], "swallowed": ["bite", 6, "near"], "beaten": ["evolve", 60, ""], "won": ["win", 200, ""], "sweep_warning": ["deep", 200, ""], "divided": ["evolve", 60, ""], "grown": ["grow", 10, ""], "kin_died": ["no", 30, ""], "died": ["death", 60, ""], "became_kin": ["hatch", 30, ""], "press": ["pick", 2, ""], "focus": ["move", 2, ""]}
+EVENT_SOUND is {"ate_grazer": ["bite", 6, "me"], "ate_meat": ["bite", 6, "me"], "tasted": ["taste", 10, ""], "full": ["ready", 60, "me"], "dash": ["dash", 4, "me"], "dash_ready": ["tick", 10, ""], "bitten": ["hurt", 10, "me"], "windup": ["gape", 20, "near"], "lunge": ["lunge", 10, "near"], "missed": ["dodge", 10, "by me"], "tail_bitten": ["node", 10, "near"], "spiked": ["node", 10, "near"], "stung": ["zap", 10, "me"], "repaid": ["tick", 10, "me"], "ring_back": ["mend", 60, ""], "gift": ["hatch", 30, ""], "poisoned": ["poison", 10, "near"], "killed": ["bite", 6, "near"], "swallowed": ["bite", 6, "near"], "beaten": ["evolve", 60, ""], "won": ["win", 200, ""], "sweep_warning": ["deep", 200, ""], "divided": ["evolve", 60, ""], "grown": ["grow", 10, ""], "kin_died": ["no", 30, ""], "died": ["death", 60, ""], "became_kin": ["hatch", 30, ""], "press": ["pick", 2, ""], "focus": ["move", 2, ""]}
 # half the diagonal of the view
 HEARD_FROM is 18.0
 
@@ -92,6 +92,9 @@ define sounds_for(events, game, tick) as:
             local s is EVENT_SOUND[e.what]
             if e.what == "lunge" and e.kind == JELLY:
                 s is ["zap", 10, "near"]
+            elif e.what == "tail_bitten" and e.saved == 1:
+                # your daughter bit it off you, and she says so
+                s is EVENT_SOUND["gift"]
             if s != null:
                 if _is_heard of [game, e, s[2], you]:
                     local before is _audio.last[s[0]]

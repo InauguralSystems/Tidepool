@@ -13,8 +13,9 @@
 # dash; the last columns say how many bite whoever does nothing, and at most, for
 # any of these moments, whoever always goes on by the side they are swimming to;
 # how often the tail can be reached after a dash just as the aim stops, and how
-# many ticks are left then at least. The design promises 0 from -10 to 9 (in the
-# deepest pools from -5 to 0), and 24 tails.
+# many ticks are left then at least. The design promises 0 from -5 to 20 in the first
+# pool, from 0 to 9 in the ninth and at 0 in the deepest, and 24 tails with 10 ticks to
+# spare (docs/DESIGN.md, section 10).
 load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
 load_file of "tools/stage.eigs"

@@ -37,9 +37,10 @@ define fly_daughters(game, line, minds) as:
 
 # A whole run, as the game plays it. `fly` steers you; your daughters have the
 # minds of `line`, or stay out of the pool if it is null; `choose` picks a part
-# when one is offered. Returns {"game", "tally"}.
-define whole_run(fly, seed, line, seconds, choose, depth is 0) as:
-    local game is new_game of [seed, depth]
+# when one is offered, and `champion` is what the leviathan wears, as in new_game.
+# Returns {"game", "tally"}.
+define whole_run(fly, seed, line, seconds, choose, depth is 0, champion is null) as:
+    local game is new_game of [seed, depth, champion]
     local minds is {}
     local t is new_tally of null
     loop while game.over == 0 and game.tick < seconds * 60:
@@ -65,9 +66,11 @@ DEPTHS_LIVED is 6
 # Fly one cell for so many seconds. `fly` is called each tick with the game and
 # the cell, and writes what it wants into the cell.
 #
-# What a life is worth is mostly time spent alive, and more with a full bar. A
-# cell alive at the end is paid for what it still holds and for every water it
-# has risen; the dead hold nothing. So it never pays to die rich.
+# What a life is worth: the share of the time in which it was alive, up to twice as
+# much with a full bar. Whoever is still alive at the end gets one more, what the bar
+# holds then (one at most), and one for every water risen; the dead hold nothing, so it
+# never pays to die rich. A win is worth two more, and the rest of the time with a full
+# bar. Whoever does not win the last water is paid a sixth for every ring they bit off.
 define live(fly, seed, water, seconds, depth is 0) as:
     local game is new_game of [seed, depth]
     begin_in of [game, water]

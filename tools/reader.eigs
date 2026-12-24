@@ -5,9 +5,9 @@
 # knows how to swim, so it does some things before it could have read about them.
 # For tools/hints.eigs and test_reading.eigs.
 
-# what finding a sentence and reading a word of it takes, in pictures
+# what finding a sentence and reading a word of it takes, in pictures: 180 words a minute
 FINDING is 30
-A_WORD is 15
+A_WORD is 20
 define takes_to_read(text) as:
     return FINDING + A_WORD * (len of (split of [text, " "]))
 
@@ -33,12 +33,27 @@ define script_plays(app, pilot) as:
     if divide_now:
         _app_divides of app
 
+# Is there nothing left of what this sentence was about: a mouth, a tail, the crossing?
+define _gone_by(game, id) as:
+    if id == "sweep" or id == "beside":
+        return game.sweep == null
+    local tail is id == "tail" or id == "again"
+    if not tail and id != "ring" and id != "lead" and id != "lunge":
+        return false
+    for h in game.hunters:
+        if (_you_see of [game, h]) == 1:
+            if tail and h.state == TIRED and h.kind != LEVIATHAN:
+                return false
+            if not tail and (is_open of h) == 1:
+                return false
+    return true
+
 # One run from its start to its end, or for so many pictures. Returns in rows every
 # sentence that came up: which, in which water, for how many pictures, how many it
 # takes to read it, and why it went. And in learned what the player knew at the end.
 #   read    there was time for all of it
 #   done    you had just done what it says
-#   pushed  another one took its place
+#   pushed  another one took its place, while what it was about was still there
 #   over    it went, and nothing came in its place
 #   screen  the cards came up, or the end
 define run_and_read(skill, seed, most) as:
@@ -78,7 +93,7 @@ define run_and_read(skill, seed, most) as:
                     up.why is "read"
                 elif app.screen != "play":
                     up.why is "screen"
-                elif now != "":
+                elif now != "" and not (_gone_by of [app.game, up.id]):
                     up.why is "pushed"
                 append of [rows, up]
                 up is null
@@ -93,6 +108,6 @@ define never_read(run) as:
     local out is []
     for r in run.rows:
         if not (list_contains of [out, r.id]) and not (list_contains of [run.learned, r.id]):
-            if (len of [q for q in run.rows if q.id == r.id and q.why == "read"]) == 0:
+            if (len of [q for q in run.rows if q.id == r.id and (q.why == "read" or q.why == "done")]) == 0:
                 append of [out, r.id]
     return out

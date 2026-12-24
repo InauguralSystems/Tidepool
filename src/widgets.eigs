@@ -52,11 +52,13 @@ define ui_close_fonts() as:
 define ui_begin() as:
     _ui.hot is []
 
-# Register a pressable rectangle. Returns true while pointed at or focused.
+# Register a pressable rectangle. Returns true while it has the focus, or is pointed at
+# where nothing has it: the pointer takes the focus along when it moves, so there are
+# never two that are lit.
 define ui_hot(id, x, y, w, h) as:
     append of [_ui.hot, {"id": id, "x": x, "y": y, "w": w, "h": h}]
-    if _ui.focus == id:
-        return true
+    if _ui.focus != "":
+        return _ui.focus == id
     return _ui.mx >= x and _ui.mx < x + w and _ui.my >= y and _ui.my < y + h
 
 # The id under a point, "" when there is none. Later rectangles are on top.
@@ -143,7 +145,14 @@ define ui_gauge(x, y, w, h, frac, c, glow) as:
     draw_rrect of [x - 2, y - 2, w + 4, h + 4, h / 2 + 2, 170, 226, 226, 120]
     draw_rrect of [x, y, w, h, h / 2, 8, 26, 36, 245]
     local fw is floor of ((w - 4) * frac)
-    if fw > h - 4:
+    if fw > 0 and fw <= h - 4:
+        # less than its two round ends: as much of the first one as there is, and never
+        # more, so that the last of it can be seen to go
+        local r is (h - 4) / 2.0
+        local d is max of [0.0, r - fw]
+        local tall is max of [2, round of (2.0 * (sqrt of (r * r - d * d)))]
+        draw_rrect of [x + 2, y + (h - tall) / 2, fw, tall, (min of [fw, tall]) / 2.0, c[0], c[1], c[2], 240]
+    elif fw > h - 4:
         draw_rrect of [x + 2, y + 2, fw, h - 4, h / 2 - 2, c[0], c[1], c[2], 240]
         draw_rrect of [x + 4, y + 3, fw - 4, floor of ((h - 4) * 0.4), h / 4, 255, 255, 255, 70]
         draw_blend_mode of "add"

@@ -310,7 +310,9 @@ define line_said(line) as:
         if words >= 0:
             line.said[i] is words
 
-define line_traits(line) as:
+# With all of it, also how they divide: only a cell that somebody else flies does that,
+# and no daughter who swims beside you.
+define line_traits(line, all is 0) as:
     local found is []
     for i in range of HABITS:
         local words is _words_for of [line, i]
@@ -325,7 +327,7 @@ define line_traits(line) as:
                 text is f"{TRAITS[i][2]} now"
             if text != "":
                 append of [found, [much, text]]
-    if line.divided[0] > 2:
+    if all == 1 and line.divided[0] > 2:
         if _fills_up of [line, 0]:
             append of [found, [0.9, "wait until they are full to divide"]]
         elif line.filled[0] < HURRIED:

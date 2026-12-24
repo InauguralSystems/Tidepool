@@ -53,7 +53,8 @@ define column(file, name) as:
 
 # the bites you took in each water are all the bites you took, the last one too
 define count_bites() as:
-    said_by of (["playtest", "--pilot", "novice", "--runs", "6", "--secs", "60", "--depth", "9", "--out", "bites.csv"])
+    # (in these pools somebody dies, somebody is fed, and somebody has no daughter)
+    said_by of (["playtest", "--pilot", "novice", "--runs", "6", "--secs", "60", "--depth", "9", "--first", "1201", "--out", "bites.csv"])
     local lives is [num of v for v in (column of ["bites.csv", "lives"])]
     local deaths is [split of [v, " "] for v in (column of ["bites.csv", "deaths"])]
     local bitten_dead is 0

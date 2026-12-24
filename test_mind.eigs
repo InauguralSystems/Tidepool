@@ -146,8 +146,9 @@ define beside_you(far) as:
     k.vx is 0.0
     k.vy is 0.0
     return g
-# what lies near you, and nearer to you than to her, is yours: she does not even look
-for q in [[1.0, false], [2.4, false], [3.6, true], [-1.5, false], [-4.5, true]]:
+# what lies within five units of you is yours: she does not even look, however near to
+# her it is
+for q in [[1.0, false], [3.6, false], [4.9, false], [5.1, true], [-1.5, false], [-4.9, false]]:
     g is beside_you of 6.0
     plant_at of [g, STRAYS_FROM, q[0], 0.0]
     g.meat is []

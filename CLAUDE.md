@@ -87,7 +87,8 @@ needed for `tidepool.eigs` itself, `make moments`, `make shot` and the graphics
 oracle (`make gfx-oracle`).
 
 **A change of the rules needs a test in `test_rules.eigs` that fails without
-it.** `make lint` and `make test` before every commit.
+it** (for lunges in `test_lunges.eigs`). `make lint` and `make test` before every
+commit.
 
 ## Layout — the non-obvious parts
 

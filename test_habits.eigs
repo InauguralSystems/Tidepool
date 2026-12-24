@@ -27,8 +27,9 @@ define taught(line, habit, share) as:
     line.took[habit] is 20.0 * share
     _own_weights of line
     return line
+# (everything there is to say, also how she would divide if she swam by herself)
 define says(line, text) as:
-    return list_contains of [line_traits of line, text]
+    return list_contains of [line_traits of [line, 1], text]
 define shows(line) as:
     return f"took {line.took} of {line.had}, so {line.habits}: {line_traits of line}"
 
@@ -381,12 +382,16 @@ early is divided_at of [75.5, 0, 12]
 assert of [(divides_at of [early, 77.0, 0]) == 1 and (says of [early, "divide as soon as they can"]), f"who divides early has a line that does, and says so ({early.filled}, {line_traits of early})"]
 late is divided_at of [92.0, 1, 12]
 assert of [(divides_at of [late, 88.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1 and (says of [late, "wait until they are full to divide"]), f"and who waits has a line that waits ({late.filled}, {line_traits of late})"]
+# But no daughter who swims beside you divides: that is only said of a line that you
+# watch, and nowhere else.
+for line in [early, late]:
+    assert of [(len of (line_traits of line)) == 0 and (len of (line_traits of [line, 1])) == 1, f"how a line divides is told where it is watched ({line_traits of line}, {line_traits of [line, 1]})"]
 # and waits to the end: just before full its part would not grow double
 for times in [3, 4, 6, 12]:
     late is divided_at of [92.0, 1, times, 0.7]
     assert of [(divides_at of [late, 99.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1, f"after {times} full divisions it waits until it is full itself ({late.filled})"]
 often is divided_at of [88.0, 0, 12, 0.7]
-assert of [(divides_at of [often, 86.0, 0]) == 0 and (divides_at of [often, 89.0, 0]) == 1 and not (says of [often, "wait until they are full to divide"]), f"who divides a little before that has a line that does the same, and nobody says it waits ({often.filled}, {line_traits of often})"]
+assert of [(divides_at of [often, 86.0, 0]) == 0 and (divides_at of [often, 89.0, 0]) == 1 and not (says of [often, "wait until they are full to divide"]), f"who divides a little before that has a line that does the same, and nobody says it waits ({often.filled}, {line_traits of [often, 1]})"]
 # whatever it was born with: the minds that ship divide as soon as they may
 for m in (load_minds of null):
     late is taught_at of [new_line of (m.w), 92.0, 1, 4]
@@ -395,12 +400,12 @@ for m in (load_minds of null):
     assert of [(divides_at of [often, 80.0, 0]) == 0 and (divides_at of [often, 88.0, 0]) == 1, f"and to wait a little ({m.lives} lives)"]
 # Halfway is neither: nobody says that you waited, or that you were in a hurry.
 some_way is taught_at of [new_line of shipped, 85.0, 0, 4]
-assert of [(len of (line_traits of some_way)) == 0, f"who divides halfway between does neither ({some_way.filled}, {line_traits of some_way})"]
+assert of [(len of (line_traits of [some_way, 1])) == 0, f"who divides halfway between does neither ({some_way.filled}, {line_traits of [some_way, 1]})"]
 hasty is taught_at of [new_line of shipped, 76.0, 0, 4]
-assert of [says of [hasty, "divide as soon as they can"], f"with the mind that ships too ({hasty.filled}, {line_traits of hasty})"]
+assert of [says of [hasty, "divide as soon as they can"], f"with the mind that ships too ({hasty.filled}, {line_traits of [hasty, 1]})"]
 for q in [[1, 0], [2, 0], [3, 1]]:
     few is divided_at of [92.0, 1, q[0]]
-    assert of [few.filled[0] > 0.75 and (len of (line_traits of few)) == q[1], f"once or twice is no habit ({q[0]}: {line_traits of few})"]
+    assert of [few.filled[0] > 0.75 and (len of (line_traits of [few, 1])) == q[1], f"once or twice is no habit ({q[0]}: {line_traits of [few, 1]})"]
 hurried is divided_at of [60.0, 0, 12]
 assert of [hurried.divided[0] == 0, "E too soon divides nothing, and teaches nothing"]
 # The words say what you did. How far that is from what she was born with is no
@@ -457,23 +462,25 @@ define deeds_with(line, what) as:
     g.me.bar is 60.0
     bear_kin of [g, g.me]
     local k is g.kin[0]
-    k.px is wrap_coord of [g.me.px + 4.0, WORLD_W]
-    k.py is g.me.py
+    # far enough from you that nothing here is yours, and not so far that she wants to
+    # be back
+    k.px is g.me.px
+    k.py is wrap_coord of [g.me.py + 5.9, WORLD_H]
     k.vx is 0.0
     k.vy is 0.0
     k.ang is PI / 2.0
     for i in range of 4:
-        plant_at of [g, STRAY + i, 6.2 + 0.4 * i, 0.4 * (i % 2)]
+        plant_at of [g, STRAY + i, 2.2 + 0.4 * i, 5.9 + 0.4 * (i % 2)]
     local minds is {}
     dict_set of [minds, f"{k.id}", mind_of_line of line]
     if what == "grazer":
         local meal is new_grazer of [GRAZER, 0]
-        meal.px is wrap_coord of [g.me.px + 2.0, WORLD_W]
-        meal.py is wrap_coord of [g.me.py - 1.5, WORLD_H]
+        meal.px is wrap_coord of [g.me.px - 2.0, WORLD_W]
+        meal.py is wrap_coord of [g.me.py + 7.4, WORLD_H]
         g.grazers is [meal]
     else:
         # its tail points at her
-        local h is hunter_at of [g, SNAPPER, 0.0, -2.0, PI, TIRED]
+        local h is hunter_at of [g, SNAPPER, -4.0, 7.9, PI, TIRED]
         h.t is 0
     local out is []
     for t in range of 200:

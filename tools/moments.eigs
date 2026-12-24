@@ -82,7 +82,6 @@ define _opens(app, kind, dx, dy, ticks) as:
     open_mouth of [app.game, h, h.spec.windup, h.spec.lock]
     # heard in the same tick, as when a hunter does it by itself
     guide_tick of [app.guide, app.game, app.hand]
-    app.slow is app.guide.slow
     _swim of [app, ticks]
     return h
 
@@ -163,10 +162,17 @@ define _at_bitten(app) as:
     _run of [app, 5]
 # your daughter bites a tail as you showed her, and a thread of light runs to her
 define _at_yours(app) as:
+    _she_bites of [app, 0]
+# and once more, but this one was after you
+define _at_saved(app) as:
+    _she_bites of [app, 1]
+define _she_bites(app, yours) as:
     _quiet of [app, 2]
     local game is app.game
     local her is game.kin[0]
     local h is _tired of [app, LANCER, 4.6, 1.8]
+    if yours == 0:
+        h.prey is her
     local tail is h.links[(len of h.links) - 1]
     her.ang is h.ang
     her.px is wrap_coord of [tail[0] - (cos of h.ang) * her.r, WORLD_W]
@@ -186,6 +192,28 @@ define _at_split(app) as:
     app.game.me.bar is 82.0
     app.game.ate is [GREEN, GRAZER]
     _run of [app, 4]
+# with no daughter left, the last bite is the end
+define _at_dead(app) as:
+    _quiet of [app, 2]
+    local game is app.game
+    game.kin is []
+    game.cells is [game.me]
+    local h is _hunter_at of [app, EEL, 1.9, -0.5]
+    game.me.bar is 12.0
+    hurt_cell of [game, game.me, h.px, h.py, BITE_COST, EEL]
+    set_state of [h, FEED]
+    _run of [app, DEATH_HOLDS + 24]
+# the third pool, and who won the last one
+define _has_won(app, depth) as:
+    app.record.wins is 2
+    app.record.depth is depth
+    app.record.deepest is depth
+    app.record.champion is "Juno"
+    app.record.wore is [2, 2, 0, 0, 2, 0, 0, 1]
+define _at_arriving(app) as:
+    _has_won of [app, 2]
+    app_start of [app, "you"]
+    _run of [app, 60]
 define _at_full(app) as:
     _quiet of [app, 1]
     app.game.me.bar is 100.0
@@ -211,6 +239,24 @@ define _at_cards(app) as:
 define _at_single(app) as:
     _divided of [app, 0]
     app.game.me.bar is 80.0
+    _run of [app, PART_AFTER + 6]
+# divided at three quarters, in a lane that had turned white
+define _at_dared(app) as:
+    _quiet of [app, 1]
+    app.game.me.bar is 80.0
+    app.game.ate is [GREEN, SNAPPER, LANCER]
+    local h is _hunter_at of [app, LANCER, -6.0, 1.0]
+    open_mouth of [app.game, h, h.spec.windup, h.spec.lock]
+    _swim of [app, h.windup - h.lock + 4]
+    app.game.me.divide is 1
+    _run of [app, PART_AFTER + 60]
+# the cards before the last water say what its leviathan has from the cell it was
+define _at_last_cards(app) as:
+    _has_won of [app, 2]
+    _quiet of [app, 3]
+    app.game.me.bar is 80.0
+    app.game.ate is [GREEN, SNAPPER, SHARK]
+    app.game.me.divide is 1
     _run of [app, PART_AFTER + 6]
 # what your daughter carries, while you need nothing, and then she gives it to you
 define _carries(app, bar, dx, dy) as:
@@ -281,6 +327,19 @@ define _at_boss_tired(app) as:
     local h is _tired of [app, LEVIATHAN, 4.0, 1.0]
     h.hp is 5
     wound_hunter of [app.game, h, app.game.me, 0]
+# It wears double spikes: whoever bites its tail is stung.
+define _at_stung(app) as:
+    _has_won of [app, 2]
+    _quiet of [app, BOSS_WATER]
+    local me is app.game.me
+    local h is _tired of [app, LEVIATHAN, 5.0, 1.0]
+    local tail is h.links[(len of h.links) - 1]
+    me.ang is h.ang
+    me.px is wrap_coord of [tail[0] - (cos of h.ang) * me.r, WORLD_W]
+    me.py is wrap_coord of [tail[1] - (sin of h.ang) * me.r, WORLD_H]
+    cam_jump of [me.px, me.py]
+    _run_until of [app, (a) => a.story.stung == 1]
+    _run of [app, 12]
 define _at_beaten(app) as:
     _quiet of [app, BOSS_WATER]
     local h is _hunter_at of [app, LEVIATHAN, 4.0, 1.5]
@@ -289,6 +348,10 @@ define _at_beaten(app) as:
     _run of [app, 10]
 define _at_pause(app) as:
     _at_parts of app
+    app_goto of [app, "pause"]
+define _at_pause_last(app) as:
+    _has_won of [app, 2]
+    _quiet of [app, BOSS_WATER]
     app_goto of [app, "pause"]
 # Again, or Title: the button asks first
 define _at_sure(app) as:
@@ -328,7 +391,7 @@ define _at_watch(app) as:
     app_press of [app, "watch"]
     _run of [app, 700]
 
-MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["below", _at_below], ["nearer", _at_nearer], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["over", _at_over], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["single", _at_single], ["carries", _at_carries], ["gift", _at_gift], ["away", _at_away], ["cloud", _at_cloud], ["parts", _at_parts], ["double", _at_double], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["beaten", _at_beaten], ["pause", _at_pause], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
+MOMENTS is [["title", _at_title], ["start", _at_start], ["show", _at_show], ["below", _at_below], ["nearer", _at_nearer], ["snapper", _at_snapper], ["lancer", _at_lancer], ["angler", _at_angler], ["eel", _at_eel], ["over", _at_over], ["ring", _at_ring], ["sting", _at_sting], ["sharks", _at_sharks], ["tired", _at_tired], ["bitten", _at_bitten], ["told", _at_told], ["yours", _at_yours], ["saved", _at_saved], ["dead", _at_dead], ["arriving", _at_arriving], ["split", _at_split], ["full", _at_full], ["divided", _at_divided], ["cards", _at_cards], ["single", _at_single], ["dared", _at_dared], ["last_cards", _at_last_cards], ["carries", _at_carries], ["gift", _at_gift], ["away", _at_away], ["cloud", _at_cloud], ["parts", _at_parts], ["double", _at_double], ["heir", _at_heir], ["leaving", _at_leaving], ["warning", _at_warning], ["crossing", _at_crossing], ["boss", _at_boss], ["boss_tired", _at_boss_tired], ["stung", _at_stung], ["beaten", _at_beaten], ["pause", _at_pause], ["pause_last", _at_pause_last], ["sure", _at_sure], ["waiting", _at_waiting], ["lost", _at_lost], ["beginner", _at_beginner], ["won", _at_won], ["watch", _at_watch]]
 
 # a new app in one of these moments
 define moment(name, w, h, record) as:

@@ -6,12 +6,31 @@
 # with events. It has never played before: it is quick, but it neither dashes nor
 # divides nor bites a tail before the game has told it that it can. And every
 # tenth picture it sees is looked at, and all of the win: does all of it fit, and is
-# it cheap enough?
+# it cheap enough? At the end the same keys are pressed once more, each at its picture:
+# they have to play the same run.
+# lint: allow-file W013 -- what comes in is written down on its way
 load_file of "src/all.eigs"
 load_file of "tools/hands.eigs"
 load_file of "tools/gfx_layout.eigs"
 load_file of "tools/gfx_cost.eigs"
 load_file of "tools/look.eigs"
+
+# Whatever is pressed, and in which picture. Every so often: where is everybody?
+tape is []
+marks is []
+rolls is {"picture": 0, "tape": 1}
+game_event is app_event
+game_tick_ is app_tick
+define app_event(app, ev) as:  # replaces: the game's own, to write it down
+    if rolls.tape == 1:
+        append of [tape, [rolls.picture, ev]]
+    game_event of [app, ev]
+define app_tick(app) as:  # replaces: the game's own, to count the pictures
+    rolls.picture is rolls.picture + 1
+    game_tick_ of app
+    if rolls.picture % 200 == 0:
+        local g is app.game
+        append of [marks, [app.screen, g.tick, g.water, g.me.id, g.me.px, g.me.py, g.me.bar, len of g.hunters, len of g.meat]]
 
 draw_record_begin of null
 sprites_open of null
@@ -122,4 +141,35 @@ else:
     click of "title"
 assert of [app.screen == "title" and app.record.wins == 1, "and back to the title"]
 print of f"  with the {hand}: {clock_text of took}, told {len of (keys of said)} things"
+
+# The same keys, in a window of another shape, and with hardly a picture painted. (A
+# mouse points at what is in the picture, so it needs the same window; and two of the
+# hints are about what is in it, so what has been learned need not be the same.)
+define kept_of(app) as:
+    app.record.learned is []
+    return json_encode of app.record
+if hand == "keys":
+    before is marks
+    kept is kept_of of (app)
+    marks is []
+    rolls.picture is 0
+    rolls.tape is 0
+    app is new_app of [31, blank_record of null, load_minds of null]
+    app_resize of [480, 720]
+    at is 0
+    loop while at < (len of tape):
+        loop while at < (len of tape) and tape[at][0] == rolls.picture:
+            if app.screen != "play":
+                # a button has to be there to be pressed
+                frame of null
+            app_event of [app, tape[at][1]]
+            at is at + 1
+        app_tick of app
+        app.events is []
+    same is 0
+    loop while same < (len of before) and same < (len of marks) and before[same] == marks[same]:
+        same is same + 1
+    assert of [same == (len of before) and same > 20, f"the same keys play the same run ({same} of {len of before} times everybody was where they had been)"]
+    assert of [(kept_of of (app)) == kept, "and leave the same record, with the same line"]
+    print of f"  the same {len of tape} keys once more: ok"
 print of "Won by hand"

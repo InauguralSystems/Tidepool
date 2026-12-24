@@ -6,7 +6,7 @@
 # and the training log, so that all three mean the same thing by a number.
 
 define new_tally() as:
-    return {"plants": 0, "grazers": 0, "meat": 0, "dashes": 0, "bitten": 0, "dodged": 0, "bites": 0, "kills": 0, "swallowed": 0, "daughters": 0, "daughters_lost": 0, "lives": 1, "waters": [0], "parts": []}
+    return {"plants": 0, "grazers": 0, "meat": 0, "dashes": 0, "bitten": 0, "dodged": 0, "bites": 0, "kills": 0, "swallowed": 0, "outgrown": 0, "daughters": 0, "daughters_lost": 0, "lives": 1, "waters": [0], "parts": []}
 
 # Call it after every tick of the rules.
 define tally_tick(t, game) as:
@@ -19,6 +19,9 @@ define tally_tick(t, game) as:
         elif w == "ate_grazer":
             if e.n == me:
                 t.grazers is t.grazers + 1
+                if e.kind != GRAZER:
+                    # a small one of a kind that hunted you
+                    t.outgrown is t.outgrown + 1
         elif w == "ate_meat":
             if e.n == me:
                 t.meat is t.meat + 1

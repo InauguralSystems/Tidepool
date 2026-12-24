@@ -24,8 +24,13 @@ UNREAD is 30
 # does not say when its window is no longer the one in use.
 AWAY_AFTER is 300
 # After a pause the pool goes at a third of its speed for so many pictures: long
-# enough to find yourself and what was about to bite.
+# enough to find yourself and what was about to bite. But not when it has run for less
+# than WAKES_AGAIN pictures since the last one: whoever keeps pressing P would play in
+# slow motion.
 WAKES is 36
+WAKES_AGAIN is 240
+# and for so many when your daughter bites a hunter off you, the first time in a run
+SAVED_SLOW is 40
 # The pool stands still for so many pictures when you die.
 DEATH_HOLDS is 30
 # SPACE pressed this many ticks before the dash is back is not lost.
@@ -41,7 +46,7 @@ CLICK_LASTS is 15
 OTHERS_FROM is 1000000
 define new_app(seed, record, minds) as:
     local line is line_from_dict of [new_line of (minds[(len of minds) - 1].w), record.line]
-    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 1, "other": seed + OTHERS_FROM - 1, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "family": line, "minds": {}, "keys": {}, "mouse": 0, "hand": "keys", "swum": 0, "dashing": 0, "under": "", "under_t": 0, "sure": "", "unsaved": 0, "damaged": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "tally": null, "story": null, "soon": 0, "stop": 0, "slow": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
+    local app is {"screen": "title", "frame": 0, "since": 0, "seed": seed - 1, "other": seed + OTHERS_FROM - 1, "game": null, "who": "auto", "line": line, "young": minds, "pick": (len of minds) - 1, "mind": null, "family": line, "minds": {}, "keys": {}, "mouse": 0, "hand": "keys", "swum": 0, "dashing": 0, "under": "", "under_t": 0, "sure": "", "unsaved": 0, "damaged": 0, "idle": 0, "guide": new_guide of record.learned, "record": record, "best": "", "card": "", "told": [], "tally": null, "story": null, "soon": 0, "stop": 0, "slow": 0, "beat": 0, "awake": WAKES_AGAIN, "led": 0, "over": 0, "kept": 0, "save": 0, "events": [], "quit": 0, "sound": record.sound}
     app_start of [app, "auto"]
     app_goto of [app, "title"]
     return app
@@ -81,6 +86,8 @@ define app_goto(app, screen) as:
     if app.screen == "part" or app.screen == "end":
         # what your line does has been read there
         line_said of app.line
+    if screen == "part":
+        app.card is card_line of app
     app.screen is screen
     app.since is 0
     app.idle is 0
@@ -114,7 +121,12 @@ define app_start(app, who) as:
     if who == "auto":
         depth is 0
     app.game is new_game of [seed, depth, app.record.wore]
-    app.story is new_story of [seed, app.record.champion]
+    local below is app.record.champion
+    if depth < 0:
+        # nobody who has won anything swims below the gentle pool
+        below is ""
+    app.story is new_story of [seed, below]
+    story_begins of [app.story, app.game]
     app.who is who
     if who == "auto":
         # behind the title swims what Watch would begin with
@@ -129,8 +141,12 @@ define app_start(app, who) as:
     app.soon is 0
     app.stop is 0
     app.slow is 0
+    app.awake is WAKES_AGAIN
+    app.led is 0
     app.over is 0
     app.best is ""
+    app.card is ""
+    app.told is []
     app.swum is 0
     app.dashing is 0
     guide_begin of app.guide
@@ -174,7 +190,8 @@ define app_steer(app) as:
         steer of [me, x, y, 1.0]
         app.hand is "keys"
         app.swum is 1
-    elif app.mouse == 1:
+    elif app.mouse == 1 or (me.dash == 1 and app.hand == "mouse"):
+        # (the right button alone dashes to where the pointer is, too)
         app.hand is "mouse"
         app.swum is 1
         local dx is _ui.mx - (screen_x of me.px)
@@ -183,6 +200,15 @@ define app_steer(app) as:
         local r is me.r * _cam.k
         if far > r * 0.5:
             steer of [me, dx, dy, min of [1.0, far / (r * 2.5)]]
+    if app.led == 1:
+        # The first lane that turned white stood still for you. The dash that ends this
+        # goes out of it, whatever else you hold down: how you press is the first
+        # lesson, and where to is the next one.
+        app.led is 0
+        local a is way_shown of [app.game, app.guide]
+        if a != null:
+            if me.thr <= 0.0 or me.wx * (cos of a) + me.wy * (sin of a) < 0.5:
+                steer of [me, cos of a, sin of a, 1.0]
 
 # have these cards only just come up?
 define app_unread(app) as:
@@ -206,6 +232,9 @@ define app_press(app, id) as:
     elif id == "gentle":
         app.record.depth is GENTLE_DEPTH
         app_start of [app, "you"]
+    elif id == "higher":
+        app.record.depth is max of [0, app.game.depth - 1]
+        app_start of [app, "you"]
     elif id == "pause":
         app_goto of [app, "pause"]
     elif id == "pool":
@@ -226,7 +255,7 @@ define app_press(app, id) as:
     elif id == "quit":
         app_leave of app
     elif id == "resume":
-        app.slow is WAKES
+        _app_wakes of app
         app_goto of [app, "play"]
     elif id == "title":
         app_start of [app, "auto"]
@@ -327,6 +356,7 @@ define app_event(app, ev) as:
         if app.screen == "play" and app.who == "you":
             if ev.button != 1:
                 app.dashing is DASH_KEPT
+                app.hand is "mouse"
             elif id != "":
                 app.under is id
                 app.under_t is 0
@@ -382,11 +412,17 @@ define _app_held(app) as:
 define app_waits(app) as:
     return app.screen == "play" and app.who == "you" and app.idle >= AWAY_AFTER and app.game.over == 0
 
+# The pool goes on after it has stood still.
+define _app_wakes(app) as:
+    if app.awake >= WAKES_AGAIN:
+        app.slow is WAKES
+    app.awake is 0
+
 define app_tick(app) as:
     app.since is app.since + 1
     local game is app.game
     if app_waits of app:
-        app.slow is WAKES
+        _app_wakes of app
         return null
     if _app_held of app:
         app.idle is 0
@@ -397,22 +433,38 @@ define app_tick(app) as:
             app.under is ""
             app.mouse is 1
     if app.screen == "play" or app.screen == "title":
-        # a bite lands: the pool holds its breath for a moment
+        if app.dashing > 0 and app.guide.hold > 0:
+            app.guide.hold is 0
+            app.beat is 2
+            app.led is 1
         if app.stop > 0:
+            # a bite lands: the pool holds its breath for a moment, and only what
+            # flies off goes on flying
             app.stop is app.stop - 1
+            update_particles of null
+        elif app.guide.hold > 0:
+            # the first lane that turns white: it stands still until you dash
+            app.guide.hold is app.guide.hold - 1
+            app.guide.held is app.guide.held + 1
         else:
+            app.awake is app.awake + 1
             app.slow is max of [0, app.slow - 1]
-            if app.slow % 3 == 0:
+            app.beat is (app.beat + 1) % 3
+            if app.beat == 0 or not (app_is_slow of app):
                 _app_play of [app, game]
     elif app.screen == "part" or app.screen == "end":
         update_particles of null
+
+# Does the pool go at a third of its speed?
+define app_is_slow(app) as:
+    return app.slow > 0 or app.guide.slow > 0
 
 define _app_play(app, game) as:
     local me is game.me
     local rested is me.dash_wait
     # for how many pictures this tick will be seen
     local seen_for is 1
-    if app.slow > 0:
+    if app_is_slow of app:
         seen_for is 3
     unobserved:
         if app.who == "you":
@@ -423,9 +475,9 @@ define _app_play(app, game) as:
         fly_daughters of [game, app.family, app.minds]
     game_tick of game
     tally_tick of [app.tally, game]
-    local yours is deeds_of_yours of [game, app.minds]
-    story_yours of [app.story, game, yours]
-    story_tick of [app.story, game]
+    local yours is story_tick of [app.story, game, deeds_of_yours of [game, app.minds]]
+    if app.story.saved == game.tick:
+        app.slow is max of [app.slow, SAVED_SLOW]
     view_tick of game
     view_yours of [game, yours]
     if rested == 1 and me.dash_wait == 0:
@@ -439,7 +491,6 @@ define _app_play(app, game) as:
             else:
                 story_below of app.story
         guide_tick of [app.guide, game, app.hand, seen_for]
-        app.slow is max of [app.slow, app.guide.slow]
     for e in game.events:
         append of [app.events, e]
         if e.what == "divided":
@@ -449,6 +500,8 @@ define _app_play(app, game) as:
         elif e.what == "died":
             app.stop is DEATH_HOLDS
             app.slow is 0
+            app.guide.slow is 0
+            app.guide.hold is 0
             app.dashing is 0
         elif e.what == "bitten" and e.n == me.id:
             app.stop is 4

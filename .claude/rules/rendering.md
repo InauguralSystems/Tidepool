@@ -25,9 +25,10 @@ paths:
   size and angle (EigenScript#3233). `tools/bake_art.eigs` paints them;
   `make art` repaints. Change the script, never a PNG.
 - **Light means something or stays quiet.** What bites, feeds or warns glows; the
-  light in the water is soft, and weaker than any lane. The pixel oracle compares
-  the two in every water (`tools/gfx_oracle.eigs`). Everything that hunts wears
-  amber, and what cannot reach you has cold eyes.
+  light in the water is a net of thin threads, quieter than any lane that has turned
+  white. The pixel oracle compares the two in every water (`tools/gfx_oracle.eigs`).
+  Everything that hunts wears amber, and what cannot reach you has pale eyes. Red is
+  painted as colour, not as light: added to bright water it turns white.
 - **What you see is what the rules use.** A lane is as long and as wide as the
   lunge that follows, a ring lies where the sting will be (`test_picture.eigs`),
   and a body is painted as big as it bites (`tools/gfx_oracle.eigs` measures it

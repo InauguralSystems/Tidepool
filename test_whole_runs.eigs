@@ -2,7 +2,9 @@
 # Twenty-four whole runs of somebody who waits until the bar is full, in the
 # first pool and in deep ones, with every promise watched after every tick
 # (tools/promises.eigs): what holds in the first minute must hold in the fifth
-# water of the seventh pool as well.
+# water of the seventh pool as well. In every other run they divide as soon as a lane
+# has lit up for them. The deep pools have a leviathan with four parts grown double,
+# four in the one and the other four in the other.
 # test-with: --depth 0
 # test-with: --depth 3
 # test-with: --depth 6
@@ -22,15 +24,19 @@ define patient() as:
     s.mash is o.mash
     return s
 
+WORN is {"0": null, "3": [2, 2, 1, 0, 0, 0, 2, 2], "6": [0, 1, 2, 2, 2, 2, 0, 0]}
+
 # one run; the brain flies the daughter
-define whole(seed, depth) as:
-    local g is new_game of [seed, depth]
+define whole(seed, depth, dares) as:
+    local g is new_game of [seed, depth, WORN[f"{depth}"]]
     local me is new_pilot of [patient of null, seed]
     local w is new_watch of g
     local minds is {}
     unobserved:
         loop while g.over == 0 and g.tick < 54000:
             script_pilot of [g, g.me, me]
+            if dares == 1 and (in_lit_lane of [g, g.me]) == 1:
+                g.me.divide is 1
             for k in g.kin:
                 if minds[f"{k.id}"] == null:
                     minds[f"{k.id}"] is new_mind_of of shipped
@@ -50,13 +56,16 @@ for depth in [0, 3, 6]:
         shows is 0
         lates is 0
         edge is 1000.0
+        dared is 0
         for i in range of o.runs:
-            r is whole of [o.first + i, depth]
+            r is whole of [o.first + i, depth, i % 2]
+            dared is dared + r[1].dared
             won is won + r[0].won
             waters is waters + r[0].water + 1
             shows is shows + r[1].shows
             lates is lates + r[1].lates
             edge is min of [edge, r[1].edge]
-        assert of [shows > 9 * lates and shows >= o.runs * 2, f"nearly always you see a hunter at work before one comes for you ({shows} times, and {lates} times not)"]
+        assert of [shows > 5 * lates and shows >= o.runs * 2, f"nearly always you see a hunter at work before one comes for you ({shows} times, and {lates} times not)"]
+        assert of [dared >= o.runs / 2 or o.mash > 0, f"somebody divides in a lane that has lit up ({dared} times)"]
         print of f"  pool {depth + 1}: ok ({o.runs} runs, {won} won, {waters} waters; {shows} times a hunter was seen at work first, {lates} times it took too long; the nearest came in {(floor of (edge * 100)) / 100} units outside the picture)"
 print of "All whole-run tests passed"

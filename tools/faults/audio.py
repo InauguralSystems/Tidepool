@@ -28,4 +28,8 @@ FAULTS = [
     ("the heart beats for a grazer", AUDIO_SRC, "h.state <= LUNGE and h.small == 0:", "h.state <= LUNGE:", AUDIO),
     ("the heart beats the same near and far", AUDIO_SRC, "local level is 1.0 - (d - 2.0) / 9.0", "local level is 0.5", AUDIO),
     ("an event asks for a sound that is not there", AUDIO_SRC, '"poisoned": ["poison"', '"poisoned": ["posion"', AUDIO),
+    ('a rescue sounds like any bite', AUDIO_SRC, 'e.what == "tail_bitten" and e.saved == 1:', 'e.what == "tail_bitten" and e.saved == 9:', AUDIO),
+    ('every tail she bites sounds like a rescue', AUDIO_SRC, 'e.what == "tail_bitten" and e.saved == 1:', 'e.what == "tail_bitten":', AUDIO),
+    ('a ring that grows back is not heard', AUDIO_SRC, '"ring_back": ["mend", 60, ""]', '"ring_back": ["mend", 60, "me"]', AUDIO),
+    ('she is stung and you hear it', AUDIO_SRC, '"stung": ["zap", 10, "me"]', '"stung": ["zap", 10, "near"]', AUDIO),
 ]

@@ -14,7 +14,6 @@
 #   dodge, dash    whether it leaves a lane, and may dash to do it
 #   hunt           whether it bites soft tails: 0 never, 1 whenever it can, 2 only the
 #                  leviathan's, without which nobody wins
-#   shy            how near a hunter may come before it drifts away from it
 #   plant, prey    how much nearer than it is each kind of food seems:
 #   , meat         below 1 it is worth a detour
 #   pounce         the share of chances it takes to dash at prey
@@ -23,25 +22,40 @@
 #   hand           a hand is not exact: it follows the wish every so many
 #                  ticks, and at most so many degrees off. Keys alone are 22
 #                  degrees off at worst.
-define _skill(react, jitter, sees, dodge, dash, hunt, shy, likes, pounce, split, hand) as:
-    return {"react": react, "jitter": jitter, "sees": sees, "dodge": dodge, "dash": dash, "hunt": hunt, "shy": shy, "plant": likes[0], "prey": likes[1], "meat": likes[2], "pounce": pounce, "split": split, "every": hand[0], "off": hand[1] / 57.3, "meets": 0, "mash": 0}
+define _skill(react, jitter, sees, dodge, dash, hunt, likes, pounce, split, hand) as:
+    return {"react": react, "jitter": jitter, "sees": sees, "dodge": dodge, "dash": dash, "hunt": hunt, "plant": likes[0], "prey": likes[1], "meat": likes[2], "pounce": pounce, "split": split, "every": hand[0], "off": hand[1] / 57.3, "meets": 0, "mash": 0, "flees": 0, "dares": 0, "shuns": 0}
 # somebody's first minutes: never dashes and never bites
-NOVICE is _skill of [30, 8, 0.6, 1, 0, 0, 7.0, [1.0, 0.6, 0.4], 0.0, 76.0, [15, 50.0]]
-CASUAL is _skill of [27, 8, 0.7, 1, 1, 1, 7.0, [1.0, 0.6, 0.4], 0.0, 76.0, [12, 35.0]]
-STEADY is _skill of [21, 6, 0.8, 1, 1, 1, 7.0, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
-EXPERT is _skill of [15, 3, 0.95, 1, 1, 1, 7.0, [1.0, 0.6, 0.4], 0.0, 80.0, [6, 12.0]]
-GRAZES_ONLY is _skill of [0, 0, 0.0, 0, 0, 0, 0.0, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
+NOVICE is _skill of [30, 8, 0.6, 1, 0, 0, [1.0, 0.6, 0.4], 0.0, 76.0, [15, 50.0]]
+CASUAL is _skill of [27, 8, 0.7, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 76.0, [12, 35.0]]
+STEADY is _skill of [21, 6, 0.8, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
+EXPERT is _skill of [15, 3, 0.95, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 80.0, [6, 12.0]]
+GRAZES_ONLY is _skill of [0, 0, 0.0, 0, 0, 0, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
 # three temperaments, as good at it as STEADY
-GENTLE is _skill of [21, 6, 0.8, 1, 1, 2, 9.0, [0.4, 9.0, 1.5], 0.0, 101.0, [9, 25.0]]
-FIERCE is _skill of [21, 6, 0.8, 1, 1, 1, 4.0, [4.0, 0.10, 0.15], 0.5, 80.0, [9, 25.0]]
-RECKLESS is _skill of [30, 10, 0.4, 1, 1, 1, 0.0, [1.5, 0.15, 0.3], 0.9, 60.0, [12, 35.0]]
+GENTLE is _skill of [21, 6, 0.8, 1, 1, 2, [0.4, 9.0, 1.5], 0.0, 101.0, [9, 25.0]]
+FIERCE is _skill of [21, 6, 0.8, 1, 1, 1, [4.0, 0.10, 0.15], 0.5, 80.0, [9, 25.0]]
+RECKLESS is _skill of [30, 10, 0.4, 1, 1, 1, [1.5, 0.15, 0.3], 0.9, 60.0, [12, 35.0]]
 # two habits that must not pay better than playing well: to dash whenever you
 # can, and to meet every lunge head on once you have spikes
-MASHER is _skill of [21, 6, 0.8, 1, 1, 1, 7.0, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
+MASHER is _skill of [21, 6, 0.8, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
 MASHER.mash is 1
-SPIKY is _skill of [21, 6, 0.8, 1, 1, 1, 7.0, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
+SPIKY is _skill of [21, 6, 0.8, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
 SPIKY.meets is 1
-SKILLS is {"novice": NOVICE, "casual": CASUAL, "steady": STEADY, "expert": EXPERT, "grazes-only": GRAZES_ONLY, "gentle": GENTLE, "fierce": FIERCE, "reckless": RECKLESS, "masher": MASHER, "spiky": SPIKY}
+# and to have what hunts you always at your back, and eat only what lies on the far
+# side of it: with the hand of STEADY, and with that of CASUAL
+RUNNER is _skill of [21, 6, 0.8, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
+RUNNER.flees is 1
+CASUAL_RUNNER is _skill of [27, 8, 0.7, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 76.0, [12, 35.0]]
+CASUAL_RUNNER.flees is 1
+# The nerve to divide in the light: it does not leave the lane of a mouth that opens at
+# it, but goes on eating until the lane is white.
+DARING is _skill of [21, 6, 0.8, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
+DARING.dares is 1
+CASUAL_DARING is _skill of [27, 8, 0.7, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 76.0, [12, 35.0]]
+CASUAL_DARING.dares is 1
+# and one who leaves the leviathan to their daughter, and only eats
+BYSTANDER is _skill of [21, 6, 0.8, 1, 1, 1, [1.0, 0.6, 0.4], 0.0, 80.0, [9, 25.0]]
+BYSTANDER.shuns is 1
+SKILLS is {"novice": NOVICE, "casual": CASUAL, "steady": STEADY, "expert": EXPERT, "grazes-only": GRAZES_ONLY, "gentle": GENTLE, "fierce": FIERCE, "reckless": RECKLESS, "masher": MASHER, "spiky": SPIKY, "runner": RUNNER, "casual-runner": CASUAL_RUNNER, "daring": DARING, "casual-daring": CASUAL_DARING, "bystander": BYSTANDER}
 
 # Its own dice, so that a pilot never disturbs the pool's. They are kept small from
 # the first throw on: a number that no longer fits stops the program.
@@ -134,6 +148,49 @@ define _threat(game, c) as:
             th is h
     return th
 
+# The nearest hunter that is after somebody of yours, however far away, or null. That
+# is all the amber light at the edge says; and whoever lurks is a place to keep away
+# from. The leviathan is not: it has to be bitten.
+define _comes_for_you(game, c) as:
+    local from_ is null
+    local near is 1e9
+    for h in game.hunters:
+        local on is h.small == 0 and h.state >= STALK and h.state <= LUNGE
+        if h.kind == LEVIATHAN:
+            on is false
+        local d is torus_dist of [c.px, c.py, h.px, h.py]
+        if h.spec.lurks == 1 and h.rest <= 0 and d < h.spec.sight + 1.5:
+            on is true
+        if on and d < near:
+            near is d
+            from_ is h
+    return from_
+
+# Has it at your back: eats the best that does not lie nearer to it than you are, or
+# swims straight away.
+define _feed_away(game, c, k, h) as:
+    local hx is torus_delta of [h.px, c.px, WORLD_W]
+    local hy is torus_delta of [h.py, c.py, WORLD_H]
+    local best is {"d": 1e9, "x": hx, "y": hy}
+    for p in game.plants:
+        if p.active == 1:
+            _food_behind of [best, c, p, k.plant, hx, hy]
+    for m in game.meat:
+        _food_behind of [best, c, m, k.meat, hx, hy]
+    for g in game.grazers:
+        if g.active == 1:
+            _food_behind of [best, c, g, k.prey, hx, hy]
+    steer of [c, best.x, best.y, 1.0]
+
+define _food_behind(best, c, e, pull, hx, hy) as:
+    local dx is torus_delta of [c.px, e.px, WORLD_W]
+    local dy is torus_delta of [c.py, e.py, WORLD_H]
+    local d is dx * dx + dy * dy
+    if d < 196.0 and d * pull < best.d and (dx * hx + dy * hy >= 0.0 or d < c.r * c.r):
+        best.d is d * pull
+        best.x is dx
+        best.y is dy
+
 define script_pilot(game, c, mind) as:
     _script_wishes of [game, c, mind]
     # the hand follows
@@ -154,7 +211,7 @@ define _script_wishes(game, c, mind) as:
     local k is mind.skill
     c.dash is 0
     c.divide is 0
-    if c.bar >= k.split or c.full == 1:
+    if (c.bar >= k.split and k.dares == 0) or c.full == 1:
         c.divide is may_divide of [game, c]
     # the leviathan's lane
     if game.sweep != null and k.dodge == 1:
@@ -162,10 +219,10 @@ define _script_wishes(game, c, mind) as:
         if s.t > k.react + 20:
             local dx is torus_delta of [s.px, c.px, WORLD_W]
             local dy is torus_delta of [s.py, c.py, WORLD_H]
-            if (leave_lane of [c, dx, dy, s.ang, LEVI_R[SWEEP_WATER] + 1.7]) == 1:
+            if (leave_lane of [c, dx, dy, s.ang, SWEEP_R + 1.7]) == 1:
                 return null
     local th is null
-    if k.dodge == 1:
+    if k.dodge == 1 and (k.shuns == 0 or game.water < BOSS_WATER):
         th is _threat of [game, c]
     if th != null:
         local dx is torus_delta of [th.px, c.px, WORLD_W]
@@ -181,6 +238,11 @@ define _script_wishes(game, c, mind) as:
                 mind.delay is k.react + (floor of ((roll of mind) * (2 * k.jitter + 1))) - k.jitter
                 if (roll of mind) > k.sees:
                     mind.delay is 999
+            if k.dares == 1 and mind.delay < 999 and (_is_a_chance of [game, c, th]):
+                if since >= th.windup - th.lock + (max of [6, mind.delay * 0.75]):
+                    c.divide is 1
+                _goes_on_eating of [game, c, k]
+                return null
             if since >= mind.delay:
                 # where it is, seen from where its lane begins
                 local lane is lane_of of th
@@ -207,8 +269,8 @@ define _script_wishes(game, c, mind) as:
                 if k.dash == 1 and far > 2.4 and far < 5.0 and (can_dash of c) == 1:
                     c.dash is 1
                 return null
-        elif th.state != TIRED and dist < (max of [k.shy, th.spec.sight * th.spec.lurks + 1.0]):
-            # keep feeding, but drift away from it
+        elif th.state != TIRED and dist < th.spec.sight * th.spec.lurks + 1.0:
+            # keep feeding, but drift out of the reach of one that lurks
             local f is best_food of [game, c, k]
             local ax is dx / dist
             local ay is dy / dist
@@ -216,6 +278,11 @@ define _script_wishes(game, c, mind) as:
                 ax is ax + f[1] / (f[3] + 0.5) * 0.8
                 ay is ay + f[2] / (f[3] + 0.5) * 0.8
             steer of [c, ax, ay, 1.0]
+            return null
+    if k.flees == 1:
+        local from_ is _comes_for_you of [game, c]
+        if from_ != null:
+            _feed_away of [game, c, k, from_]
             return null
     local f is best_food of [game, c, k]
     if f[0] == 0:
@@ -225,6 +292,17 @@ define _script_wishes(game, c, mind) as:
     if f[4] == 1 and k.pounce > 0.0 and f[3] < 4.0 and f[3] > 1.5 and (can_dash of c) == 1:
         if (roll of mind) < k.pounce * 0.1:
             c.dash is 1
+
+# a mouth that opens at this very cell, along a lane, when it may divide
+define _is_a_chance(game, c, h) as:
+    if h.small == 1 or h.spec.ring > 0.0 or h.prey == null or (may_divide of [game, c]) == 0:
+        return false
+    return h.prey.id == c.id
+
+define _goes_on_eating(game, c, k) as:
+    local f is best_food of [game, c, k]
+    if f[0] == 1:
+        steer of [c, f[1], f[2], 1.0]
 
 # the order in which scripts and minds choose parts
 PART_ORDER is [FINS, HIDE, POISON, COIL, FILTER, JAW, JET, SPIKES]

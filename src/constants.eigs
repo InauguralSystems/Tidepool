@@ -40,6 +40,9 @@ BAR_DRAIN is 0.5
 # divide, into two equal halves, and grow a part; whoever waits until all four are
 # full grows it double, and her daughter grows it single.
 DIVIDE_FROM is 75.0
+# who could divide once still can until the bar falls below this: the offer does not
+# vanish for a point that living costs
+DIVIDE_UNTIL is 65.0
 # it still counts as full until the bar falls below this
 FULL_UNTIL is 90.0
 DASH_SPEED is 10.0
@@ -88,30 +91,33 @@ PARTS is 8
 PART_NAMES is ["Filter", "Fins", "Jaw", "Jet", "Spikes", "Coil", "Poison", "Hide"]
 # the part each kind carries, from GRAZER to SCRAPS; -1 for none
 PART_OF is [FINS, JAW, JET, SPIKES, COIL, POISON, HIDE, -1, FILTER, -1]
-# every division offers at least two cards, so that there is something to choose
-OFFER_LEAST is 2
+# every division offers three cards, so that there is something to choose: also the
+# first, for whoever has eaten nothing but green and grazers until then
+OFFER_LEAST is 3
 OFFER_MOST is 3
 # What a part does: a cell without it, one that grew it, and one that grew it
 # double.
 # green drifts into your mouth from this far
-FILTER_PULL is [0.35, 2.0, 3.0]
+FILTER_PULL is [0.35, 2.0, 2.5]
 # how many times as fast you swim
-FIN_SPEED is [1.0, 1.10, 1.16]
-# how many lives a bite in a tail takes, and how much more meat it tears off; the
-# leviathan loses one life a bite, whatever the jaw
-JAW_BITES is [1, 2, 3]
-JAW_MEAT is [0, 1, 2]
+FIN_SPEED is [1.0, 1.10, 1.13]
+# how many lives a bite in a tail takes, how many from the leviathan, and how much
+# more meat it tears off
+JAW_BITES is [1, 2, 2]
+JAW_RINGS is [1, 1, 2]
+JAW_MEAT is [0, 0, 1]
 # how hard a dash pushes
 JET_SPEED is [DASH_SPEED, 16.0, 19.0]
 # Spikes meet a lunge only if you face it: the bite costs this share, and
 # whoever bites loses a life and some meat.
 SPIKE_SHARE is [1.0, 0.25, 0.10]
 SPIKE_MEAT is 1
-# how soon a dash comes back, and what share of its price it costs
+# How soon a dash comes back. And every lunge at you that misses gives you this
+# much: it pays for the dash that saved you, but not for dashing all the time.
 COIL_WAIT is [DASH_WAIT, 24, 16]
-COIL_SHARE is [1.0, 0.5, 0.25]
+COIL_BACK is [0.0, 2.0, 4.0]
 # the share of a bite that comes through
-HIDE_SHARE is [1.0, 0.60, 0.45]
+HIDE_SHARE is [1.0, 0.60, 0.50]
 # A cloud waits behind a dash for the first hunter that swims into it: how big it
 # is and how long it lasts. The same hunter cannot be poisoned again for
 # CLOUD_SICK.
@@ -138,16 +144,20 @@ GRAZER_R is 0.40
 GRAZER_WORTH is 6.0
 # From the second water on, some of what lives round the blooms is small and
 # of a kind that hunted you one water ago. It swims faster than a grazer and
-# feeds no more, and neither does a hunter that you have just outgrown: you go
-# after them for their part.
+# feeds a little more. Best of all is a hunter that was after you a moment ago:
+# what you outgrew by dividing.
 SMALL_IN is [0, 2, 2, 2, 2]
 SMALL_R is 0.50
-SMALL_WORTH is 6.0
+SMALL_WORTH is 8.0
 SMALL_SPEED is 5.2
+OUTGROWN_WORTH is 10.0
+# how big the end of its tail is, against the rest of it
+OUTGROWN_TAIL is 0.30
 GRAZER_SEES is 4.0
 GRAZER_LOOKS is 7.0
 GRAZER_BACK is 900
-OWN_WORTH is 2.0
+# the scraps a bite tears out of you: all three are worth half of what it cost
+OWN_WORTH is 4.0
 MEAT_WORTH is 8.0
 MEAT_R is 0.3
 MEAT_LIFE is 300
@@ -171,11 +181,17 @@ TAIL_SPOT is 0.6
 # how far past its skin a cell can bite a tail
 TAIL_REACH is 1.15
 NOTICE_TICKS is 24
+# How fast a hunter comes at you from afar: until it has seen you, and whenever you
+# are more than so far out of its reach. Whatever hunts is faster than any cell.
+# Swimming away buys seconds; one that never got its mouth open would only keep the
+# others from setting out, and be a shield.
+COMES_AT is 9.0
+QUICK_FROM is 1.0
 CHASE_TICKS is 600
 LUNGE_SPEED is 16.0
 LUNGE_TICKS is 24
 # the aim stops moving this long before a lunge
-LOCK_TICKS is 22
+LOCK_TICKS is 30
 # a mouth covers 45 degrees to each side
 MOUTH_COS is 0.7
 FEED_TICKS is 60
@@ -185,7 +201,7 @@ BOLT_TICKS is 24
 BITE_COST is 25.0
 # a second lunge right after the first: its aim turns fast and stands still
 # this long
-SECOND_LOCK is 14
+SECOND_LOCK is 22
 SECOND_TURN is 7.0
 # whoever begins to leave a ring this long after it was drawn gets out of it
 RING_SEEN is 20
@@ -196,10 +212,13 @@ LURK_REST is 180
 # The calm after a hunt, and how many may hunt you at once. The longer you stay
 # in one water the sooner they come back: the calm shrinks to CALM_LEAST of
 # itself over CALM_SHRINKS ticks.
-CALM_TICKS is [240, 180, 120, 90, 60]
+CALM_TICKS is [360, 300, 240, 150, 60]
 CALM_LEAST is 0.4
 CALM_SHRINKS is 7200
 HUNTING_AT_ONCE is [1, 1, 1, 2, 1]
+# from this pool on two of them hunt in the first, second and third water too: each
+# of the first three pools below the first brings that to one water more
+TWO_FROM is [3, 2, 1]
 # They come for you. Every KIN_EVERY-th hunt is after your daughter instead, if
 # she swims this near you: what happens to her happens before your eyes.
 KIN_EVERY is 3
@@ -212,13 +231,14 @@ RETURN_CALM is 240
 RETURN_HOLDS is 90
 # when the first hunter of a run, and of every later water, sets out
 FIRST_SPAWN is 30
-DIVIDE_SPAWN is 180
+DIVIDE_SPAWN is 60
 # In the calm they go for grazers, and only for one you can see. In a new
 # water nobody hunts you until you have seen a hunter lunge at one, and this
-# long after; or SHOW_LATEST ticks have gone by without it.
-FIRST_CALM is 180
-SHOWN_CALM is 300
-SHOW_LATEST is 900
+# long after, in the very first a little longer; or SHOW_LATEST ticks have gone by
+# without it.
+FIRST_CALM is 300
+SHOWN_CALM is 120
+SHOW_LATEST is 600
 SHOW_REST is 300
 # How that first hunt is brought before your eyes: the hunter comes in SHOW_GAP
 # behind a grazer, drives it to a place SHOW_ASIDE beside you, and opens its
@@ -238,29 +258,31 @@ FIRST_LONGER is 30
 # ---- deeper pools ------------------------------------------------------
 # Whoever wins goes on in a deeper pool, so that the game finds the place where
 # it is hard for this player. With each pool every aim is held DEEP_QUICKER
-# ticks less, a bite costs DEEP_BITE more, and the calm is a little shorter. An
+# ticks less, a bite costs DEEP_BITE more, the calm is a little shorter, and more of
+# them hunt at once (TWO_FROM, and later DEEP_STEP). An
 # aim is never held less than DEEP_QUICKEST ticks short of its length: a dash as
 # it stops still saves you, and two aims never stop closer together than a dash
-# takes to come back. And one bite never kills the cell you begin with.
+# takes to come back. The price of a bite knows no such end.
 DEEP_QUICKER is 1
-DEEP_QUICKEST is 8
-DEEP_BITE is 1.5
-DEEP_BITE_MOST is 20.0
+DEEP_QUICKEST is 16
+DEEP_BITE is 2.0
 DEEP_CALM is 0.92
 # Counting waters and pools together, every so many steps down one more may hunt
 # you at once: first in the fourth water of the tenth pool, then in the third
 # water of the eleventh, and so on upwards. The leviathan always comes alone.
 DEEP_STEP is 12
 # A pool for the first tries lies this deep: every aim is held longer, a bite
-# costs half as much and the calm is twice as long.
-GENTLE_DEPTH is -8
+# costs half as much and the calm is two thirds longer.
+GENTLE_DEPTH is -6
 
 # ---- the leviathan -----------------------------------------------------
 # One creature. Each division halves the world, so it is half as big each time
-# you meet it: half a pool long at first, three and a half times you at last.
-LEVI_R is [38.4, 19.2, 9.6, 4.8, 2.4]
-# what its bite costs, and being in its way when it crosses: a quarter and a half
-LEVI_COST is 37.5
+# you meet it (how it looks far below you: BELOW_R in src/view.eigs). When it crosses
+# the fourth water it is this big, half of how wide its lane is.
+SWEEP_R is 4.8
+# What its bite costs, and being in its way when it crosses: a third. Whoever has
+# just divided, however early, survives one.
+LEVI_COST is 33.0
 SWEEP_WATER is 3
 SWEEP_FIRST is 480
 SWEEP_WARNING is 150
@@ -272,8 +294,25 @@ SWEEP_GAP_MAX is 1500
 SWEEP_BESIDE is 3.0
 BOSS_WATER is 4
 BOSS_HP is 6
-# Beaten, it bolts for so many ticks, and nobody can swallow it until then.
+# How big it is: with every bite you land it loses a ring of its tail and hardly
+# anything of its girth, and it gets angrier. The aim of its lunge then stands still
+# for BOSS_ANGER ticks less, though not in the gentle pool. Its tail feeds nobody.
+BOSS_GIRTH is 1.75
+BOSS_RING_R is 0.05
+BOSS_ANGER is 2
+# It was the cell that won the pool before, and what that cell had grown double helps
+# it now (levi_ways and wears_double in hunters.eigs): how much faster it comes with
+# Fins, how much more its bite costs with a Jaw, how much farther it lunges with a Jet,
+# how much shorter it rests with a Coil, and what its Spikes cost whoever bites its tail.
+WORN_FINS is 1.15
+WORN_JAW is 1.2
+WORN_JET is 1.2
+WORN_COIL is 0.85
+WORN_SPIKES is 4.0
+# Beaten, it bolts for so many ticks, and nobody can swallow it until then. This is
+# how big it is for your mouth, and how big it is drawn.
 BOSS_BOLTS is 36
+BEATEN_R is 1.0
 BOSS_BEAD_R is 0.8
 BOSS_GAP is 0.9
 
@@ -297,8 +336,8 @@ GIFT_GAP is 1.0
 HOME_NEAR is 6.0
 HOME_FULL is 4.0
 HOME_MOST is 3.0
-# what lies this near to you, and nearer to you than to her, she leaves to you
-KIN_LEAVES is 4.0
+# what can be eaten this near to you is yours: she does not look at it, nor eat it
+KIN_LEAVES is 5.0
 # How far apart you and your daughter are kept, skin to skin, and how much of
 # what is missing she gives way in a tick. You never give way.
 KIN_ROOM is 0.3
