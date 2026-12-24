@@ -1,0 +1,77 @@
+# lint: allow-file W001 -- for the programs that load this
+# Evolution strategies: climb a hill that can only be felt.
+#
+# All numbers are changed a little at once, and the change is tried forwards and
+# backwards under the same conditions. Then the numbers move towards the changes
+# that did better. Nothing needs to be known about the hill, and the tries of one
+# step can be made in as many programs as there are processors: a change is known
+# by its seed.
+#
+#     c is new_climb of [[0.0, 0.0], [1.0, 3.0], 0.07]      the numbers, their strides, the rate
+#     for step in range of 100:
+#         rows is []
+#         for seed in range of [step * 24, step * 24 + 24]:
+#             up is height_at of (shifted of [c.at, c.stride, seed, 0.18])
+#             down is height_at of (shifted of [c.at, c.stride, seed, -0.18])
+#             append of [rows, [seed, up, down]]
+#         climb of [c, rows]
+#
+# A stride of three changes a number by three times as much as the others, and
+# moves it as much faster: for one whose small changes nobody would notice.
+define new_climb(at, stride, rate) as:
+    local n is len of at
+    local mine is buffer of n
+    for j in range of n:
+        mine[j] is at[j]
+    return {"at": mine, "stride": stride, "rate": rate, "taken": 0, "m1": buffer of n, "m2": buffer of n}
+
+define change_of(seed, count) as:
+    seed_random of seed
+    local rows is random_normal of [1, count, 1.0]
+    return rows[0]
+
+define shifted(at, stride, seed, by) as:
+    local n is len of at
+    local change is change_of of [seed, n]
+    local out is buffer of n
+    for j in range of n:
+        out[j] is at[j] + by * stride[j] * change[j]
+    return out
+
+# How much each pair has to say, from how much better one of the two went. Only
+# the order counts: one lucky try would drown all the others. The largest is
+# 1.73, so that all of them together weigh as if each were 1.
+define ranked(gains) as:
+    local n is len of gains
+    local out is buffer of n
+    for i in range of n:
+        local place is 1
+        for j in range of n:
+            if (abs of gains[j]) < (abs of gains[i]) or ((abs of gains[j]) == (abs of gains[i]) and j < i):
+                place is place + 1
+        out[i] is 1.73 * place / n
+        if gains[i] < 0.0:
+            out[i] is 0.0 - out[i]
+        elif gains[i] == 0.0:
+            out[i] is 0.0
+    return out
+
+# One step: rows of [seed, how it went forwards, and backwards].
+define climb(c, rows) as:
+    local n is len of c.at
+    local count is len of rows
+    local gains is ranked of ([q[1] - q[2] for q in rows])
+    local pull is buffer of n
+    for i in range of count:
+        local change is change_of of [floor of rows[i][0], n]
+        local by is gains[i] / count
+        for j in range of n:
+            pull[j] is pull[j] + by * change[j]
+    # Adam, uphill
+    c.taken is c.taken + 1
+    local c1 is 1.0 - (pow of [0.9, c.taken])
+    local c2 is 1.0 - (pow of [0.99, c.taken])
+    for j in range of n:
+        c.m1[j] is 0.9 * c.m1[j] + 0.1 * pull[j]
+        c.m2[j] is 0.99 * c.m2[j] + 0.01 * pull[j] * pull[j]
+        c.at[j] is c.at[j] + c.rate * c.stride[j] * (c.m1[j] / c1) / ((sqrt of (c.m2[j] / c2)) + 0.00000001)

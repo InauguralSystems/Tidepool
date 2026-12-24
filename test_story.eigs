@@ -1,0 +1,630 @@
+# test: All story tests passed
+# What is told over the pool, on the cards and when a run is over: the right words at the
+# right moment, none that are not so, and what matters most first.
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+load_file of "tools/hands.eigs"
+load_file of "tools/moments.eigs"
+
+print of "=== Story tests ==="
+draw_record_begin of null
+sprites_open of null
+cam_resize of [1024, 640]
+ui_open_fonts of 1.0
+
+define all_words() as:
+    frame of null
+    return join of [[o.a[2] for o in (draw_ops of null) if o.op == "text"], " "]
+
+# ---- what your daughter does -------------------------------------------
+# She is a little way from you, and nothing has been told of her yet.
+define with_a_daughter(water) as:
+    local g is empty_pool of water
+    bear_kin of [g, g.me]
+    g.kin[0].px is wrap_coord of [g.me.px + 4.0, WORLD_W]
+    g.kin[0].py is g.me.py
+    return g
+define a_story(g) as:
+    local st is new_story of [3, ""]
+    story_tick of [st, g]
+    g.tick is g.tick + 2 * DEED_EVERY
+    st.news_t is 0
+    st.news is ""
+    return st
+# One tick of the story in which this happens, each [what, n, who, kind], and what she
+# did in it because of you.
+define happens(st, g, events, yours) as:
+    g.events is []
+    for q in events:
+        local e is tell of [g, q[0], g.me.px, g.me.py, q[1]]
+        e["who"] is q[2]
+        e.kind is q[3]
+        if (len of q) > 4:
+            e.saved is 1
+    return story_tick of [st, g, yours]
+
+# What she may do, how much it matters, and how it is told.
+DEEDS is [["a dash", 0, "dashed at her food, as you do"], ["a meal", 1, "ate a snapper"], ["a tail", 1, "bit a lancer"], ["a bite", 1, "was bitten by an eel"], ["a grazer", 2, "caught a grazer, as you do"], ["your tail", 2, "bit a tail, as you showed her"], ["the leviathan", 3, "bit the leviathan"], ["a rescue", 3, "bit an eel off you"]]
+define does(st, g, what) as:
+    local her is g.kin[0].id
+    # (whatever she has from you is told once in a run, and here every time)
+    st.yours is []
+    if what == "a dash":
+        st.yours is ["hunts"]
+        return happens of [st, g, [], [[her, "dashes"]]]
+    if what == "a meal":
+        return happens of [st, g, [["killed", SNAPPER, her, 0]], []]
+    if what == "a tail":
+        return happens of [st, g, [["tail_bitten", 9, her, LANCER]], []]
+    if what == "a bite":
+        return happens of [st, g, [["bitten", her, 9, EEL]], []]
+    if what == "a grazer":
+        return happens of [st, g, [["ate_grazer", her, her, GRAZER]], [[her, "hunts"]]]
+    if what == "your tail":
+        return happens of [st, g, [["tail_bitten", 9, her, LANCER]], [[her, "bites"]]]
+    if what == "the leviathan":
+        return happens of [st, g, [["tail_bitten", 9, her, LEVIATHAN]], []]
+    # not the first one of the run
+    st.saved is 0
+    return happens of [st, g, [["tail_bitten", 9, her, EEL, 1]], []]
+for a in DEEDS:
+    for b in DEEDS:
+        if a[0] != b[0]:
+            g is with_a_daughter of 2
+            st is a_story of g
+            her is name_in of [st, g.kin[0].id]
+            does of [st, g, a[0]]
+            assert of [st.news_t > 0 and st.news == f"{her} {a[2]}.", f"{a[0]} of hers is told ('{st.news}')"]
+            # a moment later: only what matters more
+            g.tick is g.tick + 10
+            does of [st, g, b[0]]
+            want is a[2]
+            if b[1] > a[1]:
+                want is b[2]
+            assert of [st.news == f"{her} {want}.", f"{b[0]} just after {a[0]}: '{st.news}'"]
+            # and after a while anything
+            g.tick is g.tick + DEED_EVERY
+            does of [st, g, b[0]]
+            assert of [st.news == f"{her} {b[2]}.", f"{b[0]} a while after {a[0]}: '{st.news}'"]
+# nothing of all this when you cannot see her
+for a in DEEDS:
+    g is with_a_daughter of 2
+    st is a_story of g
+    g.kin[0].px is wrap_coord of [g.me.px + 20.0, WORLD_W]
+    does of [st, g, a[0]]
+    assert of [st.news == "" and (contains of [st.head, "bit"]) == false, f"{a[0]} that you cannot see is not told ('{st.news}')"]
+print of "  what your daughter does: ok"
+
+# ---- a rescue ----------------------------------------------------------
+# The first hunter that she bites off you is told in large letters, and that she has it
+# from you, if she has. The others are news.
+for from_you in [0, 1]:
+    g is with_a_daughter of 2
+    st is a_story of g
+    her is name_in of [st, g.kin[0].id]
+    yours is []
+    want is f"{her} bit an eel off you."
+    if from_you == 1:
+        yours is [[g.kin[0].id, "bites"]]
+        want is f"{want} You showed her how."
+    # one that you do not see is not the first
+    g.kin[0].px is wrap_coord of [g.me.px + 20.0, WORLD_W]
+    happens of [st, g, [["tail_bitten", 9, g.kin[0].id, EEL, 1]], yours]
+    assert of [st.saved == -1 and st.news == "" and not (contains of [st.head, "off you"]), f"a rescue out of sight is not told ('{st.head}', '{st.news}')"]
+    g.kin[0].px is wrap_coord of [g.me.px + 4.0, WORLD_W]
+    # not even news of a moment ago holds it back
+    st.deed_t is g.tick
+    st.rank is 2
+    shown is happens of [st, g, [["tail_bitten", 9, g.kin[0].id, EEL, 1]], yours]
+    assert of [st.head == want and st.head_t > 0 and st.news_t == 0 and st.saved == g.tick, f"the first rescue: '{st.head}'"]
+    assert of [shown == [[g.kin[0].id, "bites"]], f"a thread of light runs to her ({shown})"]
+    g.tick is g.tick + DEED_EVERY
+    st.head is ""
+    st.head_t is 0
+    happens of [st, g, [["tail_bitten", 9, g.kin[0].id, SHARK, 1]], []]
+    assert of [st.head_t == 0 and st.news == f"{her} bit a shark off you.", f"the second one is news: '{st.head}', '{st.news}'"]
+# in the program the pool goes slower for a moment, so that you see who that was
+app is moment of ["saved", 1024, 640, blank_record of null]
+assert of [app.story.saved >= 0 and app.slow > 0 and app.slow <= SAVED_SLOW and (contains of [all_words of null, "off you."]), f"a rescue is seen slowly ({app.slow})"]
+app is moment of ["yours", 1024, 640, blank_record of null]
+assert of [app.story.saved == -1 and app.slow == 0 and (contains of [all_words of null, "as you showed her."]), f"another bite is not ({app.slow})"]
+print of "  a rescue: ok"
+
+# ---- the leviathan's parts ---------------------------------------------
+# Whoever bites its tail is stung, if it wears double spikes: you are told once in a run.
+g is with_a_daughter of BOSS_WATER
+st is a_story of g
+happens of [st, g, [["stung", g.kin[0].id, 9, LEVIATHAN]], []]
+assert of [st.news == "", "that she is stung is no news of yours"]
+happens of [st, g, [["stung", g.me.id, 9, LEVIATHAN]], []]
+assert of [contains of [st.news, "Its tail stings"], f"that you are is ('{st.news}')"]
+st.news is ""
+g.tick is g.tick + 900
+happens of [st, g, [["stung", g.me.id, 9, LEVIATHAN]], []]
+assert of [st.news == "", "once"]
+for i in range of 2:
+    st.news is ""
+    happens of [st, g, [["ring_back", 9, 9, LEVIATHAN]], []]
+    assert of [contains of [st.news, "a ring is back"], f"a ring that grows back is told every time ('{st.news}')"]
+# what it does with each of them, and nothing of those that had not grown double
+for part in range of PARTS:
+    worn is [0 for i in range of PARTS]
+    worn[part] is 1
+    assert of [(worn_line of (worn)) == "", f"a single {PART_NAMES[part]} does nothing: '{worn_line of (worn)}'"]
+    worn[part] is 2
+    line is worn_line of (worn)
+    assert of [(str_lower of line) == (str_lower of f"{WORN_TEXT[part]}.") and (str_upper of line[0]) == line[0], f"a double {PART_NAMES[part]}: '{line}'"]
+assert of [(worn_line of null) == "" and (worn_line of ([1, 1, 1, 1, 1, 1, 1, 1])) == "", "nobody, and somebody with nothing double"]
+assert of [(worn_line of ([2, 2, 0, 1, 0, 0, 0, 0])) == "What it bites off you heals it and it comes faster.", worn_line of ([2, 2, 0, 1, 0, 0, 0, 0])]
+assert of [(worn_line of ([0, 2, 0, 1, 2, 0, 0, 2])) == "It comes faster, its tail stings and it has one ring more.", worn_line of ([0, 2, 0, 1, 2, 0, 0, 2])]
+# You read it where there is time: on the cards before the last water, and when you
+# pause in it. Nowhere else, for elsewhere there is no leviathan yet.
+won is blank_record of null
+won.wins is 2
+won.depth is 2
+won.deepest is 2
+won.champion is "Juno"
+won.wore is [0, 2, 0, 1, 2, 0, 0, 2]
+define with_a_champion(name) as:
+    local app is moment of [name, 1024, 640, won]
+    # (some of the moments bring a champion of their own)
+    app.game.champion is [p for p in won.wore]
+    return app
+for q in [["last_cards", 1], ["pause_last", 1], ["cards", 0], ["single", 0], ["pause", 0]]:
+    app is with_a_champion of q[0]
+    text is all_words of null
+    assert of [(contains of [text, "its tail stings"]) == (q[1] == 1) and (contains of [text, "Juno"]) == (q[1] == 1), f"{q[0]}: '{text}'"]
+# In the gentle pool nobody swims below who has won anything.
+won.depth is GENTLE_DEPTH
+app is new_app of [5, won, load_minds of null]
+app_start of [app, "you"]
+assert of [app.game.depth == GENTLE_DEPTH and app.game.champion == null and app.story.champion == "" and not (contains of [all_words of null, "Juno"]), "the gentle pool has a leviathan without a name"]
+won.depth is 1
+app_start of [app, "you"]
+assert of [app.game.champion == won.wore and app.story.champion == "Juno", "the others have hers"]
+print of "  the leviathan's parts: ok"
+
+# ---- a new pool --------------------------------------------------------
+# What a pool brings that the one above it did not is said when you arrive, and is so.
+define how_quick(depth) as:
+    local g is empty_pool of [0, depth]
+    g.warned is 1
+    local h is hunter_at of [g, SNAPPER, 4.0, 0.0, PI, CHASE]
+    open_mouth of [g, h, h.spec.windup, h.spec.lock]
+    return h.windup
+define how_dear(depth) as:
+    local g is empty_pool of [0, depth]
+    return bite_price of [g, g.me, BITE_COST, 1.0]
+define how_many(depth, water) as:
+    return at_once of (empty_pool of [water, depth])
+ORDER is ["first", "second", "third", "fourth"]
+MANY is {"1": "One", "2": "Two", "3": "Three", "4": "Four", "5": "Five", "11": "11"}
+for depth in range of 40:
+    news is pool_news of depth
+    if depth == 0:
+        assert of [news == "", f"nothing is new in the first pool ('{news}')"]
+    else:
+        more is [w for w in range of BOSS_WATER if (how_many of [depth, w]) > (how_many of [depth - 1, w])]
+        if (len of more) > 0:
+            most is how_many of [depth, more[0]]
+            waters is f", from the {ORDER[more[0]]} water on."
+            if more[0] == BOSS_WATER - 1:
+                waters is " in the fourth water."
+            assert of [news == f"{MANY[f"{most}"]} hunters at once{waters}", f"pool {depth + 1}: '{news}', and new in waters {more}"]
+            for w in range of BOSS_WATER:
+                assert of [((how_many of [depth, w]) >= most) == (w >= more[0]), f"pool {depth + 1}: {how_many of [depth, w]} at once in water {w + 1}, and '{news}'"]
+        else:
+            quicker is (how_quick of depth) < (how_quick of (depth - 1))
+            assert of [(contains of [news, "Quicker mouths"]) == quicker, f"pool {depth + 1}: '{news}', with {how_quick of depth} ticks after {how_quick of (depth - 1)}"]
+            assert of [(how_dear of depth) > (how_dear of (depth - 1)) and (contains of [str_lower of news, "dearer bites"]), f"pool {depth + 1}: '{news}', with a bite of {how_dear of depth} after {how_dear of (depth - 1)}"]
+news is pool_news of GENTLE_DEPTH
+assert of [(how_quick of GENTLE_DEPTH) > (how_quick of 0) and (how_dear of GENTLE_DEPTH) < (how_dear of 0) and news == "Longer warnings, smaller bites, and more rest.", f"the gentle pool: '{news}'"]
+for depth in [GENTLE_DEPTH, 0, 1, 2, 5]:
+    won.depth is depth
+    won.deepest is 5
+    app_start of [app, "you"]
+    run of 3
+    text is all_words of null
+    if depth == 0:
+        assert of [app.story.head_t == 0 and app.story.news_t == 0, f"the first pool begins without a word ('{app.story.head}')"]
+    else:
+        name is pool_name of depth
+        assert of [(contains of [text, pool_news of depth]) and (contains of [text, f"{str_upper of name[0]}{name[1:]}"]), f"on arriving in {name}: '{text}'"]
+print of "  a new pool: ok"
+
+# ---- the cards ---------------------------------------------------------
+# What your last daughter did in the water that you have just left.
+# (each thing that she did is told once: a hunter bitten off you is no other tail)
+for q in [[[["saved", 1], ["gifts", 2], ["bites", 5]], "drew a hunter off you once and fed you twice."], [[["gifts", 3]], "fed you 3 times."], [[["bites", 1], ["grazers", 2]], "bit a tail once and caught a grazer twice."], [[["saved", 2], ["grazers", 1]], "drew a hunter off you twice and caught a grazer once."], [[], ""]]:
+    g is with_a_daughter of 1
+    st is a_story of g
+    her is g.kin[0].id
+    name is name_in of [st, her]
+    for d in q[0]:
+        for i in range of d[1]:
+            g.tick is g.tick + 1
+            if d[0] == "saved":
+                happens of [st, g, [["tail_bitten", 9, her, EEL, 1]], []]
+            elif d[0] == "gifts":
+                happens of [st, g, [["gift", her, her, 0]], []]
+            elif d[0] == "bites":
+                happens of [st, g, [["tail_bitten", 9, her, EEL]], []]
+            else:
+                happens of [st, g, [["ate_grazer", her, her, GRAZER]], []]
+    # you eat too, and that is not hers
+    happens of [st, g, [["ate_grazer", g.me.id, g.me.id, GRAZER], ["tail_bitten", 9, g.me.id, EEL]], []]
+    g.me.bar is 80.0
+    g.me.divide is 1
+    game_tick of g
+    assert of [(len of [e for e in g.events if e.what == "divided"]) == 1, "divided"]
+    story_tick of [st, g]
+    want is ""
+    if q[1] != "":
+        want is f"{name} {q[1]}"
+    assert of [st.sister == want, f"she did {q[0]}: '{st.sister}'"]
+    # and the next one begins with nothing
+    assert of [st.did.saved + st.did.gifts + st.did.bites + st.did.grazers == 0, "her sister has done nothing yet"]
+g is with_a_daughter of 1
+st is a_story of g
+happens of [st, g, [["ate_grazer", g.kin[0].id, g.kin[0].id, GRAZER]], [[g.kin[0].id, "hunts"]]]
+g.me.bar is 80.0
+g.me.divide is 1
+game_tick of g
+story_tick of [st, g]
+assert of [ends_with of [st.sister, "caught a grazer once. She had watched you."], f"with whom she has it from ('{st.sister}')"]
+
+# Somebody divides four times, and never reads the same line twice about the daughters.
+define cards_of(learned, grazers, sisters) as:
+    local r is blank_record of null
+    r.learned is [h.id for h in GUIDE]
+    app is new_app of [6, r, load_minds of null]
+    app_resize of [1024, 640]
+    if learned == 1:
+        app.line.had is [20.0, 20.0, 20.0]
+        app.line.took is [19.0, 1.0, 16.0]
+    app_start of [app, "you"]
+    run of 5
+    local lines is []
+    for water in range of BOSS_WATER:
+        local g is app.game
+        app.tally.grazers is app.tally.grazers + grazers
+        app.story.did.gifts is sisters * (water + 1)
+        g.hunters is []
+        g.calm is 100000
+        g.me.bar is 80.0
+        g.me.divide is 1
+        for i in range of (PART_AFTER + 2):
+            app.idle is 0
+            app_tick of app
+        assert of [app.screen == "part", f"the cards are up in water {g.water + 1}"]
+        local text is all_words of null
+        append of [lines, app.card]
+        if app.card != "":
+            assert of [contains of [text, split_first of app.card], f"'{app.card}' stands on them ('{text}')"]
+        app.since is UNREAD
+        app_press of [app, "part0"]
+    return lines
+# (a long line is broken where the window ends)
+define split_first(text) as:
+    local words is split of [text, " "]
+    return join of [words[0:(min of [4, len of words])], " "]
+for learned in [0, 1]:
+    for grazers in [0, 3]:
+        for sisters in [0, 1]:
+            lines is cards_of of [learned, grazers, sisters]
+            said is [l for l in lines if l != ""]
+            for i in range of (len of said):
+                assert of [not (list_contains of [said[i + 1:], said[i]]), f"never the same line twice: {lines}"]
+            # as many as there is something new to tell
+            want is 1
+            if grazers > 0 or sisters > 0:
+                want is BOSS_WATER
+            assert of [(len of said) >= want and lines[0] != "", f"with {[learned, grazers, sisters]}: {lines}"]
+            assert of [(starts_with of [lines[0], "Your daughters do as you do: they"]) == (learned == 1), f"what they have learned comes first ({lines[0]})"]
+# How you divided is on the cards, and it is so: after a choice your part is as they say
+# and hers is one less.
+for q in [["single", "Grow one part. It is yours alone.", 1], ["cards", "You were full: the part you pick grows double", 2], ["dared", "You divided in the jaws of a hunter: the part you pick grows double", 2]]:
+    app is moment of [q[0], 1024, 640, blank_record of null]
+    if app.screen != "part":
+        run of PART_AFTER
+    text is all_words of null
+    assert of [app.screen == "part" and (contains of [text, q[1]]), f"{q[0]}: '{text}'"]
+    for other in ["It is yours alone.", "You were full", "in the jaws of a hunter"]:
+        assert of [(contains of [q[1], other]) or not (contains of [text, other]), f"{q[0]}: and nothing else ('{text}')"]
+    part is app.game.offer[0]
+    app.since is UNREAD
+    app_press of [app, "part0"]
+    assert of [app.game.me.parts[part] == q[2] and app.game.kin[0].parts[part] == q[2] - 1, f"{q[0]}: yours is {app.game.me.parts[part]}, and hers {app.game.kin[0].parts[part]}"]
+print of "  the cards: ok"
+
+# ---- how it ends -------------------------------------------------------
+# Your last bite is told at once, over an empty bar, and nobody gives you advice then.
+for q in [["snapper", "A snapper ate "], ["eel", "An eel ate "], ["leviathan", "The leviathan ate "], ["hunger", " starved."]]:
+    app is new_app of [5, blank_record of null, load_minds of null]
+    app_resize of [1024, 640]
+    app_start of [app, "you"]
+    run of 40
+    app.guide.now is "swim"
+    app.guide.need is 1000
+    assert of [contains of [all_words of null, "Swim"], "before that somebody helps you"]
+    app.game.kin is []
+    app.game.cells is [app.game.me]
+    app.game.me.bar is 0.0
+    app.game.me.cause is q[0]
+    for i in range of 3:
+        app_tick of app
+    app.guide.now is "swim"
+    text is all_words of null
+    assert of [app.screen == "play" and app.game.over == 1 and app.story.head_t > 0 and app.story.head == f"{end_line of [app.story, app.game]}.", f"{q[0]}: '{app.story.head}'"]
+    assert of [(contains of [app.story.head, q[1]]) and (contains of [text, split_first of app.story.head]) and not (contains of [text, "Swim"]), f"{q[0]}: '{text}'"]
+    left is [o.a for o in (draw_ops of null) if o.op == "rrect" and o.a[1] > 560 and o.a[3] > (px of 6) and ((o.a[5] == INK_TEAL[0] and o.a[6] == INK_TEAL[1]) or (o.a[5] == INK_RED[0] and o.a[6] == INK_RED[1])) and o.a[8] > 200]
+    assert of [(len of left) == 0, f"{q[0]}: the bar is empty ({left})"]
+    ticks is 0
+    loop while app.screen == "play" and ticks < 1000:
+        ticks is ticks + 1
+        app_tick of app
+    assert of [app.screen == "end" and ticks > 90 and (contains of [all_words of null, end_line of [app.story, app.game]]), f"{q[0]}: {ticks} pictures later comes the card"]
+# A bite may leave her so little that she starves a moment later. Then it was the bite
+# that killed her, and that is what she is told, with the lesson of who bit her. Nobody
+# else's bites count, nor one of long ago, nor one of the cell that she was before.
+BITERS is {"eel": "An eel", "snapper": "A snapper", "leviathan": "The leviathan"}
+for q in [["hers", 100, 1], ["hers", 290, 1], ["hers", 400, 0], ["her daughter's", 100, 0], ["before", 100, 0], ["none", 100, 0]]:
+    for kind in [EEL, SNAPPER, LEVIATHAN]:
+        g is with_a_daughter of BOSS_WATER
+        st is a_story of g
+        bitten is g.me.id
+        if q[0] == "her daughter's":
+            bitten is g.kin[0].id
+        if q[0] != "none":
+            happens of [st, g, [["bitten", bitten, 9, kind]], []]
+        if q[0] == "before":
+            g.cause is KIND_NAMES[kind]
+            g.events is []
+            e is tell of [g, "became_kin", g.me.px, g.me.py, g.kin[0].id]
+            e.lost is -1
+            story_tick of [st, g]
+        g.tick is g.tick + q[1]
+        g.cause is "hunger"
+        name is st.line[(len of st.line) - 1]
+        ended is end_line of [st, g]
+        want is f"{name} starved"
+        lesson is LESSONS["hunger"]
+        if q[2] == 1:
+            want is f"{BITERS[KIND_NAMES[kind]]} bit {name} to death"
+            lesson is LESSONS[KIND_NAMES[kind]]
+        assert of [ended == want and (lesson_text of [st, g]) == lesson, f"bitten: {q[0]}, {q[1]} ticks ago: '{ended}', '{lesson_text of [st, g]}'"]
+# and in the program: a bite, and nothing to eat
+app is moment of ["start", 1024, 640, won]
+app.game.kin is []
+app.game.cells is [app.game.me]
+app.game.hunters is []
+app.game.me.bar is (bite_price of [app.game, app.game.me, BITE_COST, 1.0]) + 0.5
+biter is hunter_at of [app.game, SNAPPER, 2.5, 0.0, PI, CHASE]
+biter.small is 0
+biter.prey is app.game.me
+open_mouth of [app.game, biter, biter.spec.windup, biter.spec.lock]
+ticks is 0
+loop while app.game.over == 0 and ticks < 2000:
+    app.idle is 0
+    if app.story.bit_t == app.game.tick:
+        # it is full, and looks for nobody else
+        app.game.hunters is []
+    for p in app.game.plants:
+        p.active is 0
+    app.game.meat is []
+    app.game.grazers is []
+    app_tick of app
+    ticks is ticks + 1
+after is app.game.tick - app.story.bit_t
+assert of [app.game.over == 1 and app.game.cause == "hunger" and after > 5 and app.story.head == f"A snapper bit {app.story.line[0]} to death.", f"{after} ticks after the bite: '{app.story.head}', by the rules {app.game.cause}"]
+# While you only watch, nothing is said as if it had befallen you.
+for swims in ["you", "brain"]:
+    app is new_app of [5, blank_record of null, load_minds of null]
+    app_start of [app, swims]
+    assert of [app.story.mine == (swims == "you"), f"{swims} swims: the story is told as yours: {app.story.mine}"]
+for q in [["became_kin", 0], ["beaten", 0], ["won", 0], ["ring_back", 0], ["stung", 1], ["saved", 0], ["kin_born", 0]]:
+    for yours in [true, false]:
+        g is with_a_daughter of BOSS_WATER
+        st is new_story of [3, "", yours]
+        story_tick of [st, g]
+        st.saved is -1
+        g.tick is g.tick + 2 * DEED_EVERY
+        g.events is []
+        g.cause is "eel"
+        if q[0] == "saved":
+            happens of [st, g, [["tail_bitten", 9, g.kin[0].id, EEL, 1]], []]
+        else:
+            if q[0] == "won":
+                g.won is 1
+            e is tell of [g, q[0], g.me.px, g.me.py, g.me.id]
+            e.lost is JAW
+            story_tick of [st, g]
+        said is f"{st.head} {st.news} {st.family}"
+        assert of [(len of said) > 10 and (contains of [str_lower of said, "you"]) == yours, f"{q[0]}, and it is you who swims: {yours}: '{said}'"]
+# The hunters you ate are counted, the small ones that you had outgrown long ago with
+# them, and grazers are not. Nor is what your daughter ate.
+for q in [[[], "no hunters"], [[["killed", SNAPPER]], "1 hunter"], [[["killed", SNAPPER], ["swallowed", EEL], ["ate_grazer", LANCER], ["ate_grazer", GRAZER], ["ate_plant", 0]], "3 hunters"]]:
+    app is moment of ["lost", 1024, 640, blank_record of null]
+    app.tally is new_tally of null
+    app.game.events is []
+    for what in q[0]:
+        for who in [app.game.me.id, 777]:
+            e is tell of [app.game, what[0], 0.0, 0.0, who]
+            e["who"] is who
+            e.kind is what[1]
+    tally_tick of [app.tally, app.game]
+    text is all_words of null
+    assert of [contains of [text, f"ate {q[1]}."], f"{q[0]}: '{text}'"]
+# The card of a run that is over, by how it went, in which pool, and what was open then.
+define ends(won, died, depth, deepest) as:
+    local r is blank_record of null
+    r.wins is 3
+    r.depth is depth
+    r.deepest is deepest
+    app is new_app of [5, r, load_minds of null]
+    app_resize of [1024, 640]
+    app_start of [app, "you"]
+    run of 5
+    local g is app.game
+    g.water is BOSS_WATER * won
+    g.me.parts is [0, 2, 0, 1, 2, 0, 0, 0]
+    if died == 1:
+        g.back is 300
+    g.won is won
+    g.cause is "eel"
+    g.over is 1
+    app.over is WIN_AFTER
+    app_tick of app
+    app_tick of app
+    assert of [app.screen == "end", "the end card is up"]
+    return all_words of null
+define is_there(id) as:
+    return (len of [r for r in _ui.hot if r.id == id]) == 1
+AT_ITS_BOTTOM is "waits at its bottom, as its leviathan. It comes faster and its tail stings."
+# [won, died on the way, pool, deepest open], what it says, and which pool each button dives into
+for q in [[1, 0, 0, 0, "Nobody died: you may dive two pools down, into pool 3.", 2], [1, 1, 0, 0, "Pool 2 is open to you.", 1], [1, 0, 3, 3, "into pool 6.", 5], [1, 1, 3, 4, "", 3], [1, 0, 3, 4, "Nobody died: you may dive two pools down, into pool 6.", 5], [0, 0, 3, 4, "", 3], [0, 0, 0, 4, "", 0], [0, 0, GENTLE_DEPTH, 4, "", GENTLE_DEPTH]]:
+    text is ends of [q[0], q[1], q[2], q[3]]
+    opens is q[4] != ""
+    assert of [(contains of [text, "open to you"]) or (contains of [text, "Nobody died"]) == opens, f"{q}: '{text}'"]
+    assert of [(contains of [text, q[4]]) and (contains of [text, AT_ITS_BOTTOM]) == opens, f"{q}: '{text}'"]
+    again is label_of of "again"
+    if opens:
+        assert of [again == f"Dive into pool {q[5] + 1}", f"{q}: the button says '{again}'"]
+    else:
+        assert of [again == "Swim again", f"{q}: the button says '{again}'"]
+    # whoever has lost in a deeper pool may go up one, and nobody is sent above the first
+    assert of [(is_there of "higher") == (q[0] == 0 and q[2] > 0), f"{q}: there is a way up"]
+    if is_there of "higher":
+        assert of [(label_of of "higher") == f"Go up to pool {q[2]}", f"{q}: and it says where to ('{label_of of "higher"}')"]
+        app.since is UNREAD
+        click of "higher"
+        assert of [app.screen == "play" and app.who == "you" and app.game.depth == q[2] - 1 and app.record.depth == q[2] - 1 and app.record.deepest == q[3], f"{q}: up to pool {app.game.depth + 1}"]
+        ends of [q[0], q[1], q[2], q[3]]
+    # and whoever wins where the next pool was open before goes on down with one key
+    assert of [(is_there of "deeper") == (q[0] == 1 and not opens), f"{q}: there is a way on down"]
+    if is_there of "deeper":
+        assert of [(label_of of "deeper") == f"Dive into pool {q[2] + 2}", f"{q}: and it says where to ('{label_of of "deeper"}')"]
+        app.since is UNREAD
+        app_event of [app, {"type": "keydown", "key": "return"}]
+        assert of [app.screen == "play" and app.who == "you" and app.game.depth == q[2] + 1 and app.record.depth == q[2] + 1 and app.record.deepest == q[3], f"{q}: down to pool {app.game.depth + 1}"]
+        ends of [q[0], q[1], q[2], q[3]]
+    app.since is UNREAD
+    app_press of [app, "again"]
+    assert of [app.game.depth == q[5], f"{q}: again in pool {app.game.depth + 1}"]
+    if opens:
+        assert of [app.game.champion[FINS] == 2 and app.game.champion[JET] == 1 and app.story.champion != "", f"{q}: and there she is"]
+assert of [(waits_line of ["Una", [1, 1, 0, 0, 0, 0, 0, 1]]) == "Una waits at its bottom.", "whoever had nothing double only waits there"]
+# a brain that you watch goes nowhere
+app is moment of ["watch", 1024, 640, won]
+app.game.depth is 3
+app.game.over is 1
+app.game.cause is "eel"
+app.over is WIN_AFTER
+app_tick of app
+app_tick of app
+frame of null
+assert of [app.screen == "end" and (is_there of "watch") and not (is_there of "higher") and not (is_there of "gentle"), "whoever only watched may watch again"]
+print of "  how it ends: ok"
+
+# ---- the pool stands still, or goes slower -----------------------------
+# A bite holds the pool for a moment. What flies off goes on flying.
+app is moment of ["start", 1024, 640, won]
+clear_particles of null
+spawn_burst of ["glow_green", app.game.me.px, app.game.me.py, 12, 3.0, 60, 0.3]
+app.stop is 10
+was is [_ps.x[i] for i in range of PARTICLES if _ps.life[i] > 0]
+tick is app.game.tick
+for i in range of 5:
+    app_tick of app
+now is [_ps.x[i] for i in range of PARTICLES if _ps.life[i] > 0]
+assert of [app.game.tick == tick and (len of was) == 12 and (len of now) == 12, "the pool stands still"]
+assert of [(len of [i for i in range of 12 if (abs of (now[i] - was[i])) > 0.02]) > 8, f"and the sparks do not ({was}, {now})"]
+# After a pause the pool is slow for a moment. Whoever presses P again and again does
+# not play in slow motion for that.
+define slow_after(pictures) as:
+    app is moment of ["start", 1024, 640, won]
+    app.record.learned is [h.id for h in GUIDE]
+    app.guide.learned is app.record.learned
+    for i in range of 60:
+        tap of "p"
+        tap of "p"
+        local tick is app.game.tick
+        for k in range of pictures:
+            app.idle is 0
+            app_tick of app
+        if i > 0:
+            # (the first time it may be)
+            append of [went, app.game.tick - tick]
+        if app.game.over == 1 or app.screen != "play":
+            return null
+went is []
+slow_after of 12
+assert of [(len of went) > 20 and (sum of went) >= 0.9 * 12 * (len of went), f"P every twelfth picture: {sum of went} ticks in {12 * (len of went)} pictures"]
+went is []
+slow_after of (WAKES_AGAIN + WAKES + 40)
+assert of [(len of went) > 0 and went[0] < WAKES_AGAIN + WAKES + 40 - WAKES / 2, f"P now and then: {went}"]
+print of "  the pool stands still: ok"
+
+# ---- buttons -----------------------------------------------------------
+# One button is lit, whatever the mouse and the keys last pointed at: the one that ENTER
+# presses.
+for name in ["title", "pause", "cards", "lost", "beginner", "won"]:
+    app is moment of [name, 1024, 640, blank_record of null]
+    frame of null
+    there is [r for r in _ui.hot]
+    assert of [(len of there) >= 2, f"{name}: there is something to press"]
+    for a in there:
+        for b in there:
+            _ui.focus is a.id
+            _ui.mx is b.x + b.w / 2
+            _ui.my is b.y + b.h / 2
+            frame of null
+            glows is [[o.a[1] + o.a[3] / 2, o.a[2] + o.a[4] / 2] for o in (draw_ops of null) if o.op == "image" and o.a[0] == "glow_teal"]
+            lit is []
+            for r in _ui.hot:
+                for q in glows:
+                    if (abs of (q[0] - r.x - r.w / 2)) < 2.0 and (abs of (q[1] - r.y - r.h / 2)) < 2.0:
+                        append of [lit, r.id]
+            assert of [lit == [a.id], f"{name}: the keys are on {a.id} and the mouse on {b.id}: lit are {lit}"]
+# Behind the cards there is water, and nobody but who is on them.
+for q in [["cards", 3], ["lost", 1], ["won", 1]]:
+    app is moment of [q[0], 1024, 640, blank_record of null]
+    hunter_at of [app.game, EEL, 3.0, 2.0, 0.0, PATROL]
+    frame of null
+    names is [o.a[0] for o in (draw_ops of null) if o.op == "image"]
+    assert of [(len of [n for n in names if n == "me_body"]) == q[1] and (len of [n for n in names if starts_with of [n, "eel"]]) == 0 and (len of [n for n in names if n == "kin_body"]) == 0, f"{q[0]}: only who is on the cards ({names})"]
+print of "  buttons: ok"
+
+# ---- watching ----------------------------------------------------------
+# A brain that has not lived feels nothing, and that is what is written over it.
+app is moment of ["watch", 1024, 640, blank_record of null]
+app_press of [app, "mind0"]
+assert of [contains of [all_words of null, "The brain before its first life. It feels nothing yet, and swims straight on."], all_words of null]
+# What it wants and fears, and the sign of its daughter, lie under the words.
+app is moment of ["watch", 480, 720, blank_record of null]
+for q in [[0.0, -9.0], [6.0, -9.0], [-6.0, -9.0]]:
+    app.game.kin[0].px is wrap_coord of [app.game.me.px + q[0], WORLD_W]
+    app.game.kin[0].py is wrap_coord of [app.game.me.py + q[1], WORLD_H]
+    app.game.me.py is wrap_coord of [app.game.me.py, WORLD_H]
+    frame of null
+    ops is draw_ops of null
+    words is [i for i in range of (len of ops) if ops[i].op == "text" and (contains of [ops[i].a[2], "Your own line"])]
+    # (her other sign stands beside the bar)
+    under is [i for i in range of (len of ops) if ops[i].op == "image" and (list_contains of [["wish", "fear", "kin_body"], ops[i].a[0]]) and ops[i].a[2] < 360]
+    assert of [(len of words) == 1 and (len of under) > 3 and (max of under) < words[0], f"nothing is drawn over what is said of the brain ({words}, {under})"]
+app is moment of ["watch", 1024, 640, blank_record of null]
+app_press of [app, "mind0"]
+went is []
+for i in range of 300:
+    app.idle is 0
+    app_tick of app
+    if i > 60:
+        # (it may have begun with a turn)
+        append of [went, app.game.me.ang]
+assert of [app.game.me.thr > 0.5 and (max of went) - (min of went) < 0.01, f"it swims straight on (from {min of went} to {max of went})"]
+app_press of [app, "mind1"]
+text is all_words of null
+assert of [(contains of [text, f"The same brain after {pick_name of [app, 1]}."]) and (contains of [text, "green streaks draw it, red dots scare it"]) and not (contains of [text, "feels nothing"]), text]
+print of "  watching: ok"
+
+print of "All story tests passed"

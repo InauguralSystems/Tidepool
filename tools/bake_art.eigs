@@ -1,0 +1,1550 @@
+# lint: allow-file E003 -- names come from the two files loaded below
+# bake_art — paint every picture the game draws and save it as a PNG.
+#
+#     make art                                     # all of them
+#     eigenscript tools/bake_art.eigs snap title   # only names that start so
+#
+# Run it from the repository root. The pictures in assets/sprites/ are its
+# output: change a picture here, not there. Look at the result with
+# `make art-sheet`.
+#
+# A swimmer's body and its parts share one canvas, so the game draws them all
+# at the same place and turned by the same angle. Everything faces right.
+
+load_file of "gfx_png.eigs"
+load_file of "gfx_paint.eigs"
+# how big things are painted, and the names the game asks for
+load_file of "../src/sprites.eigs"
+load_file of "../src/creatures.eigs"
+
+TAU is 6.283185307179586
+PI is 3.141592653589793
+OUT is "assets/sprites"
+
+# ---- colours -----------------------------------------------------------
+ME is {"rim": [150, 255, 240], "dark": [8, 58, 70], "bright": [38, 164, 156], "nuc0": [52, 24, 120], "nuc1": [176, 120, 255], "solid": 0.84}
+KIN is {"rim": [186, 224, 255], "dark": [18, 44, 96], "bright": [70, 124, 206], "nuc0": [96, 30, 84], "nuc1": [255, 158, 214], "solid": 0.84}
+BONE is [255, 232, 188]
+
+define wide(w, h, r) as:
+    return canvas_new of [w, h, w * 0.5, h * 0.5, r]
+
+# colour from two stops across a shape, light falling from the upper right
+define shade(c, d, from_colour, to_colour, alpha, lo, hi) as:
+    local t is v_step of [lo, hi, add of [c.x, multiply of [c.y, -0.5]]]
+    lay_blend of [c, multiply of [cover of [c, d], alpha], from_colour, to_colour, t]
+
+define outline(c, d, inset, half, colour, alpha) as:
+    lay of [c, multiply of [cover of [c, d_shell of [add of [d, inset], half]], alpha], colour]
+
+# The skin of a hunter, which makes a body of a flat shape. Light falls on its
+# face from above: the rim is bright there and all but gone behind, where its back
+# curves away into the dark, and a gleam lies on its shoulder. `round_` is how
+# dark: a fin is thin, and light comes through it.
+define skin(c, d, k, strength, round_ is 0.62) as:
+    local face is v_step of [-0.9, 0.9, add of [c.x, multiply of [c.y, -0.5]]]
+    local back is multiply of [subtract of [1.0, face], v_step of [-0.62, 0.02, d]]
+    lay of [c, multiply of [multiply of [cover of [c, d], back], round_], [v * 0.42 for v in k.dark]]
+    local shoulder is v_step of [0.30, 0.95, subtract of [multiply of [c.x, 0.40], multiply of [c.y, 0.95]]]
+    lit of [c, multiply of [multiply of [halo of [v_abs of (add of [d, 0.19]), 0.11], shoulder], 0.55], k.rim]
+    local half is add of [multiply of [face, 0.034], 0.012]
+    local shell is subtract of [v_abs of (add of [d, 0.03]), half]
+    lay of [c, multiply of [multiply of [cover of [c, shell], add of [multiply of [face, 0.68], 0.32]], strength], k.rim]
+
+define glow(c, d, reach, alpha, colour) as:
+    lay of [c, multiply of [halo of [d, reach], alpha], colour]
+
+# only where another shape is not
+define outside(c, amount, d) as:
+    return multiply of [amount, subtract of [1.0, cover of [c, d]]]
+
+# The same canvas folded along its middle: a shape drawn below it shows above
+# too. With a bend, lines across it sweep back at both ends.
+define folded(c, bend) as:
+    return {"n": c.n, "r": c.r, "x": add of [c.x, multiply of [multiply of [c.y, c.y], bend]], "y": v_abs of c.y}
+
+# The same canvas folded n times around its middle: x runs outwards, and what
+# is drawn once shows in every slice.
+define around(c, n) as:
+    local out is {"n": c.n, "r": c.r, "x": buffer of c.n, "y": buffer of c.n}
+    for i in range of c.n:
+        local r is sqrt of (c.x[i] * c.x[i] + c.y[i] * c.y[i])
+        local a is (atan2 of [c.y[i], c.x[i]]) * n / TAU
+        a is (a - (floor of a) - 0.5) * TAU / n
+        out.x[i] is r * (cos of a)
+        out.y[i] is r * (sin of a)
+    return out
+
+# a limb through several points, thinner towards its end
+define strand(c, pts, thick, thin) as:
+    local d is null
+    local n is (len of pts) - 1
+    local step is (thin - thick) / n
+    for i in range of n:
+        local piece is d_limb of [c, pts[i][0], pts[i][1], thick + step * i, pts[i + 1][0], pts[i + 1][1], thick + step * (i + 1)]
+        if d == null:
+            d is piece
+        else:
+            d is d_join of [d, piece]
+    return d
+
+# ---- the swimmer -------------------------------------------------------
+SWIM_R is SWIM_BAKED
+define swimmer() as:
+    local w is 2 * (floor of (SWIM_R * 1.95))
+    return wide of [w, w, SWIM_R]
+define hull(c) as:
+    return d_melt of [d_oval of [c, 0.10, 0.0, 1.0, 0.84, 0.0], d_limb of [c, -0.45, 0.0, 0.50, -2.4, 0.0, 0.20], 0.50]
+
+ORGANS is [[0.50, 0.30, 0.14, 0.11, 0.5, [150, 50, 30], [255, 150, 90]], [0.62, -0.06, 0.11, 0.08, -0.6, [160, 110, 20], [255, 224, 120]], [-0.42, 0.24, 0.13, 0.08, 0.9, [30, 90, 60], [140, 246, 170]], [0.14, 0.45, 0.15, 0.09, -0.3, [140, 40, 70], [255, 130, 150]], [-0.50, -0.20, 0.09, 0.07, 0.2, [160, 110, 20], [255, 210, 110]], [0.36, -0.46, 0.09, 0.06, 0.2, [30, 90, 60], [120, 240, 170]], [-0.24, 0.46, 0.06, 0.05, 0.0, [150, 50, 30], [255, 170, 120]], [-0.72, 0.06, 0.05, 0.04, 0.0, [30, 90, 60], [170, 255, 200]]]
+
+define paint_body(k) as:
+    local c is swimmer of null
+    local d is hull of c
+    glow of [c, d, 0.70, 0.36, k.rim]
+    shade of [c, d, k.dark, k.bright, k.solid, -1.1, 1.1]
+    lit of [c, multiply of [multiply of [v_step of [-0.46, 0.0, d], cover of [c, d]], 0.55], k.rim]
+    lay_ball of [c, -0.02, -0.12, 0.35, 0.31, 0.3, k.nuc0, k.nuc1, 0.96]
+    lay_ball of [c, 0.03, -0.13, 0.12, 0.11, 0.0, k.nuc1, [244, 230, 255], 0.75]
+    for o in ORGANS:
+        lay_ball of [c, o[0], o[1], o[2], o[3], o[4], o[5], o[6], 0.92]
+    outline of [c, d, 0.045, 0.055, k.rim, 0.98]
+    outline of [c, d, 0.18, 0.016, k.rim, 0.42]
+    local gleam is d_cut of [d_oval of [c, 0.30, -0.42, 0.52, 0.20, 0.30], d_oval of [c, 0.26, -0.29, 0.60, 0.22, 0.30]]
+    lay of [c, multiply of [cover of [c, gleam], 0.42], [240, 255, 252]]
+    # the rear fades out where the tail takes over
+    wipe of [c, subtract of [1.0, v_step of [-1.50, -1.14, c.x]]]
+    return c
+
+# A cell that has just been bitten: her own outline in red, laid over her.
+define paint_hurt() as:
+    local c is swimmer of null
+    local d is hull of c
+    glow of [c, d, 0.70, 0.62, [255, 44, 26]]
+    lay_shape of [c, d, [236, 46, 30], 0.84]
+    outline of [c, d, 0.045, 0.080, [255, 168, 142], 1.0]
+    wipe of [c, subtract of [1.0, v_step of [-1.50, -1.14, c.x]]]
+    return c
+
+# half as wide as a tail is, s radii of the body along it
+TAIL_WHOLE is TAIL_LONG[0] + TAIL_LONG[1] + TAIL_LONG[2]
+define tail_half(s) as:
+    return 0.39 * (pow of [max of [0.0, 1.0 - s / TAIL_WHOLE], 1.2]) + 0.022
+
+# what floats in a tail: how far along, how far off its middle, how big
+TAIL_DOTS is [[0.50, 0.10, 0.060, 0], [0.86, -0.12, 0.045, 1], [1.12, 0.06, 0.035, 2], [1.62, -0.05, 0.050, 2], [2.02, 0.07, 0.034, 0], [2.40, -0.02, 0.040, 1], [3.02, 0.02, 0.030, 2], [3.50, -0.01, 0.024, 1]]
+DOT_COLOURS is [[[150, 50, 30], [255, 150, 90]], [[160, 110, 20], [255, 224, 120]], [[30, 90, 60], [140, 246, 170]]]
+
+# A canvas for something long that is bent by so much along a piece of a circle.
+# Its near end is on the right and the straight line from end to end lies across
+# the middle of the picture. `edge` is how much room it needs around that piece.
+# For every pixel: s how far along it is, q how far to the side. Not for more
+# than half a circle, which is wider than its ends are apart.
+define bent(long, bend, edge, r) as:
+    local chord is bent_chord of [long, bend]
+    local rho is 0.0
+    local rise is 0.0
+    if bend != 0.0:
+        rho is long / bend
+        rise is rho * (1.0 - (cos of (bend * 0.5)))
+    # past its ends: what runs on, and half as wide as it is if they slant
+    local w is 2 * (ceil of ((chord * 0.5 + 0.34 + edge * 0.5 * (sin of (0.5 * (abs of bend)))) * r))
+    local h is 2 * (ceil of (((abs of rise) + edge) * r))
+    local c is wide of [w, h, r]
+    c["s"] is buffer of c.n
+    c["q"] is buffer of c.n
+    local ends is (bent_chord of [long, bend]) * 0.5
+    local down is rho * (cos of (bend * 0.5))
+    for i in range of c.n:
+        local x is c.x[i]
+        local y is c.y[i]
+        local s is ends - x
+        local q is y
+        if bend != 0.0:
+            local vy is y + down
+            local far is sqrt of (x * x + vy * vy)
+            local side is 1.0
+            if rho > 0.0:
+                side is -1.0
+            q is 0.0 - rho - side * far
+            local a is (atan2 of [0.0 - side * x, side * vy]) - PI
+            if a < 0.0 - PI:
+                a is a + TAU
+            s is (a / bend + 0.5) * long
+        c.s[i] is s
+        c.q[i] is q
+    return c
+
+# the skin of something long: a line along both edges, thinner where it is thin
+define long_skin(c, d, half, most, shows, colour) as:
+    local skin is v_min of [multiply of [half, 0.34], multiply of [v_one of c, most]]
+    lay of [c, multiply of [multiply of [cover of [c, subtract of [v_abs of (add of [d, skin]), skin]], 0.98], shows], colour]
+
+# One section of a swimmer's tail (draw_tail in creatures.eigs puts them
+# together). It runs on a little past both ends, under or over its neighbour, so
+# that no seam shows.
+define paint_tail(k, part, bend) as:
+    local long is TAIL_LONG[part]
+    local before is [0.0, TAIL_LONG[0], TAIL_LONG[0] + TAIL_LONG[1]][part]
+    local c is bent of [long, bend, (tail_half of before) + 0.46, SWIM_R]
+    local half is buffer of c.n
+    for i in range of c.n:
+        half[i] is tail_half of (max of [0.0, before + c.s[i]])
+    local off is v_abs of c.q
+    local d is subtract of [off, half]
+    if part == 2:
+        # a round tip
+        d is v_max of [d, add of [c.s, 0.0 - long]]
+    local near is v_step of [-0.20, -0.14, c.s]
+    local lights is v_step of [-0.12, 0.02, c.s]
+    local ends is v_one of c
+    if part == 0:
+        lights is v_step of [0.05, 0.55, c.s]
+    if part < 2:
+        ends is subtract of [1.0, v_step of [long - 0.12, long + 0.02, c.s]]
+    local shows is multiply of [near, ends]
+    lay of [c, multiply of [multiply of [multiply of [halo of [d, 0.40], 0.34], lights], ends], k.rim]
+    local across is divide of [off, half]
+    lay_blend of [c, multiply of [multiply of [cover of [c, d], 0.95], shows], k.dark, k.bright, v_01 of (add of [multiply of [multiply of [across, across], 0.62], 0.26])]
+    # a thread of light down its middle
+    lay of [c, multiply of [multiply of [multiply of [halo of [off, 0.13], 0.26], cover of [c, d]], shows], k.rim]
+    # what floats in it lies along it: distances are along and across
+    c.x is c.s
+    c.y is c.q
+    for o in TAIL_DOTS:
+        if o[0] > before and o[0] < before + long:
+            lay_ball of [c, o[0] - before, o[1], o[2], o[2], 0.0, DOT_COLOURS[o[3]][0], DOT_COLOURS[o[3]][1], 0.9]
+    long_skin of [c, d, half, 0.052, shows, k.rim]
+    return c
+
+# The tail of a hunter, from under its body on the right to its soft spot, with
+# `bands` across it (null for none).
+define paint_stalk(k, family, bend, bands) as:
+    local stalk is STALKS[family]
+    local long is stalk[3]
+    local c is bent of [long, bend, stalk[1] + 0.30, HUNT_R]
+    local half is buffer of c.n
+    for i in range of c.n:
+        local t is max of [0.0, min of [1.0, c.s[i] / long]]
+        half[i] is stalk[2] + (stalk[1] - stalk[2]) * (pow of [1.0 - t, 1.3])
+    local off is v_abs of c.q
+    local d is subtract of [off, half]
+    local shows is multiply of [v_step of [-0.16, -0.10, c.s], subtract of [1.0, v_step of [long + 0.02, long + 0.10, c.s]]]
+    lay of [c, multiply of [multiply of [halo of [d, 0.30], 0.30], multiply of [shows, v_step of [0.0, 0.3, c.s]]], k.glow]
+    local across is divide of [off, half]
+    # it comes out of the dark behind the body, and its soft spot lights its end
+    local lies is add of [multiply of [c.s, -0.55 / long], 0.88]
+    lay_blend of [c, multiply of [multiply of [cover of [c, d], 0.97], shows], k.bright, k.dark, v_01 of (add of [multiply of [multiply of [across, across], 0.45], lies])]
+    if bands != null:
+        local n is max of [2, round of (long / 0.30)]
+        for q in range of n:
+            local at_ is long * (q + 0.35) / n
+            lay of [c, multiply of [multiply of [multiply of [halo of [v_abs of (add of [c.s, 0.0 - at_]), 0.16], 0.62], cover of [c, add of [d, 0.05]]], shows], bands]
+    long_skin of [c, d, half, 0.026, multiply of [shows, 0.42], k.rim]
+    return c
+
+# fins beat: spread 0 swept back .. 1 wide
+define paint_fins(k, spread) as:
+    local c is swimmer of null
+    local under is subtract of [1.0, cover of [c, add of [hull of c, 0.10]]]
+    for s in [-1.0, 1.0]:
+        local ax is -0.40 - 0.16 * (1.0 - spread)
+        local tipx is -0.62 - 0.34 * (1.0 - spread)
+        local tipy is (1.14 + 0.36 * spread) * s
+        local d is d_melt of [d_limb of [c, 0.10, 0.62 * s, 0.19, ax, 1.04 * s, 0.22], d_limb of [c, ax, 1.04 * s, 0.22, tipx, tipy, 0.02], 0.24]
+        lay of [c, multiply of [multiply of [halo of [d, 0.32], 0.30], under], k.rim]
+        lay of [c, multiply of [multiply of [cover of [c, d], 0.66], under], k.bright]
+        for q in range of 3:
+            lay of [c, multiply of [multiply of [cover of [c, d_limb of [c, 0.0, 0.66 * s, 0.016, ax + 0.10 - q * 0.13, (1.18 - q * 0.05) * s, 0.012]], 0.5], under], k.rim]
+        lay of [c, multiply of [multiply of [cover of [c, d_shell of [add of [d, 0.035], 0.045]], 0.97], under], k.rim]
+    return c
+
+define paint_spikes() as:
+    local c is swimmer of null
+    for s in [-1.0, 1.0]:
+        for p in [[0.62, 0.70, 0.75], [0.20, 0.86, 1.25], [-0.26, 0.78, 1.75]]:
+            local ca is cos of p[2]
+            local sa is sin of p[2]
+            local x0 is p[0] - ca * 0.10
+            local y0 is (p[1] - sa * 0.10) * s
+            local x1 is p[0] + ca * 0.48
+            local y1 is (p[1] + sa * 0.48) * s
+            lay_shape of [c, d_limb of [c, x0, y0, 0.15, x1, y1, 0.03], [16, 74, 92], 1.0]
+            lay_shape of [c, d_limb of [c, x0, y0, 0.095, x1, y1, 0.0], [226, 255, 248], 1.0]
+    return c
+
+define paint_jaw(open) as:
+    local c is swimmer of null
+    for s in [-1.0, 1.0]:
+        local a is 0.12 + 0.60 * open
+        local hx is 0.86
+        local hy is 0.32 * s
+        local ex is hx + 0.46 * (cos of a)
+        local ey is hy + 0.46 * (sin of a) * s
+        local tx is ex + 0.32 * (cos of (a - 1.1))
+        local ty is ey + 0.32 * (sin of (a - 1.1)) * s
+        local d is d_melt of [d_limb of [c, hx - 0.08, hy, 0.14, ex, ey, 0.11], d_limb of [c, ex, ey, 0.11, tx, ty, 0.015], 0.05]
+        lay_shape of [c, add of [d, -0.035], [14, 66, 82], 0.95]
+        lay_shape of [c, d, [128, 214, 208], 1.0]
+        lay_shape of [c, add of [d, 0.055], [234, 255, 248], 0.95]
+    return c
+
+define paint_eyes(shut) as:
+    local c is swimmer of null
+    for s in [-1.0, 1.0]:
+        if shut == 1:
+            lay_shape of [c, d_limb of [c, 0.50, 0.38 * s, 0.045, 0.76, 0.46 * s, 0.045], [10, 40, 50], 0.95]
+        else:
+            lay_shape of [c, d_disc of [c, 0.62, 0.42 * s, 0.245], [14, 52, 62], 0.95]
+            lay_shape of [c, d_disc of [c, 0.63, 0.42 * s, 0.195], [250, 255, 252], 1.0]
+            lay_shape of [c, d_disc of [c, 0.71, 0.41 * s, 0.105], [10, 22, 34], 1.0]
+            lay_shape of [c, d_disc of [c, 0.75, 0.41 * s - 0.05, 0.038], [255, 255, 255], 1.0]
+    return c
+
+define paint_jet() as:
+    local c is swimmer of null
+    for s in [-1.0, 1.0]:
+        local d is d_melt of [d_limb of [c, -0.42, 0.46 * s, 0.20, -0.98, 0.64 * s, 0.14], d_disc of [c, -1.02, 0.65 * s, 0.17], 0.08]
+        lay_shape of [c, add of [d, -0.035], [22, 56, 100], 0.95]
+        lay_shape of [c, d, [104, 184, 255], 0.97]
+        lay_shape of [c, d_disc of [c, -1.08, 0.66 * s, 0.10], [10, 30, 60], 1.0]
+        lay_shape of [c, d_limb of [c, -0.46, 0.40 * s, 0.05, -0.88, 0.55 * s, 0.03], [226, 244, 255], 0.75]
+    return c
+
+define paint_filter() as:
+    local c is swimmer of null
+    for q in range of 9:
+        local a is (q - 4) * 0.23
+        local x0 is 0.10 + 0.98 * (cos of a)
+        local y0 is 0.84 * (sin of a)
+        lay_shape of [c, d_limb of [c, x0, y0, 0.055, x0 + 0.36 * (cos of (a * 1.25)), y0 + 0.40 * (sin of (a * 1.25)), 0.022], [176, 246, 150], 0.97]
+        lay_shape of [c, d_disc of [c, x0 + 0.38 * (cos of (a * 1.25)), y0 + 0.42 * (sin of (a * 1.25)), 0.058], [244, 255, 206], 1.0]
+    return c
+
+# a spring wound round the root of the tail; its far side shows in the gaps
+define paint_coil() as:
+    local c is swimmer of null
+    for q in range of 3:
+        local x is -0.76 - q * 0.25
+        local h is 0.45 - q * 0.045
+        local far is d_limb of [c, x - 0.06, 0.05 - h, 0.034, x - 0.19, h - 0.09, 0.034]
+        lay_shape of [c, add of [far, -0.022], [8, 44, 60], 0.8]
+        lay_shape of [c, far, [44, 128, 140], 0.95]
+    for q in range of 4:
+        local x is -0.76 - q * 0.25
+        local h is 0.45 - q * 0.045
+        local turn is d_limb of [c, x - 0.06, 0.0 - h, 0.044, x + 0.06, h, 0.044]
+        lay_shape of [c, add of [turn, -0.035], [8, 52, 68], 0.95]
+        lay_shape of [c, turn, [132, 226, 220], 1.0]
+        lay_shape of [c, d_limb of [c, x - 0.05, 0.0 - h, 0.018, x + 0.03, h * 0.5, 0.018], [246, 255, 252], 1.0]
+    return c
+
+# two sacs on the flanks, with drops falling from them
+define paint_poison() as:
+    local c is swimmer of null
+    local both is folded of [c, 0.0]
+    local sac is d_melt of [d_disc of [both, 0.57, 1.01, 0.18], d_disc of [both, 0.49, 0.80, 0.09], 0.16]
+    glow of [c, sac, 0.24, 0.50, [160, 100, 255]]
+    lay_shape of [c, add of [sac, -0.035], [40, 16, 80], 0.95]
+    lay_blend of [c, cover of [c, sac], [150, 84, 240], [206, 255, 246], v_step of [0.88, 1.12, both.y]]
+    lay_shape of [c, d_limb of [both, 0.48, 0.92, 0.028, 0.47, 1.02, 0.028], [246, 240, 255], 0.85]
+    for o in [[0.63, 1.31, 0.066], [0.72, 1.47, 0.044]]:
+        lay_shape of [c, d_disc of [both, o[0], o[1], o[2] + 0.03], [20, 60, 78], 0.9]
+        lay_shape of [c, d_disc of [both, o[0], o[1], o[2]], [206, 255, 246], 1.0]
+    return c
+
+# armour: bands of shell across the back from side to side, each with its front
+# edge lit and its rear edge dark; the nucleus shows between them
+define paint_hide() as:
+    local c is swimmer of null
+    local back is v_max of [add of [hull of c, 0.05], subtract of [-0.95, c.x]]
+    for x in [-0.60, -0.20, 0.20]:
+        local ahead is d_disc of [c, x - 1.0, 0.0, 1.0]
+        local band is v_max of [d_shell of [ahead, 0.11], back]
+        lay_shape of [c, add of [band, -0.035], [10, 40, 56], 0.95]
+        lay_blend of [c, cover of [c, band], [84, 150, 164], [180, 236, 236], v_step of [-0.11, 0.07, ahead]]
+    return c
+
+# ---- hunters -----------------------------------------------------------
+HUNT_R is HUNT_BAKED
+SNAP is {"rim": [255, 184, 96], "dark": [92, 32, 10], "bright": [222, 122, 36], "glow": [255, 120, 40], "wart0": [104, 38, 12], "wart1": [255, 178, 92]}
+ANGL is {"rim": [255, 158, 128], "dark": [58, 18, 40], "bright": [170, 54, 74], "glow": [255, 90, 70], "wart0": [66, 18, 36], "wart1": [236, 116, 116]}
+EEL is {"rim": [255, 206, 92], "dark": [88, 46, 4], "bright": [206, 138, 22], "glow": [255, 176, 40], "wart0": [96, 52, 8], "wart1": [255, 220, 120]}
+
+# The ring of n teeth round a mouth centred at mx, with radii rx and ry: thin
+# fangs, a long one after a short one, bent a little to one side. `size` is how
+# long they are and `half` half as thick as each at its root.
+define teeth(c, mx, rx, ry, gape, n, size is 1.0, half is 0.052) as:
+    for q in range of n:
+        local a is TAU * (q + 0.5) / n
+        local ca is cos of a
+        local sa is sin of a
+        local reach is (0.13 + (0.13 + 0.15 * (q % 2)) * gape) * size
+        local bend is 0.05 * (1.0 - 2.0 * (floor of (q / 2) % 2))
+        local bx is mx + ca * (rx + 0.015)
+        local by is sa * (ry + 0.015)
+        local tx is mx + (cos of (a + bend)) * (max of [0.04, rx - reach])
+        local ty is (sin of (a + bend)) * (max of [0.04, ry - reach])
+        # its middle a little off the straight line
+        local sx is (bx + tx) * 0.5 - sa * bend * reach
+        local sy is (by + ty) * 0.5 + ca * bend * reach
+        local fang is d_join of [d_limb of [c, bx, by, half, sx, sy, half * 0.66], d_limb of [c, sx, sy, half * 0.66, tx, ty, 0.004]]
+        lay_shape of [c, add of [fang, -0.022], [58, 16, 10], 0.75]
+        lay_blend of [c, cover of [c, fang], [226, 176, 124], [255, 246, 222], v_step of [0.0, reach * 0.8, d_disc of [c, bx, by, 0.0]]]
+
+# The lips and the throat of a mouth: dark, and darker further in. hot 1 when it
+# is about to bite: a light goes on deep inside. lips 0 .. 1 is how much of them
+# shows, and `depth` how far in from them the dark is full.
+define throat(c, mouth, hot, lips, depth is 0.42) as:
+    lay of [c, multiply of [cover of [c, add of [mouth, -0.09 * lips]], 0.95], [150, 40, 22]]
+    outline of [c, mouth, -0.05 * lips, 0.032, [255, 128, 74], 0.92 * lips]
+    local deep is v_step of [0.0 - depth, 0.02, mouth]
+    lay_blend of [c, cover of [c, mouth], [16, 4, 6], [104, 28, 16], deep]
+    if hot == 1:
+        local light is v_step of [-0.24, 0.0 - depth - 0.12, mouth]
+        lay_blend of [c, multiply of [multiply of [cover of [c, mouth], light], 0.96], [255, 96, 22], [255, 226, 120], light]
+
+# a round mouth: gape 0 shut .. 1 wide, with n teeth
+define maw(c, mx, rx, ry, gape, hot, n) as:
+    throat of [c, d_oval of [c, mx, 0.0, rx, ry, 0.0], hot, 1.0]
+    if gape > 0.05:
+        teeth of [c, mx, rx, ry, gape, n]
+
+# the mouth of one that only eats green now: small, round and shut
+define pout(c, x) as:
+    lay_shape of [c, d_oval of [c, x, 0.0, 0.12, 0.17, 0.0], [255, 150, 96], 0.9]
+    lay_shape of [c, d_oval of [c, x + 0.01, 0.0, 0.065, 0.105, 0.0], [36, 8, 8], 1.0]
+
+# two round flippers, for one that has laid down its weapons
+define flippers(c, x, y, colour, rim) as:
+    local both is folded of [c, 0.0]
+    local d is d_oval of [both, x, y, 0.34, 0.17, 0.75]
+    lay_shape of [c, d, colour, 0.95]
+    outline of [c, d, 0.03, 0.04, rim, 0.9]
+
+# eyelids halfway down over two round eyes
+define lids(c, x, y, r, skin) as:
+    local both is folded of [c, 0.0]
+    lay_shape of [c, v_max of [d_disc of [both, x, y, r + 0.03], add of [c.x, 0.0 - x - 0.03]], skin, 1.0]
+    lay_shape of [c, d_limb of [both, x + 0.03, y - r, 0.022, x + 0.03, y + r, 0.022], [30, 8, 10], 0.9]
+
+# worn out: the light round it dies down and its colours sink towards grey
+define dull(c) as:
+    wipe of [c, multiply of [subtract of [1.0, v_step of [0.30, 0.70, c.a]], 0.6]]
+    local grey is multiply of [add of [add of [c.red, c.green], c.blue], 0.29]
+    for q in ["red", "green", "blue"]:
+        c[q] is v_mix of [c[q], grey, 0.42]
+
+# the tongue falls out of a slack mouth and hangs down to one side
+define tongue(c, x) as:
+    local path is [[x, 0.0], [x + 0.24, 0.03], [x + 0.38, 0.13], [x + 0.44, 0.30]]
+    local limp is strand of [c, path, 0.09, 0.145]
+    lay_shape of [c, add of [limp, -0.035], [92, 40, 44], 0.9]
+    lay_shape of [c, limp, [208, 118, 122], 1.0]
+    lay_shape of [c, strand of [c, path, 0.022, 0.022], [150, 66, 76], 0.9]
+
+# Spent: the mouth hangs open, dark, with a few blunt stubs left in it, the
+# colours sink towards grey and the tongue is out.
+define spent(c, mx, rx, ry) as:
+    local mouth is d_oval of [c, mx, 0.0, rx, ry, 0.0]
+    lay_shape of [c, add of [mouth, -0.08], [186, 92, 66], 0.95]
+    lay_blend of [c, cover of [c, mouth], [20, 6, 8], [70, 24, 20], v_step of [-0.26, 0.02, mouth]]
+    for y in [-0.56, -0.06, 0.50]:
+        local x is mx - rx * (sqrt of (1.0 - y * y))
+        local stub is d_limb of [c, x, y * ry, 0.075, x + 0.08, y * ry, 0.055]
+        lay_shape of [c, v_max of [stub, add of [mouth, -0.02]], BONE, 1.0]
+    dull of c
+    tongue of [c, mx + 0.02]
+
+# Every hunter is painted by a function of how wide its mouth is, whether it is
+# about to bite, whether it is worn out, and whether you have outgrown it. An
+# outgrown one is mild: it has laid down its weapons, has flippers in place of
+# them, and a small shut mouth.
+define paint_snap(gape, hot, tired, mild is 0) as:
+    local w is 2 * (floor of (HUNT_R * 1.75))
+    local c is wide of [w, w, HUNT_R]
+    local k is SNAP
+    local body is d_oval of [c, 0.0, 0.0, 1.0, 0.94, 0.0]
+    local spines is 9 * (1 - mild)
+    if mild == 1:
+        flippers of [c, -0.10, 0.98, k.bright, k.rim]
+    for q in range of spines:
+        local a is 0.75 + (TAU - 1.5) * (q + 0.5) / spines
+        # a tired one lays its thorns back
+        local lean is 0.40 * tired * (sin of a)
+        local mid is a + lean * 0.5
+        local tip is a + lean
+        local long is 1.34 - 0.12 * tired
+        local tx is (cos of tip) * long
+        local ty is (sin of tip) * (long - 0.06)
+        lay_shape of [c, d_limb of [c, (cos of a) * 0.88, (sin of a) * 0.84, 0.14, tx, ty, 0.035], [170, 52, 24], 1.0]
+        lay_shape of [c, d_limb of [c, (cos of mid) * (1.08 - 0.04 * tired), (sin of mid) * (1.03 - 0.04 * tired), 0.06, tx, ty, 0.03], [255, 184, 118], 0.95]
+    glow of [c, body, 0.55, 0.36 - 0.22 * tired, k.glow]
+    shade of [c, body, k.dark, k.bright, 0.96, -1.1, 1.0]
+    lit of [c, multiply of [multiply of [v_step of [-0.36, 0.0, body], cover of [c, body]], 0.42], [255, 150, 60]]
+    for o in [[-0.52, -0.42, 0.15], [-0.62, 0.22, 0.12], [-0.22, 0.62, 0.13], [-0.14, -0.70, 0.10], [-0.80, -0.08, 0.08], [-0.40, 0.42, 0.07], [0.26, -0.80, 0.07], [0.22, 0.80, 0.08]]:
+        lay_ball of [c, o[0], o[1], o[2], o[2], 0.0, k.wart0, k.wart1, 0.78]
+    skin of [c, body, k, 0.92]
+    if tired == 1:
+        spent of [c, 0.42, 0.19, 0.46]
+    elif mild == 1:
+        pout of [c, 0.74]
+    else:
+        maw of [c, 0.34 + 0.08 * gape, 0.10 + 0.46 * gape, 0.44 + 0.26 * gape, gape, hot, 15]
+    return c
+
+# the angler: a dark lurker whose lure looks like food
+define paint_angl(gape, hot, tired, mild is 0) as:
+    local w is 2 * (floor of (HUNT_R * 1.85))
+    local c is wide of [w, w, HUNT_R]
+    local k is ANGL
+    local body is d_melt of [d_oval of [c, 0.0, 0.0, 1.0, 1.0, 0.0], d_limb of [c, -0.7, 0.0, 0.42, -1.16, 0.0, 0.20], 0.35]
+    if mild == 1:
+        flippers of [c, -0.24, 0.98, k.bright, k.rim]
+    for s in [-1.0, 1.0]:
+        for q in range of (3 * (1 - mild)):
+            lay_shape of [c, d_limb of [c, -0.35 - q * 0.22, (0.84 - q * 0.14) * s, 0.09, -0.75 - q * 0.26 - 0.10 * tired, (1.34 - q * 0.20 - 0.36 * tired) * s, 0.02], [150, 40, 60], 0.95]
+    glow of [c, body, 0.45, 0.26, k.glow]
+    shade of [c, body, k.dark, k.bright, 0.96, -1.2, 1.1]
+    lit of [c, multiply of [multiply of [v_step of [-0.36, 0.0, body], cover of [c, body]], 0.36], [255, 110, 90]]
+    for o in [[-0.50, -0.46, 0.14], [-0.66, 0.26, 0.11], [-0.24, 0.66, 0.12], [-0.12, -0.74, 0.09], [-0.86, -0.06, 0.08]]:
+        lay_ball of [c, o[0], o[1], o[2], o[2], 0.0, k.wart0, k.wart1, 0.72]
+    skin of [c, body, k, 0.85]
+    if mild == 1:
+        pout of [c, 0.76]
+        return c
+    if tired == 0:
+        maw of [c, 0.40 + 0.08 * gape, 0.12 + 0.46 * gape, 0.56 + 0.26 * gape, gape, hot, 17]
+    # small pale eyes
+    for s in [-1.0, 1.0]:
+        lay_shape of [c, d_disc of [c, 0.06, 0.66 * s, 0.14], [255, 240, 200], 1.0]
+        lay_shape of [c, d_disc of [c, 0.10, 0.66 * s, 0.06], [30, 6, 14], 1.0]
+    # the rod
+    lay_shape of [c, d_limb of [c, 0.0, -0.05, 0.05, 0.62 - 0.44 * tired, -0.10 - 0.24 * tired, 0.035], [255, 170, 140], 0.9]
+    if tired == 1:
+        lids of [c, 0.06, 0.66, 0.14, [120, 40, 56]]
+        spent of [c, 0.52, 0.19, 0.50]
+    return c
+
+# the eel: a long wedge of a head that fades out where its striped tail begins
+define paint_eel(gape, hot, tired, mild is 0) as:
+    local w is 2 * (floor of (HUNT_R * 1.75))
+    local c is wide of [w, w, HUNT_R]
+    local k is EEL
+    local body is d_melt of [d_oval of [c, 0.18, 0.0, 0.95, 0.72, 0.0], d_limb of [c, -0.4, 0.0, 0.55, -2.4, 0.0, 0.40], 0.40]
+    if mild == 1:
+        flippers of [c, -0.16, 0.76, k.bright, k.rim]
+    else:
+        for s in [-1.0, 1.0]:
+            lay_shape of [c, d_limb of [c, -0.10, 0.60 * s, 0.12, -0.66 - 0.20 * tired, (1.10 - 0.26 * tired) * s, 0.03], [236, 150, 40], 0.95]
+    glow of [c, body, 0.50, 0.30, k.glow]
+    shade of [c, body, k.dark, k.bright, 0.96, -1.2, 1.1]
+    # its bands go on along the tail at the same distance
+    for q in range of 2:
+        lay of [c, multiply of [multiply of [cover of [c, d_oval of [c, -0.31 - q * 0.30, 0.0, 0.08, 0.70, 0.0]], cover of [c, add of [body, 0.10]]], 0.55], [70, 30, 2]]
+    lit of [c, multiply of [multiply of [v_step of [-0.34, 0.0, body], cover of [c, body]], 0.40], [255, 190, 70]]
+    skin of [c, body, k, 0.95]
+    wipe of [c, subtract of [1.0, v_step of [-1.06, -0.80, c.x]]]
+    if mild == 1:
+        pout of [c, 0.90]
+        return c
+    if tired == 0:
+        maw of [c, 0.62 + 0.06 * gape, 0.10 + 0.40 * gape, 0.34 + 0.24 * gape, gape, hot, 13]
+    for s in [-1.0, 1.0]:
+        lay_shape of [c, d_oval of [c, 0.10, 0.44 * s, 0.17, 0.12, 0.35 * s], [255, 250, 210], 1.0]
+        lay_shape of [c, d_disc of [c, 0.16, 0.44 * s, 0.065], [40, 14, 0], 1.0]
+    if tired == 1:
+        lids of [c, 0.10, 0.44, 0.17, [150, 96, 20]]
+        spent of [c, 0.68, 0.17, 0.36]
+    return c
+
+# flesh: a glow round it, light from one side, a lit skin; `edge` is how strong
+# its rim is
+define flesh(c, d, k, alpha, shine, edge is 0.95, round_ is 0.62) as:
+    glow of [c, d, 0.50, 0.32, k.glow]
+    shade of [c, d, k.dark, k.bright, alpha, -1.2, 1.0]
+    lit of [c, multiply of [multiply of [v_step of [-0.30, 0.0, d], cover of [c, d]], shine], k.glow]
+    skin of [c, d, k, edge, round_]
+
+# two narrow eyes that slant down to the nose
+define glare(c, x, y, colour) as:
+    local both is folded of [c, 0.0]
+    lay_shape of [c, d_oval of [both, x, y, 0.13, 0.07, -0.42], colour, 1.0]
+    lay_shape of [c, d_oval of [both, x + 0.03, y - 0.01, 0.03, 0.06, -0.2], [30, 8, 8], 1.0]
+
+# the same eyes when it is tired: round, dim, the lids falling shut
+define drowse(c, x, y, r, skin) as:
+    local both is folded of [c, 0.0]
+    lay_shape of [c, d_disc of [both, x, y, r], [232, 220, 196], 1.0]
+    lay_shape of [c, d_disc of [both, x + r * 0.4, y, r * 0.42], [30, 8, 8], 1.0]
+    lids of [c, x, y, r, skin]
+
+# The same canvas drooping to one side ahead of the head.
+define wilted(c, much) as:
+    local ahead is relu of (add of [c.x, -0.60])
+    return {"n": c.n, "r": c.r, "x": c.x, "y": subtract of [c.y, multiply of [multiply of [ahead, ahead], much]]}
+
+# Half a lance on a folded canvas, turned out by `a` from its root at hx, hy.
+# When hot, its inner edge is lit from the throat.
+define lance(both, c, a, hx, hy, hot) as:
+    local ca is cos of a
+    local sa is sin of a
+    local bone is d_facet of [both, [[hx, hy], [hx + 1.52 * ca, hy + 1.52 * sa], [hx - 0.19 * sa, hy + 0.19 * ca]]]
+    # the edge of so sharp a tip would run on far ahead of it
+    local reach is d_disc of [both, hx, hy, 1.50]
+    lay_shape of [c, v_max of [add of [bone, -0.045], add of [reach, -0.045]], [116, 40, 20], 0.95]
+    bone is v_max of [bone, reach]
+    lay_shape of [c, bone, BONE, 1.0]
+    for q in range of 6:
+        local far is 0.40 + 0.17 * q
+        lay of [c, multiply of [multiply of [cover of [c, d_limb of [both, hx + far * ca, hy + far * sa, 0.014, hx + (far - 0.10) * ca - 0.19 * sa, hy + (far - 0.10) * sa + 0.19 * ca, 0.014]], cover of [c, bone]], 0.6], [176, 104, 62]]
+    if hot == 1:
+        local edge is d_limb of [both, hx, hy, 0.05, hx + 1.44 * ca, hy + 1.44 * sa, 0.03]
+        glow of [c, edge, 0.24, 0.55, [255, 190, 70]]
+        lay_shape of [c, edge, [255, 232, 130], 1.0]
+
+# the lancer: a narrow dart behind a long lance of bone, which splits to bite
+LANC is {"rim": [255, 158, 108], "dark": [84, 18, 12], "bright": [220, 78, 36], "glow": [255, 96, 44]}
+define paint_lanc(gape, hot, tired, mild is 0) as:
+    local w is 2 * (floor of (HUNT_R * 2.24))
+    local c is wide of [w, w, HUNT_R]
+    local both is folded of [c, 0.0]
+    local k is LANC
+    local open is 1.0 - 0.36 * tired
+    local fin is d_melt of [strand of [both, [[0.10, 0.22], [-0.46, 0.18 + 0.42 * open], [-1.34, 0.12 + 0.90 * open]], 0.16, 0.012], d_limb of [both, -0.36, 0.22, 0.14, -0.80, 0.18 + 0.44 * open, 0.05], 0.22]
+    if mild == 1:
+        flippers of [c, -0.24, 0.52, k.bright, k.rim]
+    else:
+        flesh of [c, fin, k, 0.94, 0.3, 0.95, 0.15]
+        for q in range of 3:
+            lay of [c, multiply of [multiply of [cover of [c, d_limb of [both, -0.06 - q * 0.14, 0.30, 0.016, -1.00 + q * 0.10, (0.84 - q * 0.10) * open, 0.010]], 0.55], cover of [c, fin]], k.rim]
+        local apart is gape + 0.26 * tired
+        lance of [folded of [wilted of [c, 0.24 * tired], 0.0], c, 0.32 * apart, 0.46 + 0.08 * apart, 0.32 * apart, hot]
+    local body is d_melt of [d_oval of [c, -0.18, 0.0, 0.82, 0.38, 0.0], d_limb of [c, 0.10, 0.0, 0.36, 0.70, 0.0, 0.19], 0.2]
+    body is d_melt of [body, d_limb of [c, -0.5, 0.0, 0.26, -1.06, 0.0, 0.11], 0.25]
+    # so narrow a back would drown in the dark
+    flesh of [c, body, k, 0.96, 0.42, 0.95, 0.26]
+    for y in [0.0, 0.17]:
+        lay of [c, multiply of [multiply of [cover of [c, d_limb of [both, 0.18, y, 0.045, -0.92, y * 0.3, 0.012]], 0.5], cover of [c, body]], [70, 12, 10]]
+    if mild == 1:
+        # a stump is left of the lance
+        lay_shape of [c, d_limb of [c, 0.84, 0.0, 0.13, 1.04, 0.0, 0.08], BONE, 1.0]
+        return c
+    if tired == 1:
+        drowse of [c, 0.26, 0.22, 0.10, [204, 88, 52]]
+        spent of [c, 0.72, 0.15, 0.27]
+        return c
+    if gape > 0.0:
+        local mx is 0.62 + 0.14 * gape
+        local rx is 0.06 + 0.46 * gape
+        local ry is 0.10 + 0.52 * gape
+        throat of [c, d_oval of [c, mx, 0.0, rx, ry, 0.0], hot, 1.0, 0.30]
+        teeth of [c, mx, rx, ry, gape, 13, 0.25 + 0.75 * gape, 0.02 + 0.036 * gape]
+    glare of [c, 0.26 - 0.16 * gape, 0.22, [255, 246, 200]]
+    return c
+
+# where the arm of a jelly runs, outwards along x: a wave that straightens as it
+# charges, and a limp hook when it is tired
+define arm_path(gape, tired) as:
+    local out is []
+    for i in range of 8:
+        local t is i / 7
+        if tired == 1:
+            append of [out, [0.76 + 0.38 * (sin of (t * 1.9)), 0.15 * (1.0 - (cos of (t * 1.9)))]]
+        else:
+            append of [out, [0.80 + (0.60 + 0.22 * gape) * t, 0.15 * (1.0 - gape) * (sin of (t * 5.6))]]
+    return out
+
+# twelve arms all round, with a bright sting at the end of each
+define arms(c, gape, hot, tired, stings is 1) as:
+    local slice is around of [c, 12]
+    local path is arm_path of [gape, tired]
+    local arm is strand of [slice, path, 0.10, 0.035]
+    local sting is d_disc of [slice, path[7][0], path[7][1], 0.075 - 0.02 * tired]
+    lay_shape of [c, add of [arm, -0.03], [90, 14, 34], 0.7]
+    lay_blend of [c, cover of [c, arm], [172, 36, 40], [240, 112 + 98 * hot, 80], v_step of [0.9, 1.4 + 0.2 * gape, slice.x]]
+    if stings == 0:
+        return null
+    glow of [c, sting, 0.22, 0.25 + 0.5 * hot, [255, 200, 110]]
+    lay_shape of [c, sting, [255, 224 + 26 * hot, 160 + 40 * hot], 1.0]
+
+# the jelly: a bell seen from above, with stings all round. It has no mouth:
+# as it charges, its arms stretch out and it blazes from the middle.
+JELL is {"rim": [255, 186, 142], "dark": [84, 14, 26], "bright": [206, 60, 50], "glow": [255, 84, 66]}
+define paint_jell(gape, hot, tired, mild is 0) as:
+    local w is 2 * (floor of (HUNT_R * 1.90))
+    local c is wide of [w, w, HUNT_R]
+    local k is JELL
+    # an outgrown one lets its arms hang, and there is no sting on them
+    arms of [c, gape, hot, max of [tired, mild], 1 - mild]
+    local middle is d_disc of [c, 0.0, 0.0, 0.0]
+    local size is 1.0 - 0.12 * tired
+    local bell is d_melt of [d_disc of [c, 0.0, 0.0, 0.80 * size], d_disc of [around of [c, 10], 0.70 * size, 0.0, 0.25], 0.06]
+    glow of [c, bell, 0.50 + 0.20 * gape, 0.30 + 0.35 * gape, k.glow]
+    lay_blend of [c, multiply of [cover of [c, bell], v_step of [-0.3, 0.9, middle]], k.dark, k.bright, v_step of [-1.0, 1.0, add of [c.x, multiply of [c.y, -0.5]]]]
+    lit of [c, multiply of [multiply of [v_step of [-0.40, 0.0, bell], cover of [c, bell]], 0.35], [255, 90, 60]]
+    local ring is d_oval of [around of [c, 4], 0.34, 0.0, 0.21, 0.18, 0.0]
+    local charge is min of [1.0, gape * 2.2]
+    lay_blend of [c, multiply of [cover of [c, ring], 0.8], [190, 56, 48], [60 + 195 * charge, 8 + 158 * charge, 20 + 30 * charge], v_step of [-0.02, -0.16, ring]]
+    if hot == 1:
+        local heat is v_step of [0.2 + 1.6 * gape, 0.0, middle]
+        lay_blend of [c, multiply of [multiply of [cover of [c, bell], heat], 0.98], [255, 252, 200], [255, 120, 40], v_step of [0.1, 0.95 * gape, middle]]
+    outline of [c, bell, 0.035, 0.045, [255, 186 + 30 * hot, 172 - 14 * hot], 0.95]
+    outline of [c, middle, -0.66 * size, 0.016, k.rim, 0.45]
+    outline of [c, ring, 0.0, 0.040, [226 + 29 * hot, 96 + 154 * hot, 76 + 144 * hot], 0.90]
+    local gleam is v_max of [d_shell of [add of [middle, -0.56 * size], 0.030], d_disc of [c, 0.34, -0.42, 0.30]]
+    lay of [c, multiply of [cover of [c, gleam], 0.75 - 0.5 * tired], [255, 244, 240]]
+    if tired == 1:
+        dull of c
+    return c
+
+# a wide mouth, swept back at the corners, with two rows of big teeth
+define grin(c, mx, rx, ry, gape, hot) as:
+    local b is folded of [c, 0.80]
+    throat of [c, d_oval of [b, mx, 0.0, rx, ry, 0.0], hot, min of [1.0, 0.2 + gape * 1.6]]
+    for q in range of 8:
+        local y is ry * 0.92 * q / 8
+        local side is 1.0 - 2.0 * (q % 2)
+        local edge is rx * (sqrt of (1.0 - (y / ry) * (y / ry)))
+        local x is mx - side * (edge + 0.02)
+        local long is (0.16 + 0.20 * gape) * (1.0 - 0.5 * y / ry) * side
+        local half is ry * 0.92 / 8 * 0.95 * side
+        lay_shape of [c, d_facet of [b, [[x, y - half], [x + long, y], [x, y + half]]], BONE, 1.0]
+
+# the shark: a heavy wedge of a head with a wide grin, old scars on its back
+SHRK is {"rim": [255, 136, 66], "dark": [62, 14, 16], "bright": [152, 45, 27], "glow": [255, 84, 30], "wart0": [70, 16, 12], "wart1": [214, 92, 54]}
+define paint_shrk(gape, hot, tired, mild is 0) as:
+    local w is 2 * (floor of (HUNT_R * 2.05))
+    local c is wide of [w, w, HUNT_R]
+    local both is folded of [c, 0.0]
+    local k is SHRK
+    # wings with a bowed front edge
+    local droop is 0.44 * tired
+    local wing is [[0.10, 0.58], [-0.10 - 0.05 * tired, 0.94 - 0.2 * droop], [-0.42 - 0.14 * tired, 1.30 - 0.6 * droop], [-0.86 - 0.24 * tired, 1.62 - droop]]
+    local fin is d_melt of [strand of [both, wing, 0.30, 0.02], d_limb of [both, -0.20, 0.50, 0.30, -0.58 - 0.10 * tired, 0.98 - 0.20 * tired, 0.12], 0.2]
+    if mild == 1:
+        flippers of [c, -0.22, 1.02, k.bright, k.rim]
+    else:
+        flesh of [c, fin, k, 0.96, 0.25, 0.78, 0.15]
+    # the head narrows along a curve to a round nose
+    local nose is [[1.24 * (1.0 - y * y / 0.68), y] for y in [0.08, 0.17, 0.26, 0.35, 0.44, 0.53, 0.62, 0.70, 0.77]]
+    local head is [[-0.50, -1.0], [1.24, -1.0]]
+    for p in nose:
+        append of [head, p]
+    for p in [[0.04, 0.82], [-0.18, 0.81], [-0.36, 0.73], [-0.50, 0.60]]:
+        append of [head, p]
+    local body is d_melt of [d_facet of [both, head], d_limb of [c, -0.36, 0.0, 0.60, -1.14, 0.0, 0.13], 0.2]
+    flesh of [c, body, k, 0.97, 0.30, 0.78]
+    # light on its back, warts and two old scars
+    lit of [c, multiply of [multiply of [v_step of [0.62, 0.0, d_disc of [c, 0.24, -0.30, 0.0]], cover of [c, body]], 0.26], [255, 110, 70]]
+    for o in [[-0.52, 0.30, 0.09], [-0.34, -0.52, 0.10], [-0.70, -0.12, 0.07], [-0.24, 0.46, 0.06]]:
+        lay_ball of [c, o[0], o[1], o[2], o[2], 0.0, k.wart0, k.wart1, 0.75]
+    for x in [-0.02, 0.12]:
+        lay_shape of [c, d_limb of [c, x, 0.16, 0.012, x + 0.18, 0.38, 0.024], [255, 170, 130], 0.6]
+    local gills is folded of [c, 0.5]
+    for q in range of 3:
+        lay_shape of [c, d_limb of [gills, 0.10 - q * 0.14, 0.45, 0.035, 0.07 - q * 0.14, 0.68 - q * 0.05, 0.012], [30, 6, 8], 0.85]
+    # the fin on its back
+    lay_shape of [c, d_oval of [c, -0.34, 0.0, 0.42, 0.075, 0.0], [34, 8, 10], 0.9]
+    lay_shape of [c, d_limb of [c, 0.02, 0.0, 0.012, -0.70, 0.0, 0.03], k.rim, 0.75]
+    if mild == 1:
+        pout of [c, 0.94]
+        return c
+    if tired == 1:
+        drowse of [c, 0.16, 0.52, 0.13, [150, 58, 36]]
+        spent of [c, 0.76, 0.18, 0.40]
+        return c
+    grin of [c, 0.62 + 0.24 * gape, 0.05 + 0.38 * gape, 0.54 + 0.22 * gape, gape, hot]
+    glare of [c, 0.16 - 0.04 * gape, 0.54, [214, 240, 244]]
+    return c
+
+# the soft spot at the end of a hunter's tail; hot when it can be bitten
+define paint_bead(hot) as:
+    local c is wide of [56, 56, 14]
+    local d is d_disc of [c, 0.0, 0.0, 1.0]
+    if hot == 1:
+        glow of [c, d, 0.95, 0.75, [140, 255, 150]]
+        lay_ball of [c, 0.0, 0.0, 1.0, 1.0, 0.0, [36, 170, 90], [236, 255, 190], 1.0]
+        outline of [c, d, 0.0, 0.09, [240, 255, 220], 1.0]
+    else:
+        glow of [c, d, 0.60, 0.25, [255, 120, 40]]
+        lay_ball of [c, 0.0, 0.0, 1.0, 1.0, 0.0, [96, 34, 12], [240, 146, 66], 1.0]
+        outline of [c, d, 0.02, 0.08, [255, 184, 96], 0.9]
+    return c
+
+# What has been outgrown turns green, because green is food: the same hunter
+# with red and green exchanged, and round eyes. Food is lighter than what hunts,
+# so `lift` 0 .. 1 brings up the green of a dark one.
+define outgrown(c, eye_x, eye_y, lift is 0.0) as:
+    local was is c.red
+    c.red is multiply of [c.green, 0.82]
+    c.green is was
+    if lift > 0.0:
+        c.green is v_mix of [was, sqrt of (multiply of [was, c.a]), lift]
+    if eye_x > 0.0:
+        for s in [-1.0, 1.0]:
+            lay_shape of [c, d_disc of [c, eye_x, eye_y * s, 0.27], [246, 255, 240], 1.0]
+            lay_shape of [c, d_disc of [c, eye_x + 0.09, eye_y * s, 0.14], [12, 30, 20], 1.0]
+    return c
+
+# a buffer of one value a pixel, smoothed over about `soft` pixels
+define blurred(c, a, soft) as:
+    local out is reshape of [a, c.h, c.w]
+    for side in [0, 1]:
+        local n is [c.h, c.w][side]
+        local near is buffer of [n, n]
+        for i in range of n:
+            local whole is 0.0
+            for j in range of n:
+                near[i * n + j] is exp of (0.0 - (i - j) * (i - j) / (2.0 * soft * soft))
+                whole is whole + near[i * n + j]
+            buf_scale_range of [near, i * n, n, 1.0 / whole]
+        if side == 0:
+            out is matmul of [near, out]
+        else:
+            out is matmul_bt of [out, near]
+    return reshape of [out, 1, c.n]
+
+# What is still to come: only its outline, flat and dark with a thin lighter
+# rim. It is shown small, so the edge is soft and the rim, `rim` pixels, is wide
+# for its size. Left of `rear` it fades away: an eel goes on into its tail.
+define unlit(c, rear is -9.0, rim is 2.6) as:
+    # what is less solid than this is only light; the jelly is clear in the middle
+    local solid is v_max of [v_step of [0.4, 0.6, c.a], cover of [c, d_disc of [c, 0.0, 0.0, 0.34]]]
+    local deep is v_step of [0.66, 0.96, blurred of [c, solid, rim]]
+    local out is canvas_new of [c.w, c.h, c.w * 0.5, c.h * 0.5, c.r]
+    lay_blend of [out, blurred of [c, solid, 1.0], [146, 190, 214], [82, 118, 142], deep]
+    wipe of [out, subtract of [1.0, v_step of [rear - 0.7, rear, c.x]]]
+    return out
+
+# ---- grazers and food --------------------------------------------------
+define paint_graz(sway) as:
+    local w is 2 * (floor of (GRAZ_BAKED * 1.9))
+    local c is wide of [w, w, GRAZ_BAKED]
+    local body is d_oval of [c, 0.0, 0.0, 1.0, 0.76, 0.0]
+    for k in range of 16:
+        local a is TAU * (k + 0.5) / 16
+        local b is a + sway * (1.0 - 2.0 * (k % 2) * 0.4)
+        lay_shape of [c, d_limb of [c, (cos of a) * 0.9, (sin of a) * 0.68, 0.055, (cos of b) * 1.34, (sin of b) * 1.06, 0.025], [150, 240, 150], 0.8]
+    glow of [c, body, 0.55, 0.32, [110, 255, 130]]
+    shade of [c, body, [14, 70, 38], [72, 190, 98], 0.9, -1.0, 1.0]
+    lit of [c, multiply of [multiply of [v_step of [-0.35, 0.0, body], cover of [c, body]], 0.5], [140, 255, 150]]
+    lay_ball of [c, -0.25, 0.05, 0.28, 0.24, 0.0, [16, 70, 30], [150, 236, 130], 0.9]
+    lay_ball of [c, -0.58, -0.18, 0.12, 0.10, 0.0, [16, 70, 30], [190, 250, 150], 0.9]
+    outline of [c, body, 0.05, 0.055, [166, 255, 166], 0.97]
+    lay_shape of [c, d_disc of [c, 0.52, -0.20, 0.21], [244, 255, 244], 1.0]
+    lay_shape of [c, d_disc of [c, 0.60, -0.20, 0.11], [12, 30, 20], 1.0]
+    lay_shape of [c, d_disc of [c, 0.52, 0.28, 0.17], [244, 255, 244], 1.0]
+    lay_shape of [c, d_disc of [c, 0.59, 0.28, 0.09], [12, 30, 20], 1.0]
+    return c
+
+# plants: a bud, a sprout and a pair of leaves
+define paint_leaf(kind) as:
+    local c is wide of [48, 48, 9]
+    local d is null
+    if kind == 0:
+        d is d_oval of [c, 0.0, 0.0, 1.0, 0.72, 0.5]
+    elif kind == 1:
+        d is d_melt of [d_limb of [c, -0.9, 0.5, 0.22, 0.2, 0.05, 0.42], d_limb of [c, 0.2, 0.05, 0.42, 0.9, -0.7, 0.10], 0.3]
+    else:
+        d is d_join of [d_oval of [c, -0.5, 0.25, 0.75, 0.40, 0.8], d_oval of [c, 0.5, -0.15, 0.75, 0.40, -0.5]]
+    glow of [c, d, 1.35, 0.55, [90, 255, 110]]
+    shade of [c, d, [26, 130, 50], [196, 255, 120], 1.0, -1.0, 1.0]
+    outline of [c, d, 0.06, 0.09, [226, 255, 170], 0.75]
+    return c
+
+# Meat: pink inside, and round it the green of everything you can eat.
+define paint_meat(kind) as:
+    local c is wide of [56, 56, 11]
+    local d is d_melt of [d_oval of [c, -0.2, 0.1, 0.90, 0.68, 0.4 + kind], d_disc of [c, 0.5, -0.35, 0.46], 0.3]
+    glow of [c, d, 1.3, 0.62, [90, 255, 110]]
+    lay_shape of [c, d, [40, 150, 66], 1.0]
+    outline of [c, d, 0.06, 0.09, [206, 255, 160], 1.0]
+    local core is add of [d, 0.26]
+    shade of [c, core, [176, 40, 66], [255, 158, 150], 1.0, -1.0, 1.0]
+    lay_shape of [c, d_oval of [c, -0.18, 0.02, 0.28, 0.11, 0.4 + kind], [255, 230, 214], 0.85]
+    return c
+
+# a drop of the swimmer, knocked out by a bite
+define paint_drop(k) as:
+    local c is wide of [48, 48, 10]
+    local d is d_melt of [d_disc of [c, 0.15, 0.0, 0.78], d_disc of [c, -0.70, 0.12, 0.40], 0.35]
+    glow of [c, d, 1.25, 0.60, k.rim]
+    shade of [c, d, k.dark, k.bright, 0.9, -1.0, 1.0]
+    lay_ball of [c, 0.15, 0.0, 0.34, 0.32, 0.0, k.nuc0, k.nuc1, 0.95]
+    outline of [c, d, 0.05, 0.09, k.rim, 1.0]
+    return c
+
+# ---- the leviathan -----------------------------------------------------
+LEVI_R is LEVI_BAKED
+define almond(c, x, y, size, turn, shut) as:
+    local lid is d_oval of [c, x, y, size, size * (0.50 - 0.40 * shut), turn]
+    lay of [c, multiply of [halo of [lid, size * 1.2], 0.46 * (1.0 - 0.7 * shut)], [255, 206, 80]]
+    lay_blend of [c, cover of [c, lid], [255, 252, 206], [226, 156, 30], v_step of [0.0, size * 0.95, d_disc of [c, x, y, 0.0]]]
+    if shut < 0.6:
+        lay_shape of [c, d_oval of [c, x, y, size * 0.15, size * 0.42, turn], [20, 8, 4], 1.0]
+    outline of [c, lid, 0.0, 0.014, [24, 10, 30], 0.95]
+
+# The same eye far below, as in docs/concept-2026-09-20.png: pale as a moon in
+# fog, with no slit in it. Amber means danger, and this one cannot reach you yet.
+define lamp(c, x, y, size, turn) as:
+    local lid is d_oval of [c, x, y, size * 0.98, size * 0.46, turn]
+    lay of [c, multiply of [halo of [lid, size * 1.7], 0.30], [150, 160, 96]]
+    lay_blend of [c, multiply of [cover of [c, lid], 0.92], [250, 252, 214], [176, 184, 92], v_step of [0.0, size * 0.92, d_disc of [c, x, y, 0.0]]]
+
+# How it is dressed: near you its edges glow like those of everything that hunts,
+# and far below it is a dark shape with a breath of an edge.
+LEVI_NEAR is {"glow": [84, 20, 40], "dark": [16, 8, 32], "bright": [58, 30, 92], "plate": [196, 104, 150], "plates": 0.40, "rim": [250, 138, 100], "edge": 0.74}
+LEVI_DEEP is {"glow": [6, 10, 26], "dark": [7, 9, 24], "bright": [24, 28, 58], "plate": [96, 104, 170], "plates": 0.17, "rim": [92, 102, 172], "edge": 0.26}
+
+LEVI_EYES is [[0.54, -0.42, 0.24, 0.45], [0.54, 0.42, 0.24, -0.45], [0.16, -0.70, 0.14, 0.9], [0.16, 0.70, 0.14, -0.9], [0.20, -0.30, 0.09, 0.2], [0.20, 0.30, 0.09, -0.2], [0.80, -0.17, 0.07, 0.1], [0.80, 0.17, 0.07, -0.1], [-0.20, -0.58, 0.08, 0.5], [-0.20, 0.58, 0.08, -0.5]]
+
+# One of its arms, rooted at the left and curling to one side (way 1 or -1):
+# the further along, the tighter it curls.
+define paint_arm(way, k) as:
+    local w is 2 * (floor of (LEVI_R * 1.17))
+    local h is 2 * (floor of (LEVI_R * 0.79))
+    # its root lies ARM_X and ARM_Y from the middle (src/creatures.eigs)
+    local c is canvas_new of [w, h, w * 0.5 - ARM_X * LEVI_R, h * 0.5 - way * ARM_Y * LEVI_R, LEVI_R]
+    local pts is []
+    local x is 0.0
+    local y is 0.0
+    local a is -0.35 * way
+    for i in range of 17:
+        append of [pts, [x, y]]
+        x is x + 0.155 * (cos of a)
+        y is y + 0.155 * (sin of a)
+        a is a + way * (0.02 + 0.021 * i)
+    local d is strand of [c, pts, 0.20, 0.012]
+    glow of [c, d, 0.26, 0.45, k.glow]
+    shade of [c, d, k.dark, k.bright, 0.98, -0.8, 1.8]
+    # paler knuckles along it
+    for i in range of 9:
+        local p is pts[i + 1]
+        lay of [c, multiply of [multiply of [cover of [c, d_disc of [c, p[0], p[1], 0.050 - 0.004 * i]], k.plates], cover of [c, d]], k.plate]
+    outline of [c, d, 0.018, 0.018, k.rim, k.edge]
+    return c
+
+# Beaten: all that is left of it, and it is food. Green like the others you have
+# outgrown, its horns hanging, two round eyes left of ten.
+define paint_shrunk() as:
+    local w is 2 * (floor of (HUNT_R * 1.80))
+    local c is wide of [w, w, HUNT_R]
+    local both is folded of [c, 0.0]
+    local k is {"rim": [184, 255, 150], "dark": [18, 84, 40], "bright": [92, 206, 76], "glow": [110, 255, 90]}
+    local d is d_melt of [d_oval of [c, 0.16, 0.0, 0.96, 0.92, 0.0], d_oval of [c, -0.50, 0.0, 0.66, 0.80, 0.0], 0.4]
+    # stubs of pincers, and horns that droop
+    d is d_melt of [d, d_limb of [both, 0.86, 0.46, 0.17, 1.20, 0.34, 0.09], 0.12]
+    d is d_melt of [d, strand of [both, [[0.10, 0.80], [-0.12, 1.16], [-0.50, 1.40], [-0.86, 1.36]], 0.17, 0.03], 0.12]
+    flesh of [c, d, k, 0.97, 0.40]
+    for q in range of 4:
+        local plate is d_oval of [c, -0.12 - q * 0.30, 0.0, 0.66, 0.92 - 0.05 * q, 0.0]
+        local edge is multiply of [multiply of [v_step of [-0.16, 0.0, plate], cover of [c, plate]], v_step of [-0.14 - q * 0.30, 0.40 - q * 0.30, c.x]]
+        lay of [c, multiply of [multiply of [edge, cover of [c, add of [d, 0.06]]], 0.5], [200, 255, 150]]
+    pout of [c, 0.96]
+    for s in [-1.0, 1.0]:
+        lay_shape of [c, d_disc of [c, 0.44, 0.42 * s, 0.30], [246, 255, 240], 1.0]
+        lay_shape of [c, d_disc of [c, 0.54, 0.42 * s, 0.15], [12, 30, 20], 1.0]
+    return c
+
+# awake 0 dozing, 1 watching, 2 about to strike
+define paint_levi(awake, k is LEVI_NEAR) as:
+    local w is 2 * (floor of (LEVI_R * 1.76))
+    local h is 2 * (floor of (LEVI_R * 1.70))
+    local c is wide of [w, h, LEVI_R]
+    local d is d_melt of [d_oval of [c, 0.10, 0.0, 1.02, 0.94, 0.0], d_oval of [c, -0.65, 0.0, 0.72, 1.06, 0.0], 0.4]
+    local open is 0.0
+    if awake == 2:
+        open is 1.0
+    for s in [-1.0, 1.0]:
+        d is d_melt of [d, d_limb of [c, 0.82, 0.48 * s, 0.17, 1.24, (0.32 + 0.30 * open) * s, 0.075], 0.16]
+        d is d_melt of [d, d_limb of [c, 1.24, (0.32 + 0.30 * open) * s, 0.08, 1.42, (0.12 + 0.34 * open) * s, 0.02], 0.06]
+        # whiskers
+        for q in range of 2:
+            local tent is d_melt of [d_limb of [c, 0.30 - q * 0.62, 0.90 * s, 0.10, 0.52 - q * 0.50, 1.22 * s, 0.06], d_limb of [c, 0.52 - q * 0.50, 1.22 * s, 0.06, 0.92 - q * 0.42, 1.34 * s, 0.012], 0.06]
+            d is d_melt of [d, tent, 0.10]
+    glow of [c, d, 0.34, 0.60, k.glow]
+    shade of [c, d, k.dark, k.bright, 0.98, -1.4, 1.2]
+    for q in range of 6:
+        local plate is d_oval of [c, -0.07 - q * 0.30, 0.0, 0.74, 1.00 - 0.02 * q, 0.0]
+        # only the front of each plate shows; the next one covers its back
+        local edge is multiply of [multiply of [v_step of [-0.16, 0.0, plate], cover of [c, plate]], v_step of [-0.10 - q * 0.30, 0.45 - q * 0.30, c.x]]
+        lay of [c, multiply of [multiply of [edge, cover of [c, d]], k.plates], k.plate]
+    outline of [c, d, 0.02, 0.022, k.rim, k.edge]
+    local gullet is d_oval of [c, 1.02 - 0.04 * open, 0.0, 0.20 + 0.10 * open, 0.32 + 0.22 * open, 0.0]
+    local inside is multiply of [cover of [c, gullet], cover of [c, add of [d, 0.03]]]
+    if awake == 2:
+        lay_blend of [c, inside, [255, 224, 140], [150, 30, 70], v_step of [-0.34, 0.0, gullet]]
+    elif k.edge > 0.5:
+        lay_blend of [c, inside, [78, 16, 46], [14, 4, 16], v_step of [-0.3, 0.0, gullet]]
+    else:
+        lay of [c, inside, [3, 4, 12]]
+    local shut is 0.0
+    if awake == 0:
+        shut is 0.85
+    for e in LEVI_EYES:
+        if k.edge > 0.5:
+            almond of [c, e[0], e[1], e[2], e[3], shut]
+        else:
+            lamp of [c, e[0], e[1], e[2], e[3]]
+    return c
+
+# Its outline among those still to come. At 26 pixels its own would be a turtle:
+# here horns and pincers are half as big again, the horns have no gaps, and it
+# is the only one with eyes.
+define mark_levi() as:
+    local c is wide of [2 * (floor of (LEVI_R * 1.55)), 2 * (floor of (LEVI_R * 1.50)), LEVI_R * 0.80]
+    local both is folded of [c, 0.0]
+    local d is d_melt of [d_oval of [c, 0.10, 0.0, 1.02, 0.94, 0.0], d_oval of [c, -0.65, 0.0, 0.72, 1.06, 0.0], 0.4]
+    d is d_melt of [d, strand of [both, [[0.80, 0.50], [1.36, 0.56], [1.74, 0.16]], 0.24, 0.03], 0.16]
+    d is d_melt of [d, strand of [both, [[-0.10, 0.86], [0.36, 1.40], [1.10, 1.66]], 0.34, 0.03], 0.16]
+    lay_shape of [c, d, INK, 1.0]
+    local out is unlit of [c, -9.0, 4.8]
+    lay_shape of [out, d_oval of [both, 0.50, 0.40, 0.30, 0.12, -0.45], [156, 200, 220], 1.0]
+    return out
+
+define paint_link(k) as:
+    # no wider than it has to be: nine of them make the giant below the pool
+    local c is wide of [150, 2 * (floor of (62 * 1.72)), 62]
+    local d is d_oval of [c, 0.0, 0.0, 0.96, 1.0, 0.0]
+    for s in [-1.0, 1.0]:
+        d is d_melt of [d, d_limb of [c, -0.05, 0.86 * s, 0.17, -0.42, 1.34 * s, 0.04], 0.14]
+    glow of [c, d, 0.34, 0.55, k.glow]
+    shade of [c, d, k.dark, k.bright, 0.98, -1.1, 1.3]
+    for q in range of 3:
+        local plate is d_oval of [c, 0.30 - q * 0.40, 0.0, 0.66, 0.98, 0.0]
+        local edge is multiply of [multiply of [v_step of [-0.16, 0.0, plate], cover of [c, plate]], v_step of [0.30 - q * 0.40, 0.80 - q * 0.40, c.x]]
+        lay of [c, multiply of [multiply of [edge, cover of [c, d]], k.plates], k.plate]
+    outline of [c, d, 0.03, 0.028, k.rim, k.edge * 0.88]
+    return c
+
+# ---- light and marks ---------------------------------------------------
+define paint_glow(colour) as:
+    local c is wide of [96, 96, 46]
+    local t is v_01 of (subtract of [1.0, v_len of [c.x, c.y]])
+    lay of [c, multiply of [multiply of [t, t], 0.95], colour]
+    return c
+
+# A streak, pointed at both ends: what a mind is drawn to, in the green of the food.
+define paint_wish() as:
+    local c is wide of [192, 56, 24]
+    local far is v_len of [multiply of [c.x, 1.0 / 3.8], multiply of [c.y, 1.0 / 0.9]]
+    local t is v_01 of (subtract of [1.0, far])
+    lay_blend of [c, v_01 of (multiply of [t, 2.2]), [92, 214, 52], [196, 255, 120], t]
+    return c
+
+# Three drops in a row, smaller towards the end: what a mind fears.
+define paint_fear(colour) as:
+    local c is wide of [192, 56, 24]
+    for i in range of 3:
+        local far is divide of [v_len of [subtract of [c.x, 2.5 * (i - 1)], c.y], 1.1 - 0.12 * i]
+        local t is v_01 of (subtract of [1.0, far])
+        lay of [c, multiply of [multiply of [t, t], 0.95], colour]
+    return c
+
+define paint_ring(colour) as:
+    local c is wide of [96, 96, 40]
+    local d is d_disc of [c, 0.0, 0.0, 1.0]
+    lay of [c, multiply of [halo of [v_abs of d, 0.18], 0.55], colour]
+    outline of [c, d, 0.0, 0.030, colour, 1.0]
+    return c
+
+# Beams of light in a circle, for a winner: broad and narrow ones between dark.
+define paint_rays() as:
+    local c is wide of [256, 256, 126]
+    local light is buffer of c.n
+    for i in range of c.n:
+        local x is c.x[i]
+        local y is c.y[i]
+        local r is sqrt of (x * x + y * y)
+        if r > 0.02 and r < 1.0:
+            local a is atan2 of [y, x]
+            local beam is 0.5 + 0.30 * (sin of (9.0 * a)) + 0.20 * (sin of (14.0 * a + 1.3)) + 0.14 * (sin of (23.0 * a + 4.0))
+            light[i] is (pow of [max of [0.0, min of [1.0, beam]], 2.2]) * (pow of [1.0 - r, 1.5]) * (min of [1.0, r * 5.0]) * 0.95
+    lay of [c, v_01 of light, [255, 206, 104]]
+    return c
+
+# What keeps you safe for a while: a soap film with the light on it.
+define paint_shield() as:
+    local c is wide of [160, 160, 66]
+    local d is d_disc of [c, 0.0, 0.0, 1.0]
+    lay of [c, multiply of [multiply of [cover of [c, d], v_step of [-0.62, 0.0, d]], 0.34], [150, 246, 255]]
+    lay of [c, multiply of [halo of [v_abs of d, 0.14], 0.50], [130, 240, 255]]
+    outline of [c, d, 0.02, 0.022, [232, 255, 255], 0.95]
+    # light from above, and a little of it back from below
+    lay_shape of [c, v_max of [d_shell of [add of [d, 0.16], 0.045], d_disc of [c, -0.62, -0.62, 0.42]], [255, 255, 255], 0.85]
+    lay_shape of [c, d_disc of [c, -0.24, -0.84, 0.045], [255, 255, 255], 0.85]
+    lay_shape of [c, v_max of [d_shell of [add of [d, 0.14], 0.022], d_disc of [c, 0.64, 0.60, 0.34]], [214, 255, 255], 0.55]
+    return c
+
+define paint_bubble() as:
+    local c is wide of [28, 28, 10]
+    local d is d_disc of [c, 0.0, 0.0, 1.0]
+    lay_shape of [c, d, [170, 240, 235], 0.16]
+    outline of [c, d, 0.08, 0.09, [206, 255, 250], 0.75]
+    lay_shape of [c, d_disc of [c, -0.35, -0.35, 0.20], [255, 255, 255], 0.85]
+    return c
+
+# Where something is about to strike: a warm fill, `warm` strong, inside a bright
+# edge. `across` is 1 at the edge, and `fade` fades both.
+define warning(c, across, fade, warm, fill_ is [255, 120, 30], edge is [255, 206, 110]) as:
+    local body is v_01 of (multiply of [subtract of [1.0, across], 6.0])
+    lay of [c, multiply of [multiply of [body, fade], warm], fill_]
+    lay of [c, multiply of [multiply of [v_01 of (multiply of [subtract of [0.10, v_abs of (add of [across, -0.90])], 16.0]), fade], 0.95], edge]
+
+# The lane of a coming lunge, up to a rounded end that is as bright as its
+# sides: that is where the mouth stops, and water beyond it is safe. Once the
+# aim is fixed the lane is `set`: it turns pale.
+define paint_lane(set) as:
+    local c is canvas_new of [128, 64, 0, 32, 1.0]
+    local along is multiply of [c.x, 1.0 / 128]
+    local tip is relu of (multiply of [subtract of [along, 0.86], 1.0 / 0.14])
+    # it grows out of the hunter rather than starting at an edge
+    local fade is multiply of [subtract of [1.0, multiply of [multiply of [along, along], 0.35]], v_step of [0.0, 0.16, along]]
+    local across is v_len of [multiply of [c.y, 1.0 / 30], tip]
+    if set == 1:
+        warning of [c, across, fade, 0.62, [255, 222, 186], [255, 252, 240]]
+    else:
+        warning of [c, across, fade, 0.42]
+    return c
+
+# The ring a jelly will sting in. A lane is drawn 1.4 times as big as it is
+# painted, so this edge is painted that much wider to look the same.
+define paint_sting() as:
+    local c is wide of [256, 256, 120]
+    local inside is multiply of [d_disc of [c, 0.0, 0.0, 1.0], 120.0 / 42.0]
+    warning of [c, add of [inside, 1.0], v_one of c, multiply of [v_step of [-2.4, 0.0, inside], 0.26]]
+    return c
+
+# A puff of the swimmer's poison, in the violet of the sacs it comes from: ink that
+# lies in folds and pales towards its edge. It is thin in the middle, so a hunter
+# caught in it keeps its own hue.
+define paint_cloud() as:
+    local c is wide of [128, 128, 60]
+    local thick is buffer of c.n
+    local pale is buffer of c.n
+    for i in range of c.n:
+        local r is sqrt of (c.x[i] * c.x[i] + c.y[i] * c.y[i])
+        local a is atan2 of [c.y[i], c.x[i]]
+        # an uneven edge, and folds that wind inwards from it
+        r is r * (1.02 + 0.05 * (sin of (5.0 * a + 1.0)) + 0.05 * (sin of (8.0 * a + 2.2 + 3.0 * r)) + 0.02 * (sin of (13.0 * a + 4.0)))
+        local fold is 0.5 + 0.5 * (sin of (3.0 * a + 6.0 * r + 1.4 * (sin of (3.0 * a - 5.0 * r))))
+        thick[i] is (1.0 - r) * (2.6 + fold)
+        pale[i] is (r - 0.42) * 1.9 + 0.60 * fold - 0.20
+    local out is v_len of [c.x, c.y]
+    lay_blend of [c, multiply of [v_step of [0.0, 0.9, thick], 0.90], [18, 8, 48], [190, 156, 255], v_01 of pale]
+    wipe of [c, multiply of [v_step of [0.74, 0.14, out], 0.74]]
+    wipe of [c, v_step of [0.92, 1.04, out]]
+    return c
+
+# An eddy: three arms of light winding out from a bloom, for water that turns,
+# over the soft green light of the bloom itself.
+# way is 1 or -1. Pictures cannot be mirrored when they are drawn, so there is
+# one for each way.
+define paint_eddy(way) as:
+    local c is wide of [256, 256, 124]
+    local light is buffer of c.n
+    for i in range of c.n:
+        local x is c.x[i]
+        local y is c.y[i] * way
+        local r is sqrt of (x * x + y * y)
+        if r > 0.05 and r < 1.0:
+            local a is (atan2 of [y, x]) + 2.6 * r + 0.10 * (sin of (r * 17.0))
+            local arm is 0.5 + 0.5 * (cos of (3.0 * a))
+            local fine is 0.5 + 0.5 * (cos of (7.0 * a + r * 5.0))
+            local rim is (min of [1.0, r * 2.2]) * (1.0 - r) * (1.0 - r) * 2.4
+            light[i] is rim * ((pow of [arm, 9]) * 0.85 + (pow of [fine, 12]) * 0.28)
+    local near is v_01 of (subtract of [1.0, multiply of [v_len of [c.x, c.y], 1.15]])
+    lay of [c, multiply of [multiply of [near, near], 0.52], [110, 255, 120]]
+    lay of [c, v_01 of light, [120, 255, 205]]
+    return c
+
+# ---- the water ---------------------------------------------------------
+# A sum of waves that fit the tile a whole number of times: smooth, endless.
+# sin(a + b) = sin a cos b + cos a sin b, so the whole sum is one product of a
+# tall and a wide matrix.
+define waves(n, tops, fall) as:
+    local count is 2 * 5 * (len of tops)
+    local tall is buffer of [n, count]
+    local wide_ is buffer of [count, n]
+    local amp is 1.0
+    local at_ is 0
+    for top in tops:
+        for q in range of 5:
+            local kx is random_int of [0 - top, top]
+            local ky is random_int of [0 - top, top]
+            if kx == 0 and ky == 0:
+                kx is top
+            local p is random of null
+            for i in range of n:
+                local a is TAU * (kx * i / n + p)
+                local b is TAU * ky * i / n
+                wide_[at_ * n + i] is sin of a
+                wide_[(at_ + 1) * n + i] is cos of a
+                tall[i * count + at_] is amp * (cos of b)
+                tall[i * count + at_ + 1] is amp * (sin of b)
+            at_ is at_ + 2
+        amp is amp * fall
+    local out is matmul of [tall, wide_]
+    local biggest is 0.0
+    for i in range of (n * n):
+        local v is abs of out[i]
+        if v > biggest:
+            biggest is v
+    return multiply of [out, 1.0 / biggest]
+
+# A net of cells over a tile that goes on over its edges: for every pixel, how far
+# the three nearest of the points are that the cells grow round. The points are
+# scattered over `across` x `down` fields. The cells lie along a slope, and a step
+# along it counts `flat` of one across it.
+define net_of(n, x, y, across, down, flat, slope) as:
+    local one is buffer of (n * n)
+    buf_fill of [one, 0, n * n, n * 9.0]
+    local a is one
+    local b is one
+    local e is one
+    local ct is cos of slope
+    local st is sin of slope
+    local wide_ is n / across
+    local tall is n / down
+    for q in range of (across * down):
+        local row is floor of (q / across)
+        # every other row is shifted by half a field, like bricks
+        local cx is ((q % across) + 0.5 * (row % 2) + 0.12 + 0.76 * (random of null)) * wide_
+        local cy is (row + 0.12 + 0.76 * (random of null)) * tall
+        for r in range of 9:
+            local px is cx + ((r % 3) - 1) * n
+            local py is cy + ((floor of (r / 3)) - 1) * n
+            # one that is too far outside is nearest to nobody
+            if px > -2.2 * wide_ and px < n + 2.2 * wide_ and py > -2.2 * tall and py < n + 2.2 * tall:
+                local dx is add of [x, 0.0 - px]
+                local dy is add of [y, 0.0 - py]
+                local d is v_len of [add of [multiply of [dx, ct * flat], multiply of [dy, st * flat]], subtract of [multiply of [dy, ct], multiply of [dx, st]]]
+                local second is v_max of [a, d]
+                a is v_min of [a, d]
+                local third is v_max of [b, second]
+                b is v_min of [b, second]
+                e is v_min of [e, third]
+    return [a, b, e]
+
+# Light on the floor of a pool, as in docs/concept-2026-09-20.png: threads where
+# the cells of a net meet, thin along the way and thick at the knots, and finer
+# ones that branch off them. They run as if a current drew them, and are bright in
+# some places and absent in others.
+WEB_SLOPE is -0.38
+WEB_SEED is 35
+define web_light(n, seed) as:
+    seed_random of seed
+    # every pixel, pushed about by long waves and a little by short ones
+    local x is add of [multiply of [waves of [n, [1, 2, 3], 0.75], n / 9.0], multiply of [waves of [n, [6, 9, 14], 0.8], n / 60.0]]
+    local y is add of [multiply of [waves of [n, [1, 2, 3], 0.75], n / 9.0], multiply of [waves of [n, [6, 9, 14], 0.8], n / 60.0]]
+    for j in range of n:
+        for i in range of n:
+            x[j * n + i] is x[j * n + i] + i
+            y[j * n + i] is y[j * n + i] + j
+    local cells is net_of of [n, x, y, 4, 7, 0.45, WEB_SLOPE]
+    # light at a distance from where two cells meet, and from where three do
+    local edge is subtract of [cells[1], cells[0]]
+    local knot is exp of (multiply of [subtract of [cells[2], cells[0]], -34.0 / n])
+    local across is divide of [edge, add of [multiply of [multiply of [knot, knot], 4.7], 1.0]]
+    local core is exp of (multiply of [multiply of [across, across], -0.5])
+    local soft is exp of (multiply of [edge, -70.0 / n])
+    local patch is v_step of [-0.35, 0.45, waves of [n, [1, 2, 3], 0.6]]
+    local along is v_01 of (add of [multiply of [waves of [n, [3, 5, 8], 0.7], 0.5], 0.62])
+    local light is multiply of [core, add of [multiply of [knot, 0.5], 0.62]]
+    light is add of [light, add of [multiply of [soft, 0.20], multiply of [multiply of [knot, knot], 0.35]]]
+    # the finer ones, only near the others
+    local small is net_of of [n, x, y, 9, 15, 0.55, WEB_SLOPE + 0.5]
+    local thin is subtract of [small[1], small[0]]
+    local fine is add of [multiply of [exp of (multiply of [multiply of [thin, thin], -0.55]), 0.42], multiply of [exp of (multiply of [thin, -120.0 / n]), 0.08]]
+    local near is multiply of [sqrt of patch, exp of (multiply of [edge, -9.0 / n])]
+    light is add of [light, multiply of [fine, near]]
+    return v_01 of (multiply of [multiply of [light, patch], along])
+
+# The same threads in two colours, for the light waters and the deep ones.
+_web is {"light": null}
+define paint_web(name, n, seed, dim, hot) as:
+    if _web.light == null:
+        _web.light is web_light of [n, seed]
+    local light is _web.light
+    local px is byte_buffer of (n * n * 4)
+    for i in range of (n * n):
+        local v is light[i]
+        for k in range of 3:
+            px[i * 4 + k] is floor of (dim[k] + (hot[k] - dim[k]) * v * v)
+        px[i * 4 + 3] is floor of (255 * v)
+    png_write of [f"{OUT}/{name}.png", n, n, px]
+
+# Specks that drift in the water, as a tile that goes on over its edges. `loose`
+# of them lie anywhere, and some follow arcs round the middle of the tile, as if
+# the water turned there. Each is a soft disc of up to `most` pixels.
+define paint_dust(name, n, seed, loose, arcs, most) as:
+    seed_random of seed
+    local light is buffer of (n * n)
+    local specks is []
+    for i in range of loose:
+        local big is pow of [random of null, 3.0]
+        append of [specks, [(random of null) * n, (random of null) * n, 0.55 + big * most, 0.22 + 0.78 * (random of null) * (random of null)]]
+    # out of focus: large and faint
+    for i in range of (floor of (loose / 16)):
+        append of [specks, [(random of null) * n, (random of null) * n, 3.0 + 3.6 * most * (random of null), 0.07 + 0.06 * (random of null)]]
+    for i in range of arcs:
+        # each further out than the last, and a little flattened
+        local r is n * (0.13 + 0.33 * (i + 0.6 * (random of null)) / arcs)
+        local from_ is (random of null) * TAU
+        local long is 0.7 + 1.1 * (random of null)
+        for q in range of (floor of (r * long / 3.0)):
+            local t is random of null
+            local a is from_ + long * t
+            local out is r + 4.0 * ((random of null) + (random of null) + (random of null) - 1.5)
+            append of [specks, [n * 0.5 + (cos of a) * out, n * 0.5 + (sin of a) * out * 0.8, 0.45 + 0.6 * (random of null), 0.70 * (1.0 - (abs of (2.0 * t - 1.0))) * (random of null)]]
+    for q in specks:
+        local reach is ceil of (q[2] * 1.8 + 1.0)
+        local x0 is floor of q[0]
+        local y0 is floor of q[1]
+        for dy in range of (2 * reach + 1):
+            for dx in range of (2 * reach + 1):
+                local x is x0 + dx - reach
+                local y is y0 + dy - reach
+                local d is (sqrt of ((x + 0.5 - q[0]) * (x + 0.5 - q[0]) + (y + 0.5 - q[1]) * (y + 0.5 - q[1]))) / q[2]
+                local v is q[3] * (max of [0.0, 1.0 - 0.36 * d * d])
+                local at_ is ((y + 4 * n) % n) * n + ((x + 4 * n) % n)
+                light[at_] is light[at_] + v
+    local px is byte_buffer of (n * n * 4)
+    for i in range of (n * n):
+        px[i * 4] is 196
+        px[i * 4 + 1] is 240
+        px[i * 4 + 2] is 232
+        px[i * 4 + 3] is floor of (255 * (min of [1.0, light[i]]))
+    png_write of [f"{OUT}/{name}.png", n, n, px]
+
+# The five waters, from the light one you begin in down to the leviathan's, each
+# with a hue of its own: green, aqua, blue, violet, and plum. None is as strong
+# as the colours of what swims in it, and all end in the same dark blue. The
+# colour in the middle of the picture, half way out, and in its corners.
+POOLS is [[[58, 122, 110], [36, 76, 79], [8, 13, 26]], [[42, 104, 124], [34, 59, 79], [10, 12, 28]], [[53, 88, 126], [32, 48, 73], [10, 11, 28]], [[91, 79, 118], [49, 43, 67], [12, 10, 25]], [[83, 56, 81], [40, 29, 48], [10, 7, 20]]]
+define paint_pool(water) as:
+    local w is 320
+    local h is 200
+    local px is byte_buffer of (w * h * 4)
+    seed_random of 3
+    local near is POOLS[water][0]
+    local mid is POOLS[water][1]
+    local far is POOLS[water][2]
+    # the dark reaches further in at some places than at others
+    local uneven is waves of [w, [1, 2, 3], 0.8]
+    for j in range of h:
+        for i in range of w:
+            local nx is (i / w - 0.5) * 1.84
+            local ny is (j / h - 0.47) * 2
+            local out is sqrt of (nx * nx + ny * ny)
+            local t is out / 1.22 + 0.18 * uneven[j * w + i] * (min of [1.0, max of [0.0, out * 1.5 - 0.4]])
+            t is min of [1.0, max of [0.0, t]]
+            t is t * t * (3.0 - 2.0 * t)
+            local at_ is (j * w + i) * 4
+            # a grain finer than one step of colour hides the bands
+            local grain is (random of null) * 1.6 - 0.3
+            for k in range of 3:
+                local v is 0.0
+                if t < 0.5:
+                    v is near[k] + (mid[k] - near[k]) * t * 2.0
+                else:
+                    v is mid[k] + (far[k] - mid[k]) * (t * 2.0 - 1.0)
+                px[at_ + k] is floor of (v + grain)
+            px[at_ + 3] is 255
+    png_write of [f"{OUT}/pool{water}.png", w, h, px]
+
+# ---- the name ----------------------------------------------------------
+# letters as strokes of light; the two o's are cells
+define stroke(c, pts, half) as:
+    return strand of [c, pts, half, half]
+define arc(cx, cy, rx, ry, from_, to_, n) as:
+    return [[cx + rx * (cos of (from_ + (to_ - from_) * i / n)), cy + ry * (sin of (from_ + (to_ - from_) * i / n))] for i in range of (n + 1)]
+
+define paint_title() as:
+    local c is canvas_new of [520, 206, 26, 136, 46]
+    local half is 0.115
+    local x is 0.62
+    local d is stroke of [c, [[x, -1.55], [x, -0.30]], half]
+    d is d_join of [d, stroke of [c, arc of [x + 0.32, -0.32, 0.32, 0.32, 3.1416, 1.35, 8], half]]
+    d is d_join of [d, stroke of [c, [[x - 0.42, -1.02], [x + 0.55, -1.02]], half]]
+    x is 1.70
+    d is d_join of [d, stroke of [c, [[x, -1.00], [x, 0.0]], half]]
+    d is d_join of [d, d_disc of [c, x, -1.48, 0.17]]
+    x is 2.72
+    d is d_join of [d, d_shell of [d_disc of [c, x, -0.50, 0.50], half]]
+    d is d_join of [d, stroke of [c, [[x + 0.50, -1.95], [x + 0.50, 0.0]], half]]
+    x is 4.22
+    d is d_join of [d, stroke of [c, [[x - 0.50, -0.50], [x + 0.50, -0.50]], half]]
+    d is d_join of [d, stroke of [c, arc of [x, -0.50, 0.50, 0.50, 0.0, -5.35, 26], half]]
+    x is 5.62
+    d is d_join of [d, d_shell of [d_disc of [c, x, -0.50, 0.50], half]]
+    d is d_join of [d, stroke of [c, [[x - 0.50, -1.0], [x - 0.50, 0.92]], half]]
+    x is 10.12
+    d is d_join of [d, stroke of [c, [[x, -1.95], [x, 0.0]], half]]
+    glow of [c, d, 0.55, 0.50, ME.rim]
+    lay_blend of [c, cover of [c, d], [92, 226, 214], [236, 255, 250], v_step of [0.2, -1.9, c.y]]
+    # the cells
+    for o in [[7.22, ME, 0.68], [8.98, KIN, 0.68]]:
+        local cell is d_oval of [c, o[0], -0.50, o[2] * 1.08, o[2], 0.0]
+        local k is o[1]
+        glow of [c, cell, 0.60, 0.50, k.rim]
+        lay_blend of [c, multiply of [cover of [c, cell], 0.92], k.dark, k.bright, v_step of [0.3, -1.4, c.y]]
+        lit of [c, multiply of [multiply of [v_step of [-0.34, 0.0, cell], cover of [c, cell]], 0.5], k.rim]
+        lay_ball of [c, o[0] - 0.04, -0.54, 0.26, 0.24, 0.0, k.nuc0, k.nuc1, 1.0]
+        lay_ball of [c, o[0] + 0.34, -0.30, 0.09, 0.07, 0.4, [150, 50, 30], [255, 160, 100], 1.0]
+        lay_ball of [c, o[0] - 0.34, -0.22, 0.08, 0.06, 0.2, [30, 90, 60], [140, 250, 170], 1.0]
+        lay_ball of [c, o[0] + 0.20, -0.86, 0.07, 0.05, 0.2, [160, 110, 20], [255, 224, 120], 1.0]
+        outline of [c, cell, 0.04, 0.055, k.rim, 1.0]
+    return c
+
+# ---- icons -------------------------------------------------------------
+# One colour with a dark edge, drawn at 16 to 48 pixels.
+INK is [214, 250, 244]
+define icon(shape_of) as:
+    local c is wide of [64, 64, 24]
+    local d is shape_of of c
+    lay_shape of [c, add of [d, -0.10], [4, 18, 28], 0.75]
+    lay_shape of [c, d, INK, 1.0]
+    return c
+
+define bar(c, x0, y0, x1, y1, half) as:
+    return d_limb of [c, x0, y0, half, x1, y1, half]
+define icon_dash(c) as:
+    local d is bar of [c, 0.05, -0.70, 0.80, 0.0, 0.12]
+    d is d_join of [d, bar of [c, 0.80, 0.0, 0.05, 0.70, 0.12]]
+    d is d_join of [d, bar of [c, -0.65, -0.70, 0.10, 0.0, 0.12]]
+    return d_join of [d, bar of [c, 0.10, 0.0, -0.65, 0.70, 0.12]]
+define icon_crown(c) as:
+    local d is d_facet of [c, [[-0.72, 0.18], [0.72, 0.18], [0.66, 0.56], [-0.66, 0.56]]]
+    for q in [[-0.72, -0.44], [0.0, -0.64], [0.72, -0.44]]:
+        local spike is d_facet of [c, [[q[0], q[1]], [q[0] * 0.55 + 0.30, 0.24], [q[0] * 0.55 - 0.30, 0.24]]]
+        d is d_join of [d, d_join of [spike, d_disc of [c, q[0], q[1], 0.11]]]
+    return d
+
+# the parts a cell can wear
+define icon_filter(c) as:
+    # a funnel with three crumbs falling in
+    local d is d_join of [d_facet of [c, [[-1.0, -0.40], [1.0, -0.40], [0.22, 0.42], [-0.22, 0.42]]], bar of [c, 0.0, 0.20, 0.0, 0.94, 0.17]]
+    for p in [[-0.52, -0.80], [0.0, -0.98], [0.52, -0.80]]:
+        d is d_join of [d, d_disc of [c, p[0], p[1], 0.17]]
+    return d
+define icon_fins(c) as:
+    # one swept fin standing on a line of skin, with its rays cut out
+    local d is d_cut of [d_disc of [c, 0.80, 0.66, 1.62], d_disc of [c, 1.56, 0.06, 1.16]]
+    d is v_max of [d, v_max of [add of [c.x, -1.10], add of [c.y, -0.52]]]
+    for p in [[-0.38, 0.36, 0.10, -0.52], [0.02, 0.36, 0.28, -0.28]]:
+        d is d_cut of [d, bar of [c, p[0], p[1], p[2], p[3], 0.06]]
+    return d_join of [d, bar of [c, -0.98, 0.86, 0.98, 0.86, 0.12]]
+define icon_jaw(c) as:
+    # a mouth wide open: three teeth above, two below in their gaps
+    local d is d_shell of [d_oval of [c, 0.0, 0.0, 0.98, 0.80, 0.0], 0.17]
+    for q in range of 5:
+        local x is (q - 2) * 0.27
+        local s is 2.0 * (q % 2) - 1.0
+        d is d_join of [d, d_facet of [c, [[x + 0.23 * s, 0.72 * s], [x - 0.23 * s, 0.72 * s], [x, 0.02 * s]]]]
+    return d
+define icon_jet(c) as:
+    # a rocket, nose to the right, with one flame behind it
+    local both is folded of [c, 0.0]
+    local d is v_max of [d_disc of [both, -0.36, -2.14, 2.58], subtract of [-0.36, c.x]]
+    d is d_join of [d, d_facet of [both, [[-0.36, 0.26], [0.22, 0.26], [-0.40, 0.90], [-0.72, 0.90], [-0.56, 0.50]]]]
+    d is d_cut of [d, d_disc of [c, 0.14, 0.0, 0.17]]
+    return d_join of [d, d_limb of [c, -0.72, 0.0, 0.22, -1.12, 0.0, 0.03]]
+define icon_spikes(c) as:
+    return d_join of [d_disc of [c, 0.0, 0.0, 0.54], d_limb of [around of [c, 8], 0.46, 0.0, 0.17, 1.22, 0.0, 0.01]]
+define icon_coil(c) as:
+    # a spring between two plates, in one stroke
+    local d is d_join of [bar of [c, -0.70, -0.98, 0.70, -0.98, 0.115], bar of [c, -0.70, 0.98, 0.70, 0.98, 0.115]]
+    return d_join of [d, stroke of [c, [[0.0, -0.90], [0.62, -0.60], [-0.62, -0.22], [0.62, 0.20], [-0.62, 0.60], [0.0, 0.90]], 0.115]]
+define icon_poison(c) as:
+    local d is d_melt of [d_disc of [c, 0.0, 0.28, 0.62], d_limb of [c, 0.0, 0.0, 0.38, 0.0, -0.96, 0.02], 0.2]
+    return d_cut of [d, d_join of [d_join of [d_disc of [c, -0.26, 0.24, 0.17], d_disc of [c, 0.26, 0.24, 0.17]], bar of [c, -0.12, 0.66, 0.12, 0.66, 0.055]]]
+define icon_hide(c) as:
+    local d is d_melt of [d_facet of [c, [[-0.76, -0.76], [0.76, -0.76], [0.76, 0.10], [0.0, 0.96], [-0.76, 0.10]]], d_disc of [c, 0.0, 0.0, 0.66], 0.2]
+    for y in [-0.26, 0.22]:
+        d is d_cut of [d, d_shell of [d_disc of [c, 0.0, y - 0.90, 1.0], 0.055]]
+    return d
+
+ICONS is [["dash", icon_dash], ["crown", icon_crown], ["filter", icon_filter], ["fins", icon_fins], ["jaw", icon_jaw], ["jet", icon_jet], ["spikes", icon_spikes], ["coil", icon_coil], ["poison", icon_poison], ["hide", icon_hide]]
+
+# ---- what to bake ------------------------------------------------------
+JOBS is [["me_body", () => paint_body of ME], ["me_fins0", () => paint_fins of [ME, 0.0]], ["me_fins1", () => paint_fins of [ME, 0.5]], ["me_fins2", () => paint_fins of [ME, 1.0]], ["kin_body", () => paint_body of KIN], ["hurt_body", () => paint_hurt of null], ["kin_fins0", () => paint_fins of [KIN, 0.0]], ["kin_fins1", () => paint_fins of [KIN, 0.5]], ["kin_fins2", () => paint_fins of [KIN, 1.0]], ["part_spikes", () => paint_spikes of null], ["part_jaw0", () => paint_jaw of 0.0], ["part_jaw1", () => paint_jaw of 0.5], ["part_jaw2", () => paint_jaw of 1.0], ["part_jet", () => paint_jet of null], ["part_filter", () => paint_filter of null], ["part_coil", () => paint_coil of null], ["part_poison", () => paint_poison of null], ["part_hide", () => paint_hide of null], ["eyes_open", () => paint_eyes of 0], ["eyes_shut", () => paint_eyes of 1], ["dark_levi", () => mark_levi of null], ["fry_levi", () => paint_shrunk of null], ["fry_bead", () => outgrown of [paint_bead of 0, 0.0, 0.0]], ["bead0", () => paint_bead of 0], ["bead1", () => paint_bead of 1], ["graz0", () => paint_graz of -0.16], ["graz1", () => paint_graz of 0.16], ["leaf0", () => paint_leaf of 0], ["leaf1", () => paint_leaf of 1], ["leaf2", () => paint_leaf of 2], ["meat0", () => paint_meat of 0.0], ["meat1", () => paint_meat of 1.4], ["drop_me", () => paint_drop of ME], ["levi0", () => paint_levi of 0], ["levi1", () => paint_levi of 1], ["levi2", () => paint_levi of 2], ["levi_link", () => paint_link of LEVI_NEAR], ["levi_arm0", () => paint_arm of [1, LEVI_NEAR]], ["levi_arm1", () => paint_arm of [-1, LEVI_NEAR]], ["deep_levi", () => paint_levi of [1, LEVI_DEEP]], ["deep_link", () => paint_link of LEVI_DEEP], ["deep_arm0", () => paint_arm of [1, LEVI_DEEP]], ["deep_arm1", () => paint_arm of [-1, LEVI_DEEP]], ["glow_teal", () => paint_glow of [90, 255, 230]], ["glow_green", () => paint_glow of [110, 255, 120]], ["glow_amber", () => paint_glow of [255, 170, 60]], ["glow_red", () => paint_glow of [255, 70, 50]], ["glow_white", () => paint_glow of [255, 255, 255]], ["fear", () => paint_fear of [255, 70, 50]], ["wish", () => paint_wish of null], ["ring", () => paint_ring of [200, 255, 248]], ["ring_hot", () => paint_ring of [255, 190, 90]], ["bubble", () => paint_bubble of null], ["lane", () => paint_lane of 0], ["lane_set", () => paint_lane of 1], ["shield", () => paint_shield of null], ["rays", () => paint_rays of null], ["sting", () => paint_sting of null], ["cloud", () => paint_cloud of null], ["eddy0", () => paint_eddy of 1], ["eddy1", () => paint_eddy of -1], ["title", () => paint_title of null]]
+WATER is [["web", () => paint_web of ["web", 960, WEB_SEED, [44, 176, 150], [140, 246, 214]]], ["web_deep", () => paint_web of ["web_deep", 960, WEB_SEED, [84, 108, 186], [176, 198, 246]]], ["dust0", () => paint_dust of ["dust0", 896, 8, 520, 9, 1.0]], ["dust1", () => paint_dust of ["dust1", 640, 21, 90, 2, 2.0]], ["pool0", () => paint_pool of 0], ["pool1", () => paint_pool of 1], ["pool2", () => paint_pool of 2], ["pool3", () => paint_pool of 3], ["pool4", () => paint_pool of 4]]
+
+# how solid a picture still is where it ends
+define at_edge(c) as:
+    local most is 0.0
+    for x in range of c.w:
+        most is max of [most, c.a[x], c.a[c.n - c.w + x]]
+    for y in range of c.h:
+        most is max of [most, c.a[y * c.w], c.a[y * c.w + c.w - 1]]
+    return most
+
+define wanted(name, picks) as:
+    if (len of picks) == 0:
+        return true
+    for p in picks:
+        if starts_with of [name, p]:
+            return true
+    return false
+
+for pair in ICONS:
+    local shape_of is pair[1]
+    append of [JOBS, [f"icon_{pair[0]}", () => icon of shape_of]]
+
+for i in range of (3 * (2 * TAIL_BENDS + 1)):
+    local part is i % 3
+    local bend is floor of (i / 3)
+    append of [JOBS, [f"me_tail{part}_{bend}", () => paint_tail of [ME, part, (bend - TAIL_BENDS) * TAIL_STEP]]]
+    append of [JOBS, [f"kin_tail{part}_{bend}", () => paint_tail of [KIN, part, (bend - TAIL_BENDS) * TAIL_STEP]]]
+
+# The steps of a mouth that opens, and whether it is hot. Then the hunters:
+# painter, colours, bands on the tail, the eyes and the lift of the outgrown one,
+# and how far back its mark under the bar is solid.
+STEPS is [[0.0, 0], [0.38, 0], [0.72, 1], [1.0, 1]]
+HUNTERS is [["snap", paint_snap, SNAP, null, 0.36, 0.52, 0.0, -9.0], ["lanc", paint_lanc, LANC, [255, 206, 160], 0.20, 0.27, 0.0, -9.0], ["angl", paint_angl, ANGL, null, 0.30, 0.56, 0.9, -9.0], ["eel", paint_eel, EEL, [70, 30, 2], 0.30, 0.44, 0.0, -0.9], ["jell", paint_jell, JELL, [236, 104, 78], 0.34, 0.30, 0.0, -9.0], ["shrk", paint_shrk, SHRK, null, 0.26, 0.52, 0.7, -9.0]]
+for h in HUNTERS:
+    local painter is h[1]
+    local family is h[0]
+    for q in range of (len of STEPS):
+        local step is STEPS[q]
+        append of [JOBS, [f"{family}{q}", () => painter of [step[0], step[1], 0]]]
+    append of [JOBS, [f"{family}_tired", () => painter of [0.0, 0, 1]]]
+    append of [JOBS, [f"fry_{family}", () => outgrown of [painter of [0.0, 0, 0, 1], h[4], h[5], h[6]]]]
+    append of [JOBS, [f"dark_{family}", () => unlit of [painter of [0.0, 0, 0], h[7]]]]
+    for i in range of (2 * STALK_BENDS + 1):
+        local bend is (i - STALK_BENDS) * STALK_STEP
+        append of [JOBS, [f"{family}_tail{i}", () => paint_stalk of [h[2], family, bend, h[3]]]]
+# the tails of the outgrown: a short one for all, and the eel's
+for i in range of (2 * STALK_BENDS + 1):
+    local bend is (i - STALK_BENDS) * STALK_STEP
+    append of [JOBS, [f"fry_tail{i}", () => outgrown of [paint_stalk of [SNAP, "fry", bend, null], 0.0, 0.0]]]
+    append of [JOBS, [f"fryeel_tail{i}", () => outgrown of [paint_stalk of [EEL, "fryeel", bend, [70, 30, 2]], 0.0, 0.0]]]
+
+# what is painted here is what the game asks for, name by name
+painted is [job[0] for job in JOBS]
+for job in WATER:
+    append of [painted, job[0]]
+for name in SPRITE_NAMES:
+    assert of [list_contains of [painted, name], f"the game asks for {name}, and nothing here paints it"]
+for name in painted:
+    assert of [list_contains of [SPRITE_NAMES, name], f"{name} is painted here, and the game never asks for it"]
+
+picks is args of null
+t0 is monotonic_ns of null
+done is 0
+for job in JOBS:
+    if wanted of [job[0], picks]:
+        local painter is job[1]
+        local pic is painter of null
+        # a lane is stretched along the water, and may run up to its edge
+        assert of [(at_edge of pic) < 0.04 or starts_with of [job[0], "lane"], f"{job[0]} is cut off at the edge of its picture"]
+        png_write of [f"{OUT}/{job[0]}.png", pic.w, pic.h, canvas_bytes of pic]
+        done is done + 1
+for job in WATER:
+    if wanted of [job[0], picks]:
+        local painter is job[1]
+        painter of null
+        done is done + 1
+print of f"{done} pictures in {(floor of (((monotonic_ns of null) - t0) / 1000000))} ms"

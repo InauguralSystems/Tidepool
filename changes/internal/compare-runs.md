@@ -1,0 +1,1 @@
+- `tools/compare_runs.eigs BEFORE.csv AFTER.csv` (from eigs-gfx-testkit, where it moved): did a rule change make the game different, or was it luck? Pairs runs by seed and gives the mean change with a 95% interval for every number, and counts for every word column. Each player in the files is compared alone, and where fewer than six pairs differ there is no verdict.

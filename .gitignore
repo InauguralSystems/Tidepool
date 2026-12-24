@@ -1,4 +1,8 @@
 saves/
+__pycache__/
 *.log
 models/
 /screenshot.png
+/moments.png
+/art.png
+/sounds/

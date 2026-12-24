@@ -1,0 +1,332 @@
+# Does your line learn from you?
+#
+#   eigenscript tools/lessons.eigs
+#
+#   --minds F      the trained mind the lines begin with   (assets/minds/mind.txt)
+#   --secs N       how long a lesson lasts in each of four waters, in seconds
+#                  (30), and in whole runs after how many one is stopped      (900)
+#   --times N      how often all of it is repeated with other pools           (12)
+#   --first N      number of the first pool                               (510001)
+#   --procs N      programs side by side                                       (4)
+#   --out F        also write every count as CSV
+#   --beside 1     something else: whole runs as the game goes them, --times of them
+#                  for each of eight players, in the pool --depth (0 is the first).
+#                  The line has seen one run of the player before. What do you take
+#                  of what is there, and what do the daughters who swim beside you?
+#   --takes 1      something else: what the daughters of a steady player take at each
+#                  strength of a wish, in whole runs, and what src/habits.eigs says
+#                  about it (TAKES). The table holds the mean of --depth 0 and
+#                  --depth 3: measure again when another mind ships or a rule about
+#                  food changes
+#
+# Five scripted players of different temperament each teach a line that knows
+# nothing yet, for two minutes. Then the player and the line it taught swim alone
+# in pools that neither has seen, and so do a line that nobody taught and the brain
+# with all that was bred into it. What they do is counted: grazers caught, tails
+# bitten and dashes, a minute, and how often they were bitten. The last water is left
+# out: everybody bites the leviathan's tail, because that is how a run is won. The
+# last three columns say what they took of what was there to take, counted as a line
+# counts.
+#
+# A line swims better than most of its teachers and gets to more, so it need not
+# reach the same numbers a minute. At the end, for each deed, the teacher who does it
+# most is compared with the one who does it least, and then their two lines, with an
+# interval of 95%. 100% are lines as different as their teachers, 0% lines that
+# learned nothing.
+load_file of "src/all.eigs"
+load_file of "tools/options.eigs"
+load_file of "tools/run_stats.eigs"
+
+TEACHERS is ["gentle", "grazes-only", "steady", "fierce", "reckless"]
+# what is counted, and where in a row it stands
+COLUMNS is ["who", "teacher", "pool", "ticks", "grazers", "tails", "dashes", "bitten", "took_g", "had_g", "took_t", "had_t", "took_d", "had_d"]
+DEEDS is 4
+SHARES is 8
+# the first of the deeds are what a line can take over
+LEARNED is 3
+LESSON_WATERS is 4
+# while one wish is measured the other is this strong
+MIDDLE is 0.3
+PLAYERS is ["novice", "casual", "steady", "expert", "grazes-only", "gentle", "fierce", "reckless"]
+# the run before is swum in the pool so far on
+RUN_BEFORE is 100000
+# the events that make up the deeds of a row
+DID is ["ate_grazer", "tail_bitten", "dash", "bitten"]
+
+# Let somebody play alone, in each of the waters for a while, and count what they
+# do and what they could have done. A line may learn from it.
+define count_deeds(pilot_of, seed, seconds, w, line) as:
+    local t is new_tally of null
+    local ticks is 0
+    local counts is new_line of w
+    counts.keep is 1.0
+    for water in range of LESSON_WATERS:
+        local g is new_game of (seed + water)
+        begin_in of [g, water]
+        local fly is pilot_of of (seed + water)
+        loop while g.tick < seconds * 60 and g.over == 0 and g.water < BOSS_WATER:
+            fly of [g, g.me]
+            line_watches of [counts, g, g.me]
+            if line != null:
+                line_watches of [line, g, g.me]
+            game_tick of g
+            tally_tick of [t, g]
+            if (len of g.offer) > 0:
+                choose_part of g
+                g.offer is []
+                _alone of g
+        ticks is ticks + g.tick
+    local out is [ticks, t.grazers, t.bites, t.dashes, t.bitten]
+    for i in range of HABITS:
+        append of [out, counts.took[i]]
+        append of [out, counts.had[i]]
+    return out
+
+# somebody new for every pool, who plays by a script or with the mind of a line
+define by_script(name) as:
+    return (seed) => (_scripted of [name, seed])
+define _scripted(name, seed) as:
+    local p is new_pilot of [SKILLS[name], seed]
+    return (g, c) => script_pilot of [g, c, p]
+define by_line(line) as:
+    return (seed) => (_minded of line)
+define _minded(line) as:
+    local m is mind_of_line of line
+    return (g, c) => mind_pilot of [g, c, m]
+
+define _as_row(who, name, seed, counts) as:
+    return f"{who},{name},{seed},{join of [[f"{v}" for v in counts], ","]}"
+
+# One repetition: rows of COLUMNS, and what each line says it has learned.
+define once(w, seed, seconds) as:
+    local out is []
+    define note(who, teacher, counts) as:
+        append of [out, _as_row of [who, teacher, seed, counts]]
+    note of ["bred", "", count_deeds of [by_line of (bred_line of w), seed + 50, seconds, w, null]]
+    note of ["untaught", "", count_deeds of [by_line of (new_line of w), seed + 50, seconds, w, null]]
+    for name in TEACHERS:
+        local line is new_line of w
+        count_deeds of [by_script of name, seed, seconds, w, line]
+        note of ["teacher", name, count_deeds of [by_script of name, seed + 50, seconds, w, null]]
+        note of ["taught", name, count_deeds of [by_line of line, seed + 50, seconds, w, null]]
+        for t in (line_traits of line):
+            append of [out, f"says,{name},{seed},{t}"]
+    return out
+
+# A whole run with daughters who have the mind of the line, and the line learns if
+# `learns` is 1. Returns what the player did and what the daughters did, outside the
+# last water: a list of counts each.
+define _notes_of(w) as:
+    local counts is new_line of w
+    counts.keep is 1.0
+    return {"ticks": 0, "did": [0 for d in DID], "counts": counts}
+define swim_beside(w, name, seed, depth, seconds, line, learns) as:
+    local g is new_game of [seed, depth]
+    local fly is _scripted of [name, seed]
+    local minds is {}
+    # the player, whoever that is now, and then every daughter by her number
+    local notes is {"player": _notes_of of w}
+    loop while g.over == 0 and g.tick < seconds * 60:
+        local swim is {}
+        dict_set of [swim, f"{g.me.id}", notes.player]
+        fly of [g, g.me]
+        if learns == 1:
+            line_watches of [line, g, g.me]
+        line_watches of [notes.player.counts, g, g.me]
+        fly_daughters of [g, line, minds]
+        for k in g.kin:
+            local id is f"{k.id}"
+            if not (has_key of [notes, id]):
+                dict_set of [notes, id, _notes_of of w]
+            dict_set of [swim, id, notes[id]]
+            line_watches of [notes[id].counts, g, k]
+        local counted is g.water < BOSS_WATER
+        game_tick of g
+        loop while (len of g.offer) > 0:
+            if (choose_part of g) < 0:
+                g.offer is []
+        if counted:
+            for id in (keys of swim):
+                swim[id].ticks is swim[id].ticks + 1
+            for e in g.events:
+                local id is f"{e.n}"
+                if e.what == "tail_bitten":
+                    id is f"{e.who}"
+                for q in range of (len of DID):
+                    if e.what == DID[q] and (has_key of [swim, id]):
+                        swim[id].did[q] is swim[id].did[q] + 1
+    local out is []
+    for who_ in ["player", "daughters"]:
+        local some is [notes[k] for k in (keys of notes) if (k == "player") == (who_ == "player")]
+        local row is [sum of [v.ticks for v in some]]
+        for q in range of (len of DID):
+            append of [row, sum of [v.did[q] for v in some]]
+        for i in range of HABITS:
+            append of [row, sum of [v.counts.took[i] for v in some]]
+            append of [row, sum of [v.counts.had[i] for v in some]]
+        append of [out, row]
+    return out
+
+define once_beside(w, seed, depth, seconds) as:
+    local out is []
+    for name in PLAYERS:
+        local line is new_line of w
+        swim_beside of [w, name, seed + RUN_BEFORE, depth, seconds, line, 1]
+        # (as the game does when the next run begins)
+        line_begins of line
+        local both is swim_beside of [w, name, seed, depth, seconds, line, 1]
+        append of [out, _as_row of ["player", name, seed, both[0]]]
+        append of [out, _as_row of ["daughters", name, seed, both[1]]]
+    return out
+
+# The same for the table of wishes: "wish,<dashes>:<habit>:<strength>,...".
+define once_wishing(w, seed, depth, seconds) as:
+    local out is []
+    for dashes in range of (len of TAKES):
+        for habit in range of (len of TAKES[dashes]):
+            for q in TAKES[dashes][habit]:
+                local line is new_line of w
+                line_dashes of [line, dashes]
+                line_wants of [line, 1 - habit, MIDDLE]
+                line_wants of [line, habit, q[0]]
+                append of [out, _as_row of ["wish", f"{dashes}:{habit}:{q[0]}", seed, (swim_beside of [w, "steady", seed, depth, seconds, line, 0])[1]]]
+    return out
+
+# a minute of play holds how many of the q-th deed, over all these rows?
+define _a_minute(rows, q) as:
+    local ticks is sum of [num of r[3] for r in rows]
+    return (sum of [num of r[DEEDS + q] for r in rows]) * 3600.0 / (max of [1, ticks])
+
+# and how much of what was there to take did they take of the i-th kind, in percent?
+define _share(rows, i) as:
+    local had is sum of [num of r[SHARES + 2 * i + 1] for r in rows]
+    return 100.0 * (sum of [num of r[SHARES + 2 * i] for r in rows]) / (max of [1.0, had])
+
+define _rows_of(rows, who, name) as:
+    return [r for r in rows if r[0] == who and r[1] == name]
+
+# How far apart two of them are in the q-th deed, repetition by repetition:
+# [mean, how far the interval of 95% reaches to each side].
+define _apart(rows, who, more, less, q) as:
+    local a is _rows_of of [rows, who, more]
+    local d is []
+    for r in a:
+        local b is [s for s in (_rows_of of [rows, who, less]) if s[2] == r[2]]
+        append of [d, (_a_minute of [([r]), q]) - (_a_minute of [b, q])]
+    local m is (sum of d) / (len of d)
+    local spread is sqrt of ((sum of [(v - m) * (v - m) for v in d]) / (max of [1, (len of d) - 1]))
+    return [m, 1.96 * spread / (sqrt of (len of d))]
+
+define _tenths(v) as:
+    return f"{(round of (v * 10)) / 10.0}"
+define _row(title, some) as:
+    local cells is [_pad of [title, 24, false]]
+    for q in range of (LEARNED + 1):
+        append of [cells, _pad of [_tenths of (_a_minute of [some, q]), 9, true]]
+    for i in range of HABITS:
+        append of [cells, _pad of [f"{round of (_share of [some, i])}%", 9, true]]
+    return join of [cells, ""]
+
+define hire(command) as:
+    return exec_capture of (command)
+
+define tell_lessons(rows, seconds) as:
+    print of f"deeds a minute, after {LESSON_WATERS * seconds} s of lessons; and what was taken of what was there"
+    print of ((_pad of ["", 24, false]) + (join of [[_pad of [d, 9, true] for d in (COLUMNS[DEEDS:DEEDS + LEARNED + 1])], ""]) + "  grazers    tails    meals dashed for")
+    print of (_row of ["bred, all its appetite", _rows_of of [rows, "bred", ""]])
+    print of (_row of ["a line that saw nobody", _rows_of of [rows, "untaught", ""]])
+    for name in TEACHERS:
+        print of (_row of [name, _rows_of of [rows, "teacher", name]])
+        print of (_row of ["  its line", _rows_of of [rows, "taught", name]])
+        local said is {}
+        for r in (_rows_of of [rows, "says", name]):
+            if said[r[3]] == null:
+                dict_set of [said, r[3], 0]
+            said[r[3]] is said[r[3]] + 1
+        print of f"    says: {join of [[f"{k} ({said[k]})" for k in keys of said], ", "]}"
+    print of ""
+    print of "Do lines differ as their teachers do?"
+    for q in range of LEARNED:
+        local most is TEACHERS[0]
+        local least is TEACHERS[0]
+        for name in TEACHERS:
+            local does is _a_minute of [_rows_of of [rows, "teacher", name], q]
+            if does > (_a_minute of [_rows_of of [rows, "teacher", most], q]):
+                most is name
+            if does < (_a_minute of [_rows_of of [rows, "teacher", least], q]):
+                least is name
+        local theirs is _apart of [rows, "teacher", most, least, q]
+        local lines is _apart of [rows, "taught", most, least, q]
+        print of f"{_pad of [COLUMNS[DEEDS + q], 9, false]}{most} against {least}: {_tenths of theirs[0]} apart, their lines {_tenths of lines[0]} ({_tenths of (lines[0] - lines[1])} to {_tenths of (lines[0] + lines[1])}), {round of (100 * lines[0] / (max of [0.01, theirs[0]]))}%"
+    local worst is TEACHERS[0]
+    for name in TEACHERS:
+        if (_a_minute of [_rows_of of [rows, "taught", name], LEARNED]) > (_a_minute of [_rows_of of [rows, "taught", worst], LEARNED]):
+            worst is name
+    print of f"bitten most: the line of {worst}, {_tenths of (_a_minute of [_rows_of of [rows, "taught", worst], LEARNED])} a minute; untaught {_tenths of (_a_minute of [_rows_of of [rows, "untaught", ""], LEARNED])}"
+
+define tell_beside(rows) as:
+    print of "you, and the daughters who swim beside you: deeds a minute, and what was taken of what was there"
+    print of ((_pad of ["", 24, false]) + (join of [[_pad of [d, 9, true] for d in (COLUMNS[DEEDS:DEEDS + LEARNED + 1])], ""]) + "  grazers    tails    meals dashed for")
+    local far is [0.0, ""]
+    for name in PLAYERS:
+        local you is _rows_of of [rows, "player", name]
+        local hers is _rows_of of [rows, "daughters", name]
+        print of (_row of [name, you])
+        print of (_row of ["  daughters", hers])
+        for i in [HUNTS, BITES]:
+            local apart is abs of ((_share of [hers, i]) - (_share of [you, i]))
+            if apart > far[0]:
+                far is [apart, f"{COLUMNS[DEEDS + i]} beside a {name} player"]
+    print of f"farthest apart: {_tenths of far[0]} points, {far[1]}"
+
+define tell_wishes(rows) as:
+    for dashes in range of (len of TAKES):
+        for habit in range of (len of TAKES[dashes]):
+            print of (["grazers near by", "tails in reach"][habit] + [", she saves her dashes", ", she dashes at her food"][dashes])
+            for q in TAKES[dashes][habit]:
+                local some is _rows_of of [rows, "wish", f"{dashes}:{habit}:{q[0]}"]
+                local had is sum of [num of r[SHARES + 2 * habit + 1] for r in some]
+                print of f"  a wish of {q[0]}: takes {(round of (_share of [some, habit])) / 100.0} of {had}, and src/habits.eigs says {q[1]}"
+
+o is read_options of [args of null, {"minds": "assets/minds/mind.txt", "secs": 0, "times": 12, "first": 510001, "procs": 4, "out": "", "takes": 0, "beside": 0, "depth": 0, "work": -1}, "lessons"]
+if o.secs == 0:
+    o.secs is 30
+    if o.beside + o.takes != 0:
+        o.secs is 900
+if o.work >= 0:
+    w is (load_mind of o.minds).w
+    lines is []
+    for i in range of o.times:
+        if i % o.procs == o.work:
+            part is null
+            if o.takes != 0:
+                part is once_wishing of [w, o.first + i, o.depth, o.secs]
+            elif o.beside != 0:
+                part is once_beside of [w, o.first + i, o.depth, o.secs]
+            else:
+                part is once of [w, o.first + 100 * i, o.secs]
+            for l in part:
+                append of [lines, l]
+    print of (join of [lines, "\n"])
+else:
+    seed_random of 1
+    hands is []
+    for p in range of o.procs:
+        append of [hands, spawn of [hire, [exe_path of null, "tools/lessons.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--minds", o.minds, "--secs", f"{o.secs}", "--times", f"{o.times}", "--first", f"{o.first}", "--takes", f"{o.takes}", "--beside", f"{o.beside}", "--depth", f"{o.depth}"]]]
+    rows is []
+    for h in hands:
+        r is thread_join of h
+        if r[0] != 0:
+            print of f"lessons: a worker failed: {r[1]}"
+            exit of 1
+        for l in (split of [trim of r[1], "\n"]):
+            if l != "":
+                append of [rows, split of [l, ","]]
+    if o.out != "":
+        write_text of [o.out, (join of [COLUMNS, ","]) + "\n" + (join of [[join of [r, ","] for r in rows if r[0] != "says"], "\n"]) + "\n"]
+    if o.takes != 0:
+        tell_wishes of (rows)
+    elif o.beside != 0:
+        tell_beside of (rows)
+    else:
+        tell_lessons of [rows, o.secs]

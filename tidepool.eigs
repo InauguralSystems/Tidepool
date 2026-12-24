@@ -1,739 +1,158 @@
 # ============================================================
-# Tidepool — A Spore-inspired cell-stage game in EigenScript
+# Tidepool: eat, divide, outgrow what hunts you
 # ============================================================
+#   WASD, the arrows or the left mouse button   swim
+#   Space or the right mouse button             dash
+#   E                                           divide, from three quarters of the bar
+#   Esc                                         pause     M  sound
 #
-# Controls:
-#   W/Up     — thrust
-#   S/Down   — brake
-#   A/Left   — turn left
-#   D/Right  — turn right
-#   1        — buy speed (5 DNA)
-#   2        — buy sense (5 DNA)
-#   3        — buy spikes (5 DNA)
-#   Tab      — toggle watch mode (AI plays)
-#   Escape   — pause (during play) / back
-#
-# Headless modes:
-#   eigenscript tidepool.eigs --demo 500 --seed 42
-#   eigenscript tidepool.eigs --demo 500 --seed 42 --batch 20
-#   eigenscript tidepool.eigs --version
+# Every pool has a number, shown in the corner of the pause and the last screen:
+#   eigenscript tidepool.eigs --seed 42         swim in it again
 
-load_file of "src/game.eigs"
-load_file of "src/persistence.eigs"
-load_file of "src/neural.eigs"
-load_file of "src/audio.eigs"
+load_file of "src/all.eigs"
 
-# ============================================================
-# CLI argument parsing
-# ============================================================
+USAGE is ["eigenscript tidepool.eigs", "  --seed 42       swim in this pool: its number is on the pause and the last screen", "", "Without a window:", "  --demo 7200     the trained brain swims, for so many ticks at most (60 a second)", "  --batch 20      so many pools, one after the other, for 7200 ticks unless --demo says else", "  --version"]
 
-define parse_args() as:
-    argv is args of null
-    result is {"demo": -1, "seed": -1, "batch": 1, "version": 0}
-    i is 0
+RECORD_PATH is "saves/record.json"
+WINDOW_W is 1024
+WINDOW_H is 640
+
+define _refuse(text) as:
+    print of f"tidepool: {text}"
+    exit of 2
+
+# a whole number of nine digits at most, or -1
+define _whole_number(text) as:
+    try:
+        local v is num of text
+        if v >= 0 and v <= 999999999 and v == (floor of v):
+            return floor of v
+    catch err:
+        if err.kind != "value":
+            throw of err
+    return -1
+
+define parse_args(argv) as:
+    local cli is {"demo": 0, "seed": -1, "batch": 0, "version": 0, "help": 0}
+    local i is 0
     loop while i < (len of argv):
-        match argv[i]:
-            case "--version":
-                result.version is 1
-            case "--demo":
-                if i + 1 < (len of argv):
-                    i is i + 1
-                    result.demo is floor of (num of argv[i])
-            case "--seed":
-                if i + 1 < (len of argv):
-                    i is i + 1
-                    result.seed is floor of (num of argv[i])
-            case "--batch":
-                if i + 1 < (len of argv):
-                    i is i + 1
-                    result.batch is floor of (num of argv[i])
+        local name is argv[i]
+        if name == "--version" or name == "--help":
+            cli[name[2:]] is 1
+        elif list_contains of [["--demo", "--seed", "--batch"], name]:
+            i is i + 1
+            local v is -1
+            if i < (len of argv):
+                v is _whole_number of argv[i]
+            if v < 0:
+                _refuse of f"{name} needs a whole number, of nine digits at most"
+            cli[name[2:]] is v
+        else:
+            _refuse of f"unknown argument {name}; --help lists what there is"
         i is i + 1
-    return result
+    if cli.seed < 0:
+        cli.seed is (monotonic_ns of null) % 1000000
+    if cli.batch > 0 and cli.demo == 0:
+        cli.demo is 7200
+    cli.batch is max of [1, cli.batch]
+    return cli
 
-cli is parse_args of null
+# The trained brain plays without a window; one line for each run.
+define demo(ticks, seed, batch) as:
+    for b in range of batch:
+        local app is new_app of [seed, blank_record of null, load_minds of null]
+        app.other is seed + b - 1
+        app_start of [app, "brain"]
+        loop while app.game.over == 0 and app.game.tick < ticks:
+            app_tick of app
+        local g is app.game
+        local t is app.tally
+        local ending is "still swimming"
+        if g.won == 1:
+            ending is "won"
+        elif g.over == 1:
+            ending is g.cause
+        print of f"seed {g.seed}: {clock_text of g.tick}, water {g.water + 1}, {ending}; {t.plants} plants, {t.dodged} dodged, {t.bitten} bites taken, {t.bites} given"
 
-# --version: report the version (the VERSION file is the single source of
-# truth) and exit before opening a window.
-if cli.version == 1:
-    tp_version is "unknown"
-    if file_exists of "VERSION":
-        tp_version is trim of (read_text of "VERSION")
-    print of f"Tidepool {tp_version}"
+# Returns 1 when the record could not be written.
+define keep(record) as:
+    if (save_record of [RECORD_PATH, record]) == 0:
+        print of f"tidepool: {RECORD_PATH} cannot be written, so this run will not be remembered"
+        return 1
+    return 0
+
+define play(seed) as:
+    if (no_screen of null) == 1 or not (gfx_open of [WINDOW_W, WINDOW_H, "Tidepool"]):
+        print of "tidepool: no window. It needs SDL2 and a display."
+        exit of 1
+    sprites_open of null
+    audio_begin of null
+    local app is new_app of [seed, load_record of RECORD_PATH, load_minds of null]
+    app.damaged is record_damaged of null
+    app_resize of [WINDOW_W, WINDOW_H]
+    local step_ms is 1000.0 / 60.0
+    local debt is 0.0
+    local before is gfx_ticks of null
+    local muted is -1
+    local pictures is 0
+    local probes is {"last": []}
+    loop while app.quit == 0:
+        app_listen of [app, gfx_poll]
+        local now is gfx_ticks of null
+        local run is sim_catchup of [debt, now - before, step_ms, 5, 250.0]
+        before is now
+        debt is run[1]
+        for i in range of run[0]:
+            app_tick of app
+        if pictures % PROBE_EVERY == 0:
+            # what was still under way does not count
+            gfx_read of [0, 0]
+            local began is monotonic_ns of null
+            app_draw of app
+            gfx_read of [0, 0]
+            if (paints_too_long of [probes, ((monotonic_ns of null) - began) / 1000000.0]) == 1:
+                light_less of null
+        else:
+            app_draw of app
+        pictures is pictures + 1
+        gfx_present of null
+        if muted != 1 - app.sound:
+            muted is 1 - app.sound
+            audio_mute of muted
+        audio_step of null
+        local danger is 0.0
+        local heard is app.events
+        if app.screen == "play" and not (app_waits of app):
+            danger is danger_of of app.game
+        audio_frame of [heard, app.game, app.frame, danger]
+        app.events is []
+        if app.save == 1:
+            app.save is 0
+            app.unsaved is keep of app.record
+        # a screen that waits for its next picture has held the program back;
+        # where none does, sleep out the step
+        local rest is step_ms - ((gfx_ticks of null) - now)
+        if rest >= 2.0:
+            gfx_delay of (floor of rest)
+    keep of app.record
+    audio_end of null
+    ui_close_fonts of null
+    sprites_close of null
+    gfx_close of null
+
+cli is parse_args of (args of null)
+if cli.help == 1:
+    for line in USAGE:
+        print of line
     exit of 0
-
-# ============================================================
-# Headless demo mode
-# ============================================================
-
-if cli.demo >= 0:
-    define run_demo_episode(ticks, seed_val) as:
-        game is new_game of [60.0, 30.0, seed_val]
-        for t in range of ticks:
-            autopilot_decide of game
-            game_tick of game
-            if game.game_over == 1:
-                break
-        return {
-            "score": game.score,
-            "energy": game.energy,
-            "food": game.food_eaten,
-            "tier": game.scale_tier,
-            "ticks": game.tick,
-            "alive": 1 - game.game_over
-        }
-
-    base_seed is cli.seed
-    if base_seed < 0:
-        base_seed is random_int of [1, 99999]
-
-    if cli.batch <= 1:
-        # Single demo run
-        r is run_demo_episode of [cli.demo, base_seed]
-        print of f"seed={base_seed} ticks={r.ticks} score={r.score} energy={r.energy} food={r.food} tier={r.tier} alive={r.alive}"
-    else:
-        # Batch run with aggregate stats
-        total_score is 0
-        total_food is 0
-        total_energy is 0
-        total_ticks is 0
-        survived is 0
-
-        for ep in range of cli.batch:
-            ep_seed is base_seed + ep
-            r is run_demo_episode of [cli.demo, ep_seed]
-            total_score is total_score + r.score
-            total_food is total_food + r.food
-            total_energy is total_energy + r.energy
-            total_ticks is total_ticks + r.ticks
-            survived is survived + r.alive
-
-        n is cli.batch
-        print of f"episodes={n} demo_ticks={cli.demo} seed={base_seed}"
-        print of f"  survived: {survived}/{n}"
-        print of f"  avg_score: {total_score / n}"
-        print of f"  avg_food: {total_food / n}"
-        print of f"  avg_energy: {total_energy / n}"
-        print of f"  avg_ticks: {total_ticks / n}"
-
-    # Exit without opening a window
-    return null
-
-# ============================================================
-# Graphical mode — load renderer, editor, UI
-# ============================================================
-
-load_file of "src/renderer.eigs"
-load_file of "src/editor.eigs"
-import ui
-load_file of "src/ui_hit.eigs"
-load_file of "src/ui_overlays.eigs"
-
-WINDOW_W is 800
-WINDOW_H is 600
-
-# ============================================================
-# Game states
-# ============================================================
-STATE_DIET_CHOICE is 0
-STATE_PLAYING is 1
-STATE_PAUSED is 2
-STATE_GAME_OVER is 3
-STATE_EDITOR is 4
-
-# ============================================================
-# Open window
-# ============================================================
-result is gfx_open of [WINDOW_W, WINDOW_H, "Tidepool"]
-audio_game_init of null
-audio_start_music of null
-running is 1
-if not result:
-    print of "Failed to open graphics window"
-    running is 0
+# The pictures, the sounds and the trained mind are looked for where you are,
+# not where the program is: elsewhere it would play with an untrained mind.
+if not (file_exists of "assets/minds/mind.txt"):
+    print of "tidepool: start it in its own folder, the one that has assets in it"
+    exit of 2
+if cli.version == 1:
+    print of f"Tidepool {trim of (read_text of "VERSION")}"
+elif cli.demo > 0:
+    demo of [cli.demo, cli.seed, cli.batch]
 else:
-    draw_open_hud_font of null
-    draw_open_light of null
-
-# ============================================================
-# Game state
-# ============================================================
-game is null
-game_state is STATE_DIET_CHOICE
-bg_tick is 0
-prev_tier is 0
-toast_text is ""
-toast_timer is 0
-tutorial_shown is 0
-watch_mode is 0
-watch_diet is 0
-obs_stack is new_observation_stack of null
-neural is policy_to_buffers of (load_policy of null)
-if neural != null:
-    print of "Neural policy loaded"
-
-# High score
-high_score is 0
-
-high_score is load_high_score of null
-
-# Input state (held keys)
-keys_held is {
-    "thrust": 0, "brake": 0,
-    "left": 0, "right": 0
-}
-
-# ============================================================
-# Build all UI overlays (builders: src/ui_overlays.eigs)
-# ============================================================
-
-diet_overlay is build_diet_overlay of [WINDOW_W, WINDOW_H]
-pause_overlay is build_pause_overlay of [WINDOW_W, WINDOW_H]
-gameover_overlay is build_gameover_overlay of [WINDOW_W, WINDOW_H]
-hud_panel is build_hud_panel of [WINDOW_W, WINDOW_H, HUD_HEIGHT]
-
-# ============================================================
-# HUD update — sync widget values from game state each frame
-# ============================================================
-
-define update_hud(g) as:
-    # Energy bar
-    energy_bar is ui.find_by_id of [hud_panel, "hud_energy_bar"]
-    if energy_bar != null:
-        if g.energy > 0:
-            energy_bar.value is g.energy / 100.0
-        else:
-            energy_bar.value is 0
-
-    # Score
-    score_w is ui.find_by_id of [hud_panel, "hud_score"]
-    if score_w != null:
-        score_w.text is f"Score: {g.score}"
-
-    # DNA (show mate threshold)
-    dna_w is ui.find_by_id of [hud_panel, "hud_dna"]
-    if dna_w != null:
-        threshold is mate_dna_threshold of g
-        dna_w.text is f"DNA: {g.dna}/{threshold}"
-
-    # Tier
-    tier_w is ui.find_by_id of [hud_panel, "hud_tier"]
-    if tier_w != null:
-        tier_w.text is f"Tier {g.scale_tier}"
-
-    # Food
-    food_w is ui.find_by_id of [hud_panel, "hud_food"]
-    if food_w != null:
-        food_w.text is f"Food: {g.food_eaten}"
-
-    # Upgrade button labels with cost and level
-    spd_w is ui.find_by_id of [hud_panel, "hud_spd"]
-    if spd_w != null:
-        spd_w.label is f"Spd {g.speed_level} [5]"
-        if g.dna < 5:
-            spd_w.enabled is 0
-        else:
-            spd_w.enabled is 1
-
-    sns_w is ui.find_by_id of [hud_panel, "hud_sns"]
-    if sns_w != null:
-        sns_w.label is f"Sns {g.sense_level} [5]"
-        if g.dna < 5:
-            sns_w.enabled is 0
-        else:
-            sns_w.enabled is 1
-
-    spk_w is ui.find_by_id of [hud_panel, "hud_spk"]
-    if spk_w != null:
-        spk_w.label is f"Spk {g.spikes_level} [5]"
-        if g.dna < 5:
-            spk_w.enabled is 0
-        else:
-            spk_w.enabled is 1
-
-    # Upgrade level display
-    lvl_w is ui.find_by_id of [hud_panel, "hud_lvl"]
-    if lvl_w != null:
-        lvl_w.text is f"S:{g.speed_level} N:{g.sense_level} K:{g.spikes_level}"
-
-    # Alignment bar — 0.0 = full herbivore (green), 1.0 = full carnivore (red)
-    total_eaten is g.plants_eaten + g.meat_eaten
-    if total_eaten > 0:
-        align_val is g.meat_eaten / total_eaten
-    else:
-        align_val is 0.5
-    align_w is ui.find_by_id of [hud_panel, "hud_align"]
-    if align_w != null:
-        align_w.value is align_val
-
-    # Message line
-    msg_w is ui.find_by_id of [hud_panel, "hud_msg"]
-    if msg_w != null:
-        msg_w.text is g.message
-
-# ============================================================
-# Update game over overlay with final stats
-# ============================================================
-
-define update_gameover_overlay(g) as:
-    reason_w is ui.find_by_id of [gameover_overlay, "go_reason"]
-    if reason_w != null:
-        if g.game_over_reason == GAME_OVER_STARVED:
-            reason_w.text is "You starved to death..."
-        elif g.game_over_reason == GAME_OVER_CONSUMED:
-            reason_w.text is "Consumed by a predator!"
-        elif g.game_over_reason == GAME_OVER_EPIC:
-            reason_w.text is "Devoured by a leviathan!"
-        else:
-            reason_w.text is "You perished."
-
-    score_w is ui.find_by_id of [gameover_overlay, "go_score"]
-    if score_w != null:
-        score_w.text is f"Score: {g.score}"
-
-    hi_w is ui.find_by_id of [gameover_overlay, "go_hiscore"]
-    if hi_w != null:
-        hi_w.text is f"Best: {high_score}"
-
-    food_w is ui.find_by_id of [gameover_overlay, "go_food"]
-    if food_w != null:
-        food_w.text is f"Plants: {g.plants_eaten}"
-
-    meat_w is ui.find_by_id of [gameover_overlay, "go_meat"]
-    if meat_w != null:
-        meat_w.text is f"Meat: {g.meat_eaten}"
-
-    tier_w is ui.find_by_id of [gameover_overlay, "go_tier"]
-    if tier_w != null:
-        tier_w.text is f"Tier: {g.scale_tier}"
-
-    dna_w is ui.find_by_id of [gameover_overlay, "go_dna"]
-    if dna_w != null:
-        dna_w.text is f"DNA: {g.dna}"
-
-    upgrades_w is ui.find_by_id of [gameover_overlay, "go_upgrades"]
-    if upgrades_w != null:
-        upgrades_w.text is f"S:{g.speed_level} N:{g.sense_level} K:{g.spikes_level}"
-
-    time_w is ui.find_by_id of [gameover_overlay, "go_time"]
-    if time_w != null:
-        secs is floor of (g.tick / 60)
-        time_w.text is f"Time: {secs}s"
-
-    newbest_w is ui.find_by_id of [gameover_overlay, "go_newbest"]
-    if newbest_w != null:
-        if g.score >= high_score and g.score > 0:
-            newbest_w.text is "NEW HIGH SCORE!"
-            newbest_w.x is floor of ((420 - 15 * 18) / 2)
-        else:
-            newbest_w.text is ""
-
-# ============================================================
-# Start a new game with the chosen diet
-# ============================================================
-
-define start_game(diet_choice) as:
-    game is new_game of [60.0, 30.0, random_int of [1, 99999]]
-    # Apply diet choice (0 = herbivore, 1 = carnivore)
-    if diet_choice == 1:
-        game.creature.mouth_type is MOUTH_JAW
-        game.creature.palette is 1
-        game.creature.appendages[0] is APPENDAGE_CLAW
-        game.creature.appendages[1] is APPENDAGE_CLAW
-        game.creature.appendages[2] is APPENDAGE_FIN
-        game.creature.appendages[3] is APPENDAGE_FIN
-        game.creature.spikes[0] is 1
-        game.creature.spikes[1] is 1
-        game.speed_level is 1
-        game.alignment is 1
-    else:
-        game.creature.mouth_type is MOUTH_FILTER
-        game.creature.palette is 0
-        game.creature.appendages[0] is APPENDAGE_FIN
-        game.creature.appendages[1] is APPENDAGE_FIN
-        game.creature.appendages[2] is APPENDAGE_CILIA
-        game.creature.appendages[3] is APPENDAGE_CILIA
-        game.alignment is -1
-    # Load saved creature if available
-    load_creature of game.creature
-    prev_tier is game.scale_tier
-    tutorial_shown is 0
-    keys_held.thrust is 0
-    keys_held.brake is 0
-    keys_held.left is 0
-    keys_held.right is 0
-    return game
-
-# ============================================================
-# Toast rendering — lightweight in-game notifications
-# ============================================================
-
-define draw_toast(text, timer, screen_w) as:
-    if timer <= 0:
-        return null
-    # Fade: full for first 80%, then fade out
-    alpha is 220
-    if timer < 30:
-        alpha is floor of (220 * timer / 30)
-    tw is (len of text) * 12 + 16
-    tx is floor of ((screen_w - tw) / 2)
-    ty is 60
-    draw_rrect of [tx, ty, tw, 28, 4, 30, 30, 50, alpha]
-    if alpha > 80:
-        draw_text of [tx + 8, ty + 6, text, 220, 220, 240, 2]
-
-# ============================================================
-# Tutorial overlay — shown during early gameplay
-# ============================================================
-
-define draw_tutorial(game, screen_w) as:
-    if game.tick > 300:
-        return null
-    if game.food_eaten > 0:
-        return null
-    # Fade out toward tick 300
-    alpha is 200
-    remaining is 300 - game.tick
-    if remaining < 60:
-        alpha is floor of (200 * remaining / 60)
-    tw is 380
-    tx is floor of ((screen_w - tw) / 2)
-    ty is 100
-    draw_rrect of [tx, ty, tw, 80, 4, 20, 25, 45, alpha]
-    if alpha > 60:
-        draw_text of [tx + 12, ty + 10, "WASD or Arrow keys to move", 180, 200, 220, 2]
-        draw_text of [tx + 12, ty + 32, "Eat green food to survive", 120, 200, 120, 2]
-        draw_text of [tx + 12, ty + 54, "Avoid red predators!", 200, 120, 120, 2]
-
-# ============================================================
-# Main game loop
-# ============================================================
-
-# Frame pacing state. game_tick advances a fixed SIM_DT (1/60 s), so the loop
-# must run at ~60 Hz of WALL-CLOCK time or the sim speed tracks the display's
-# refresh rate — too fast on a high-refresh panel (or with vsync disabled),
-# variable on slow frames. We sleep the remainder of each frame's budget below.
-FRAME_MS is 1000.0 / 60.0
-frame_next is gfx_ticks of null
-
-# Fixed-timestep catch-up state (#13). The frame limiter below fixes the
-# too-fast direction; this fixes the too-slow one: on hardware that renders
-# below 60 fps, the sim steps more than once per rendered frame so it stays
-# at wall-clock speed. sim_catchup (src/game.eigs) holds the arithmetic.
-MAX_SUBSTEPS is 5
-STALL_CLAMP_MS is 250.0
-sim_accum is 0.0
-sim_last is gfx_ticks of null
-
-loop while running == 1:
-    # Process all pending events
-    ev is gfx_poll of null
-    loop while ev != null:
-        match ev.type:
-            case "quit":
-                running is 0
-            case "keydown":
-                if game_state == STATE_PLAYING:
-                    match ev.key:
-                        case "w":
-                            keys_held.thrust is 1
-                        case "up":
-                            keys_held.thrust is 1
-                        case "s":
-                            keys_held.brake is 1
-                        case "down":
-                            keys_held.brake is 1
-                        case "a":
-                            keys_held.left is 1
-                        case "left":
-                            keys_held.left is 1
-                        case "d":
-                            keys_held.right is 1
-                        case "right":
-                            keys_held.right is 1
-                        case "1":
-                            game_action of [game, ACTION_BUY_SPEED]
-                        case "2":
-                            game_action of [game, ACTION_BUY_SENSE]
-                        case "3":
-                            game_action of [game, ACTION_BUY_SPIKES]
-                        case "j":
-                            game_action of [game, ACTION_JET]
-                        case "p":
-                            game_action of [game, ACTION_POISON]
-                        case "e":
-                            # If eligible (enough food eaten), evolve; else editor
-                            if game.evolve_ready == 1:
-                                game_action of [game, ACTION_EVOLVE]
-                                toast_text is f"EVOLVED! Now Tier {game.scale_tier}"
-                                toast_timer is 120
-                                prev_tier is game.scale_tier
-                            else:
-                                # Open creature editor
-                                editor_open of [game.creature, WINDOW_W, WINDOW_H]
-                                game_state is STATE_EDITOR
-                        case "m":
-                            game_action of [game, ACTION_CALL_MATE]
-                        case "tab":
-                            if watch_mode == 0:
-                                watch_mode is 1
-                                obs_stack is new_observation_stack of null
-                                if neural != null:
-                                    toast_text is "Watch mode: ON [neural]"
-                                else:
-                                    toast_text is "Watch mode: ON [autopilot]"
-                                toast_timer is 90
-                            else:
-                                watch_mode is 0
-                                game.thrusting is 0
-                                game.braking is 0
-                                game.turning is 0
-                                toast_text is "Watch mode: OFF"
-                                toast_timer is 90
-                        case "escape":
-                            game_state is STATE_PAUSED
-                elif game_state == STATE_PAUSED:
-                    if ev.key == "escape":
-                        game_state is STATE_PLAYING
-                elif game_state == STATE_GAME_OVER:
-                    if ev.key == "escape":
-                        game_state is STATE_DIET_CHOICE
-                        game is null
-                    if ev.key == "return":
-                        game is start_game of 0
-                        game_state is STATE_PLAYING
-                elif game_state == STATE_EDITOR:
-                    if ev.key == "escape":
-                        editor_close of null
-                        game_state is STATE_PLAYING
-                    elif ev.key == "p":
-                        save_creature of game.creature
-                        toast_text is "Creature saved"
-                        toast_timer is 90
-                    elif ev.key == "o":
-                        if (load_creature of game.creature) == 1:
-                            toast_text is "Creature loaded"
-                            toast_timer is 90
-                        else:
-                            toast_text is "No saved creature"
-                            toast_timer is 90
-                elif game_state == STATE_DIET_CHOICE:
-                    if ev.key == "escape":
-                        running is 0
-            case "keyup":
-                if game_state == STATE_PLAYING:
-                    match ev.key:
-                        case "w":
-                            keys_held.thrust is 0
-                        case "up":
-                            keys_held.thrust is 0
-                        case "s":
-                            keys_held.brake is 0
-                        case "down":
-                            keys_held.brake is 0
-                        case "a":
-                            keys_held.left is 0
-                        case "left":
-                            keys_held.left is 0
-                        case "d":
-                            keys_held.right is 0
-                        case "right":
-                            keys_held.right is 0
-            case "mousedown":
-                mx is ev.x
-                my is ev.y
-                if game_state == STATE_DIET_CHOICE:
-                    if (check_button_click of [diet_overlay, mx, my, "herb_btn"]) == 1:
-                        watch_diet is 0
-                        game is start_game of 0
-                        game_state is STATE_PLAYING
-                    elif (check_button_click of [diet_overlay, mx, my, "carn_btn"]) == 1:
-                        watch_diet is 1
-                        game is start_game of 1
-                        game_state is STATE_PLAYING
-                elif game_state == STATE_PAUSED:
-                    if (check_button_click of [pause_overlay, mx, my, "resume_btn"]) == 1:
-                        game_state is STATE_PLAYING
-                    elif (check_button_click of [pause_overlay, mx, my, "editor_btn"]) == 1:
-                        editor_open of [game.creature, WINDOW_W, WINDOW_H]
-                        game_state is STATE_EDITOR
-                    elif (check_button_click of [pause_overlay, mx, my, "restart_btn"]) == 1:
-                        game_state is STATE_DIET_CHOICE
-                        game is null
-                    elif (check_button_click of [pause_overlay, mx, my, "quit_btn"]) == 1:
-                        running is 0
-                elif game_state == STATE_GAME_OVER:
-                    if (check_button_click of [gameover_overlay, mx, my, "go_restart_btn"]) == 1:
-                        game_state is STATE_DIET_CHOICE
-                    elif (check_button_click of [gameover_overlay, mx, my, "go_quit_btn"]) == 1:
-                        running is 0
-                elif game_state == STATE_EDITOR:
-                    if _editor_root != null:
-                        # Check Done/Cancel
-                        if (check_button_click of [_editor_root, mx, my, "ed_done"]) == 1:
-                            editor_apply_to_spec of [game.creature, game]
-                            editor_close of null
-                            game_state is STATE_PLAYING
-                        elif (check_button_click of [_editor_root, mx, my, "ed_cancel"]) == 1:
-                            editor_close of null
-                            game_state is STATE_PLAYING
-                        else:
-                            # Check part buttons
-                            for pi in range of 8:
-                                if (check_button_click of [_editor_root, mx, my, f"ed_part_{pi}"]) == 1:
-                                    editor_handle_part_click of [pi, _editor_spec, game]
-                            # Let UI dispatch handle dropdowns/spinboxes
-                            ui.ui_dispatch of [_editor_root, ev]
-                elif game_state == STATE_PLAYING:
-                    # HUD button clicks
-                    if (check_button_click of [hud_panel, mx, my, "hud_spd"]) == 1:
-                        game_action of [game, ACTION_BUY_SPEED]
-                    elif (check_button_click of [hud_panel, mx, my, "hud_sns"]) == 1:
-                        game_action of [game, ACTION_BUY_SENSE]
-                    elif (check_button_click of [hud_panel, mx, my, "hud_spk"]) == 1:
-                        game_action of [game, ACTION_BUY_SPIKES]
-            case "mousemotion":
-                # Update button hover states for whichever overlay is active
-                mx is ev.x
-                my is ev.y
-                if game_state == STATE_EDITOR:
-                    if _editor_root != null:
-                        ui.ui_dispatch of [_editor_root, ev]
-                elif game_state == STATE_DIET_CHOICE:
-                    ui.ui_dispatch of [diet_overlay, ev]
-                elif game_state == STATE_PAUSED:
-                    ui.ui_dispatch of [pause_overlay, ev]
-                elif game_state == STATE_GAME_OVER:
-                    ui.ui_dispatch of [gameover_overlay, ev]
-                elif game_state == STATE_PLAYING:
-                    ui.ui_dispatch of [hud_panel, ev]
-        ev is gfx_poll of null
-
-    bg_tick is bg_tick + 1
-
-    # ---- Update ----
-    # Sample real elapsed every frame — pause/menu frames advance sim_last
-    # without accumulating, so un-pausing never replays the pause.
-    sim_now is gfx_ticks of null
-    sim_elapsed is sim_now - sim_last
-    sim_last is sim_now
-    if game_state == STATE_PLAYING:
-        if game != null:
-            catchup is sim_catchup of [sim_accum, sim_elapsed, FRAME_MS, MAX_SUBSTEPS, STALL_CLAMP_MS]
-            substeps is catchup[0]
-            sim_accum is catchup[1]
-            # The decision path runs per SUBSTEP (not per frame) so the sim
-            # stays causal at any frame rate. Event-flag coalescing is the
-            # documented tradeoff (#13): the renderer sees only the last
-            # substep's game.event_* flags, so a mid-catch-up particle burst
-            # can drop — accepted over slowing the sim.
-            sstep is 0
-            loop while sstep < substeps and game.game_over == 0:
-                if watch_mode == 1:
-                    if neural != null:
-                        obs is build_observation of game
-                        push_observation of [obs_stack, obs]
-                        stacked is build_stacked_observation of [obs_stack, game]
-                        policy_decide of [neural, stacked, game]
-                    else:
-                        autopilot_decide of game
-                else:
-                    apply_held_keys of [game, keys_held]
-                game_tick of game
-                sstep is sstep + 1
-            audio_game_update of game
-            update_hud of game
-
-            # Check for tier-up toast
-            if game.scale_tier > prev_tier:
-                toast_text is f"TIER UP! Now Tier {game.scale_tier}"
-                toast_timer is 120
-                prev_tier is game.scale_tier
-                # Spawn tier-up particle burst
-                for _ti in range of 15:
-                    spawn_death_burst of [game.px, game.py, game.creature.palette]
-
-            # Check for game over transition
-            if game.game_over == 1:
-                if watch_mode == 1:
-                    # Auto-restart in watch mode
-                    game is start_game of watch_diet
-                    obs_stack is new_observation_stack of null
-                    game_state is STATE_PLAYING
-                else:
-                    high_score is save_high_score of game.score
-                    update_gameover_overlay of game
-                    game_state is STATE_GAME_OVER
-
-            # Decrement toast timer
-            if toast_timer > 0:
-                toast_timer is toast_timer - 1
-
-    # ---- Render ----
-    if game_state == STATE_DIET_CHOICE:
-        render_ocean_bg of [WINDOW_W, WINDOW_H, bg_tick]
-        ui.render of [diet_overlay, 0, 0]
-        gfx_present of null
-
-    elif game_state == STATE_PLAYING:
-        if game != null:
-            if watch_mode == 1:
-                if neural != null:
-                    gfx_title of "Tidepool [AI:neural]"
-                else:
-                    gfx_title of "Tidepool [AI:auto]"
-            else:
-                gfx_title of "Tidepool"
-            try:
-                render_world_only of [game, WINDOW_W, WINDOW_H]
-                ui.render of [hud_panel, 0, 0]
-                draw_energy_readout of [game.energy, WINDOW_H - HUD_HEIGHT]
-                # Tutorial overlay
-                draw_tutorial of [game, WINDOW_W]
-                # Toast notifications
-                draw_toast of [toast_text, toast_timer, WINDOW_W]
-                gfx_present of null
-            catch err:
-                print of f"Render error: {err}"
-                running is 0
-
-    elif game_state == STATE_PAUSED:
-        if game != null:
-            render_world_only of [game, WINDOW_W, WINDOW_H]
-            # Dim overlay
-            draw_rect of [0, 0, WINDOW_W, WINDOW_H, 0, 0, 0, 140]
-            ui.render of [pause_overlay, 0, 0]
-            gfx_present of null
-
-    elif game_state == STATE_EDITOR:
-        draw_clear of [12, 18, 30]
-        editor_render of [WINDOW_W, WINDOW_H]
-        gfx_present of null
-
-    elif game_state == STATE_GAME_OVER:
-        if game != null:
-            render_world_only of [game, WINDOW_W, WINDOW_H]
-            # Dim overlay
-            draw_rect of [0, 0, WINDOW_W, WINDOW_H, 0, 0, 0, 160]
-            ui.render of [gameover_overlay, 0, 0]
-            gfx_present of null
-
-    # Frame pacing — sleep the remainder of this frame's 1/60 s budget so the
-    # sim advances at wall-clock 60 Hz, independent of vsync/display refresh.
-    frame_next is frame_next + FRAME_MS
-    frame_wait is frame_next - (gfx_ticks of null)
-    if frame_wait >= 1.0:
-        gfx_delay of (floor of frame_wait)
-    elif frame_wait < (0.0 - FRAME_MS):
-        # Fell far behind (a slow frame or stall) — resync so we don't then run
-        # a burst of zero-delay frames that race the sim forward to catch up.
-        frame_next is gfx_ticks of null
-
-audio_game_shutdown of null
-draw_close_light of null
-draw_close_hud_font of null
-gfx_close of null
-if game != null:
-    print of f"Game over: {game.message}"
-    print of f"Score: {game.score} | Food: {game.food_eaten} | Tier: {game.scale_tier}"
-else:
-    print of "Thanks for playing Tidepool!"
+    play of cli.seed

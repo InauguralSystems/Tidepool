@@ -1,0 +1,44 @@
+# Did a change that should not change the game change it? For a rewrite that is
+# only meant to be faster or tidier.
+#
+#   eigenscript tools/same_runs.eigs > before.txt
+#   ... rewrite ...
+#   eigenscript tools/same_runs.eigs | diff before.txt - && echo "the same game"
+#
+# Plays whole runs with scripted players, daughters and parts, in pools of
+# several depths, and prints for each one line that depends on where everything
+# was at every tenth tick, and on all that happened in every tick: what the
+# sounds, the hints and the tally are made of. A single unit in the last place
+# anywhere shows.
+#
+#   --secs N       stop each run after so many seconds                    (400)
+load_file of "src/all.eigs"
+load_file of "tools/options.eigs"
+
+RUNS is [[NOVICE, 1, 0], [STEADY, 2, 0], [EXPERT, 3, 0], [RECKLESS, 4, 0], [EXPERT, 5, 4], [SPIKY, 6, 4], [CASUAL, 7, GENTLE_DEPTH], [EXPERT, 8, 9]]
+o is read_options of [args of null, {"secs": 400}, "same_runs"]
+
+define mixed(sum_, v) as:
+    # the number as text, so that nothing is rounded away
+    local out is sum_
+    for i in range of (len of v):
+        out is (out * 131 + (ord of (char_at of [v, i]))) % 1000000007
+    return out
+
+for q in RUNS:
+    mark is {"n": 1}
+    pilot is new_pilot of [q[0], q[1]]
+    define watched(g, c) as:
+        for e in g.events:
+            mark.n is mixed of [mark.n, json_encode of e]
+        if g.tick % 10 == 0:
+            local line is f"{g.me.px} {g.me.py} {g.me.bar} {g.calm} {len of g.meat}"
+            for h in g.hunters:
+                line is line + f" {h.px} {h.ang} {h.state}"
+            for k in g.kin:
+                line is line + f" {k.px} {k.bar}"
+            mark.n is mixed of [mark.n, line]
+        script_pilot of [g, c, pilot]
+    r is whole_run of [watched, q[1], bred_line of ((load_minds of null)[-1].w), o.secs, choose_part, q[2]]
+    g is r.game
+    print of f"pool {q[1]} depth {q[2]}: {g.tick} ticks, water {g.water + 1}, won {g.won}, {mark.n}"

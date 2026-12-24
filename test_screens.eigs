@@ -1,0 +1,250 @@
+# test: All screen tests passed
+# Every screen, and every moment of the game (tools/moments.eigs), at windows of
+# every shape, drawn without one: all text fits and can be read, every
+# button is inside the window and clear of the others, and no frame needs more
+# draw calls or more paint than a slow laptop has, or a larger picture than the
+# runtime paints. A moment shows what it is called after, and the pause screen
+# shows you where you stopped.
+load_file of "src/all.eigs"
+load_file of "tools/moments.eigs"
+load_file of "tools/gfx_layout.eigs"
+load_file of "tools/gfx_cost.eigs"
+load_file of "tools/look.eigs"
+
+# (the small ones are the hardest for the letters, which do not shrink below eleven
+# pixels, and the flat, the square and the narrow one for everything else)
+SIZES is [[1366, 768], [1024, 640], [640, 480], [1920, 1080], [480, 720], [1000, 1000], [2560, 1080], [2560, 720]]
+# in these some pictures would be larger than the runtime paints
+HUGE is [[3840, 2160], [5120, 1440]]
+
+draw_record_begin of null
+sprites_open of null
+
+# a record with the longest numbers, and a line with the longest words
+define long_record() as:
+    local r is blank_record of null
+    r.runs is 12345
+    r.wins is 4321
+    r.fastest is 14000
+    r.deepest is 98
+    r.depth is 98
+    r.grazer is 1234
+    r.hunter is 1234
+    r.both is 1234
+    r.champion is "Tamsin"
+    r.wore is [2, 2, 0, 0, 2, 0, 2, 0]
+    r.line is {"took": [0.0, 6.5, 2.0], "had": [0.0, 20.0, 20.0], "lessons": LINE_KNOWS, "filled": [1.0, 1.0], "divided": [9, 0], "grew": [0 for p in range of PARTS]}
+    return r
+
+# the ways in which the kinds can follow one another
+every_ladder is []
+for seed in range of 200:
+    for depth in [0, 1]:
+        q is ladder_of of [seed, depth]
+        if not (list_contains of [[f"{o}" for o in every_ladder], f"{q}"]):
+            append of [every_ladder, q]
+assert of [(len of every_ladder) == 10, f"there are ten ladders ({len of every_ladder})"]
+
+# the picture without which a moment is not worth its name: a lane that is pale has
+# stopped aiming
+SHOWN is {"below": "deep_levi", "nearer": "deep_levi", "snapper": "lane", "lancer": "lane_set", "angler": "lane_set", "eel": "lane_set", "sharks": "lane_set", "boss": "lane_set", "ring": "sting", "sting": "sting", "warning": "lane", "crossing": "lane_set", "cloud": "cloud"}
+define has_picture(name) as:
+    return (len of [o for o in (draw_ops of null) if o.op == "image" and o.a[0] == name]) > 0
+
+# one app for all moments: staging one begins a new run in it
+define every_moment(size, huge) as:
+    local app is new_app of [22, blank_record of null, load_minds of null]
+    app_resize of [size[0], size[1]]
+    for m in MOMENTS:
+        app.record is blank_record of null
+        local stage is m[1]
+        stage of (app)
+        look of [app, m[0], size]
+        if has_key of [SHOWN, m[0]]:
+            assert of [has_picture of SHOWN[m[0]], f"the moment '{m[0]}' shows its {SHOWN[m[0]]}"]
+        if huge:
+            _is_covered of [m[0], app.game.water, size]
+        # and however much bursts at once
+        spawn_burst of ["glow_green", app.game.me.px, app.game.me.py, 500, 3.0, 60, 0.3]
+        look of [app, f"{m[0]} and 500 sparks", size]
+
+# Pictures are cut instead of ending the program, and the water still covers all
+# of the window.
+define _is_covered(name, water, size) as:
+    local pics is [o.a for o in (draw_ops of null) if o.op == "image"]
+    assert of [(max of [a[3] for a in pics]) <= 4096 and (max of [a[4] for a in pics]) <= 4096, f"{name}: no picture is larger than the runtime paints"]
+    local covered is 0
+    for a in pics:
+        if a[0] == f"pool{water}" and a[1] <= covered and a[2] == 0 and a[4] >= size[1]:
+            covered is a[1] + a[3]
+    assert of [covered >= size[0], f"{name}: there is water up to the right edge ({covered} of {size[0]})"]
+
+# You swim in the middle of the window, or at most LEAN beside it. While the pool
+# is paused nothing is written there and nothing covers it.
+define _see_yourself(app, name) as:
+    local far is (LEAN + app.game.me.r) * _cam.k
+    for o in (draw_ops of null):
+        local w is 0
+        local h is 0
+        if o.op == "text":
+            w is gfx_text_width of [o.a[2], o.a[6]]
+            h is gfx_text_height of o.a[6]
+        elif o.op == "rrect":
+            w is o.a[2]
+            h is o.a[3]
+        if w > 0:
+            local beside is o.a[0] > _cam.w / 2 + far or o.a[0] + w < _cam.w / 2 - far or o.a[1] > _cam.h / 2 + far or o.a[1] + h < _cam.h / 2 - far
+            assert of [beside, f"{name}: something is written over you ({o.op} at {o.a[0]}, {o.a[1]}, {w} x {h})"]
+
+define every_card(size) as:
+    local app is new_app of [7, long_record of null, load_minds of null]
+    # (nothing longer can be said of a line, on a card or where it is watched)
+    assert of [(len of (_learned_line of app.line)) == 70 and (len of (_learned_line of [app.line, 1])) == 76, f"its line has much to say ('{_learned_line of app.line}', '{_learned_line of [app.line, 1]}')"]
+    app_resize of [size[0], size[1]]
+    app_goto of [app, "title"]
+    look of [app, "title with a long record", size]
+    app.record.wins is 0
+    look of [app, "title without a win", size]
+    app.record.depth is GENTLE_DEPTH
+    look of [app, "title, gentle", size]
+    app.unsaved is 1
+    look of [app, "title without a place for the record", size]
+    app.unsaved is 0
+    app.damaged is 1
+    look of [app, "title after a damaged record", size]
+    app.damaged is 0
+    app_start of [app, "you"]
+    _run of [app, 30]
+    app.game.me.bar is 80.0
+    app.game.kin is [app.game.me]
+    app.story.names is {"1": "Tamsin"}
+    app.story.head_t is 100
+    app.story.news_t is 100
+    # every order of the kinds, and every headline that a division can bring
+    local heads is {}
+    local every_food is []
+    for q in every_ladder:
+        app.game.ladder is q
+        app.game.water is seen.frames % WATERS
+        app.story.head is ""
+        for hunted in q[:WATERS - 1]:
+            local head is outgrown_line of hunted
+            if heads[head] == null:
+                dict_set of [heads, head, 1]
+                append of [every_food, head]
+                app.story.head is head
+                look of [app, f"'{head}'", size]
+        if app.story.head == "":
+            look of [app, f"ladder {q}", size]
+    for g in GUIDE:
+        for hand in ["keys", "mouse"]:
+            app.guide.now is g.id
+            app.guide.short is false
+            app.guide.log is [g.id, GUIDE[0].id]
+            app.hand is hand
+            app.story.news is "Tamsin was bitten by the leviathan."
+            look of [app, f"hint {g.id} for {hand}", size]
+    # the pause screen in every water, with nothing grown and with everything, and
+    # with a button that asks; and with the two longest things that you can be told last
+    local longest is sort_by of [[g.id for g in GUIDE], (id) => 0 - (len of (guide_text of [id, "mouse"]))]
+    app.guide.log is longest[0:2]
+    app.hand is "mouse"
+    for water in range of WATERS:
+        app.game.water is water
+        app.game.me.parts is [water % 2 for i in range of PARTS]
+        app_goto of [app, "pause"]
+        app.sure is ["", "again", "title", "", "again"][water]
+        look of [app, f"pause in water {water + 1}", size]
+        _see_yourself of [app, f"pause in water {water + 1} at {size[0]}x{size[1]}"]
+    app.game.kin is []
+    for first in range of PARTS:
+        for grows in [1, 2]:
+            for own in [0, 1, 2]:
+                app.game.grows is grows
+                app.game.offer is [first, (first + 3) % PARTS, (first + 5) % PARTS]
+                app.game.me.parts is [own for i in range of PARTS]
+                app.story.food is every_food[(first * 6 + own * 2 + grows) % (len of every_food)]
+                app.story.family is "Tamsin goes her own way. Ysolde swims with you."
+                app_goto of [app, "part"]
+                look of [app, f"part {PART_NAMES[first]} grows {grows}, with {own}", size]
+    app.game.offer is []
+    app.game.depth is 98
+    app.game.water is WATERS - 1
+    app.game.tick is 47000
+    app.tally.dodged is 888
+    app.tally.bites is 888
+    app.tally.swallowed is 88
+    app.story.line is ["Tamsin", "Ysolde", "Vesna", "Xenia", "Willa"]
+    # each with every line it can have (record_run)
+    local ends is [[1, "", best] for best in ["", "fastest", "pool"]]
+    for cause in (keys of LESSONS):
+        if cause != "crossing":
+            append of [ends, [0, cause, ""]]
+            append of [ends, [0, cause, "water"]]
+    # (the longest title: it bit her, and she starved of that)
+    append of [ends, [0, "bitten", "water"]]
+    for who in ["you", "brain"]:
+        app["who"] is who
+        for q in ends:
+            app.game.won is q[0]
+            app.game.cause is q[1]
+            app.story.bit_t is 0 - BITE_KILLS - 1
+            if q[1] == "bitten":
+                app.game.cause is "hunger"
+                app.story.bit is LEVIATHAN
+                app.story.bit_t is app.game.tick
+            app.best is q[2]
+            app_goto of [app, "end"]
+            look of [app, f"end {who} won {q[0]} {q[1]} {q[2]}", size]
+    # a loss after which the gentle pool is offered, and a win in it
+    app["who"] is "you"
+    app.record.wins is 0
+    app.game.won is 0
+    app.game.cause is "jelly"
+    app.game.depth is 0
+    app.game.water is 1
+    app.best is "water"
+    app_goto of [app, "end"]
+    look of [app, "end with the gentle pool", size]
+    assert of [(len of [r for r in _ui.hot if r.id == "gentle"]) == 1, "the gentle pool is offered"]
+    app.game.won is 1
+    app.game.depth is GENTLE_DEPTH
+    app.best is "gentle"
+    look of [app, "end of the gentle pool", size]
+    app.game.depth is 98
+    app.game.water is SWEEP_WATER
+    app.game.won is 0
+    app.game.cause is "leviathan"
+    look of [app, "end by the crossing", size]
+    app_start of [app, "you"]
+    app.idle is AWAY_AFTER
+    look of [app, "away", size]
+    app.line.lessons is LINE_KNOWS
+    app_press of [app, "watch"]
+    app.young[0].lives is 1234567
+    _run of [app, 1]
+    for i in range of ((len of app.young) + 1):
+        app.pick is i
+        look of [app, f"watch mind {i}", size]
+
+print of "=== Screen tests ==="
+unobserved:
+    for size in SIZES:
+        every_moment of [size, false]
+        every_card of (size)
+looked_well of null
+
+unobserved:
+    for size in HUGE:
+        every_moment of [size, true]
+
+# However long or tall the window is, nobody sees farther than the place where
+# hunters come into the pool, wherever the camera leans.
+for size in [[1024, 640], [1366, 768], [1920, 1080], [1280, 1024], [1024, 768], [960, 1080], [800, 1000], [720, 1280], [480, 720], [1400, 300], [300, 1400], [3440, 1440], [2560, 1080], [5120, 1440]]:
+    _cam.zoom is 1.0
+    cam_resize of [size[0], size[1]]
+    x is _cam.w / 2 / _cam.k
+    y is _cam.h / 2 / _cam.k
+    assert of [x + LEAN + HUNTER_R <= UNSEEN_X and y + LEAN + HUNTER_R <= UNSEEN_Y, f"{size[0]}x{size[1]} shows {x} x {y} units each way"]
+    assert of [x * y * 4 > 0.6 * VIEW_AREA or x / y > 3.0 or y / x > 1.3, f"{size[0]}x{size[1]} shows enough ({x * 2} x {y * 2})"]
+print of "All screen tests passed"

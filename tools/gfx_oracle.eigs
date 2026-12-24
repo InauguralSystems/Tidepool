@@ -1,77 +1,217 @@
-# Deterministic draw-list fixture for the gfx acceptance oracle (#59).
-load_file of "src/game.eigs"
-load_file of "src/renderer.eigs"
+# What a player really sees: one staged moment, painted by the graphics
+# library, and the colours read back from the window; then a lane in every water
+# against the light in it; then every creature alone on black, and how big it is
+# in pixels against how big the rules say it is.
+# Run by gfx_oracle.sh with a hidden window. (That screens fit and nothing
+# overlaps is checked without a window, in test_screens.eigs.)
+load_file of "src/all.eigs"
 
-game is new_game of [40.0, 20.0, 42]
+W is 1024
+H is 640
+assert of [gfx_open of [W, H, "Tidepool oracle"], "a window opens"]
+sprites_open of null
+cam_resize of [W, H]
 
-# Put one food and predator in named screen regions. This makes the oracle
-# classify entities rather than accepting unrelated circles elsewhere.
-food is game.food[0]
-food.px is game.px - 5.0
-food.py is game.py
-food.active is 1
-pred is game.predators[0]
-pred.px is game.px + 5.0
-pred.py is game.py
-pred.active is 1
+# You in the middle, a daughter above, a grazer to the left, and to the right
+# a snapper with its mouth open, aiming away from everybody.
+game is new_game of 42
+game.water is 0
+me is game.me
+for p in game.plants:
+    p.active is 0
+for b in game.blooms:
+    b.px is wrap_coord of [me.px + 30.0, WORLD_W]
+    b.py is wrap_coord of [me.py + 22.0, WORLD_H]
+bear_kin of [game, me]
+kin is game.kin[0]
+kin.py is me.py - 5.0
+kin.safe is 0
+grazer is game.grazers[0]
+grazer.px is me.px - 5.0
+grazer.py is me.py
+game.grazers is [grazer]
+snapper is new_hunter of [game, SNAPPER, me.px + 5.0, me.py]
+snapper.ang is 0.0
+snapper.links[0] is [snapper.px - 1.2, snapper.py]
+snapper.windup is 30
+snapper.t is 12
+snapper.state is WINDUP
+game.hunters is [snapper]
+view_reset of game
+view_draw of game
 
-draw_record_begin of null
-render_game of [game, 800, 600]
-ops is draw_ops of null
+# the mean colour of a small square around a place in the pool
+define colour_at(x, y) as:
+    local sx is round of (screen_x of x)
+    local sy is round of (screen_y of y)
+    local s is [0.0, 0.0, 0.0]
+    for i in range of 7:
+        for j in range of 7:
+            local p is gfx_read of [sx + i - 3, sy + j - 3]
+            for q in range of 3:
+                s[q] is s[q] + p[q] / 49.0
+    return s
 
-player is 0
-food_seen is 0
-predator is 0
-score is 0
-dna is 0
-tier is 0
-energy is 0
+failed is []
+define expect(what, c, ok) as:
+    local said is f"{what} ({round of c[0]}, {round of c[1]}, {round of c[2]})"
+    if ok:
+        print of f"  {said}"
+    else:
+        print of f"GFX ORACLE MISMATCH: {said}"
+        append of [failed, what]
 
-for i in range of (len of ops):
-    op is ops[i]
-    if op.op == "circle":
-        x is op.a[0]
-        y is op.a[1]
-        # Player is camera-centred; forced food/predator are left/right.
-        if x > 380 and x < 420 and y > 250 and y < 290:
-            player is player + 1
-        if x > 260 and x < 320 and y > 250 and y < 290:
-            food_seen is food_seen + 1
-        if x > 480 and x < 540 and y > 240 and y < 300:
-            predator is predator + 1
-    elif op.op == "text":
-        if op.a[2] == "Score 0":
-            score is 1
-        elif op.a[2] == "DNA 0":
-            dna is 1
-        elif op.a[2] == "Tier 0":
-            tier is 1
-        elif op.a[2] == "Energy 100":
-            energy is 1
+water is colour_at of [me.px, me.py + 5.0]
+# the hind end of each body: the front has a mouth, eyes and organs in it
+c is colour_at of [me.px - me.r * 0.7, me.py]
+expect of ["you are teal", c, c[1] > c[0] + 40 and c[2] > c[0] + 40 and c[1] > c[2] - 15]
+c is colour_at of [kin.px + kin.r * 0.7, kin.py]
+expect of ["your daughter is blue", c, c[2] > c[1] + 15 and c[2] > c[0] + 40]
+c is colour_at of [grazer.px, grazer.py]
+expect of ["food is green", c, c[1] > c[0] + 30 and c[1] > c[2] + 30]
+c is colour_at of [snapper.px - 0.4, snapper.py]
+expect of ["what hunts you is amber", c, c[0] > c[2] + 60 and c[0] > c[1] + 20]
+c is colour_at of [snapper.px + 2.6, snapper.py]
+expect of ["its lane is warm water", c, c[0] > water[0] + 30 and c[0] - water[0] > c[2] - water[2] + 20]
+beside is colour_at of [snapper.px + 2.6, snapper.py + snapper.r + 0.5]
+expect of ["and only as wide as the mouth", beside, (abs of (beside[0] - water[0])) < 25]
 
-failed is 0
-if player < 1:
-    print of "GFX ORACLE MISMATCH: player circle"
-    failed is 1
-if food_seen < 1:
-    print of "GFX ORACLE MISMATCH: food draw"
-    failed is 1
-if predator < 1:
-    print of "GFX ORACLE MISMATCH: predator draw"
-    failed is 1
-if score == 0:
-    print of "GFX ORACLE MISMATCH: HUD Score"
-    failed is 1
-if dna == 0:
-    print of "GFX ORACLE MISMATCH: HUD DNA"
-    failed is 1
-if tier == 0:
-    print of "GFX ORACLE MISMATCH: HUD Tier"
-    failed is 1
-if energy == 0:
-    print of "GFX ORACLE MISMATCH: HUD Energy"
-    failed is 1
+# ---- a lane against the light ------------------------------------------
+# The light is the brightest thing in the water that means nothing. A lane that
+# has only just opened must stand out from the water more than the light does.
+# How far apart two colours are to an eye: the distance in CIE L*a*b*.
+define eye(p) as:
+    local s is []
+    for i in range of 3:
+        local c is p[i] / 255.0
+        if c > 0.04045:
+            append of [s, pow of [(c + 0.055) / 1.055, 2.4]]
+        else:
+            append of [s, c / 12.92]
+    local f is []
+    for t in [(0.4124 * s[0] + 0.3576 * s[1] + 0.1805 * s[2]) / 0.9505, 0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2], (0.0193 * s[0] + 0.1192 * s[1] + 0.9505 * s[2]) / 1.089]:
+        if t > 0.008856:
+            append of [f, pow of [t, 1.0 / 3.0]]
+        else:
+            append of [f, 7.787 * t + 16.0 / 116.0]
+    return [116.0 * f[1] - 16.0, 500.0 * (f[0] - f[1]), 200.0 * (f[1] - f[2])]
+define apart(p, q) as:
+    local a is eye of p
+    local b is eye of q
+    return sqrt of ((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]))
+# these places of the window, in the pool as it is now, with its light or without
+define read_all(places, lit) as:
+    _view.frame is 1000
+    _light.less is ((len of LAYERS) - 1) * (1 - lit)
+    _light.shown is [1.0 * lit for l in LAYERS]
+    _light.shown[(len of LAYERS) - 1] is 1.0
+    view_draw of game
+    return [gfx_read of q for q in places]
 
-if failed == 1:
+wide is []
+for x in range of [4, W, 9]:
+    for y in range of [4, H, 9]:
+        append of [wide, [x, y]]
+unobserved:
+    for water in range of WATERS:
+        game.water is water
+        kind is [SNAPPER, LANCER, EEL, SHARK, LEVIATHAN][water]
+        game.hunters is []
+        dark is read_all of [wide, 0]
+        lit is read_all of [wide, 1]
+        light is sort of [apart of [dark[i], lit[i]] for i in range of (len of wide)]
+        # all but the brightest hundredth of the window
+        loudest is light[floor of ((len of light) * 0.99)]
+        h is new_hunter of [game, kind, me.px - 8.0, me.py + 5.0]
+        h.ang is 0.0
+        lay_links of h
+        h.windup is h.spec.windup
+        h.lock is h.spec.lock
+        h.t is 1
+        h.state is WINDUP
+        lane is lane_of of h
+        # along both edges, in the half of it that is far from the mouth: the line
+        # is somewhere in these pixels
+        edge is []
+        for i in range of 24:
+            for side in [-1, 1]:
+                for off in range of 12:
+                    append of [edge, [round of (screen_x of (h.px + lane[0] + lane[2] * (0.5 + 0.015 * i))), round of ((screen_y of (h.py + lane[1])) + side * (h.r * _cam.k + 2 - off))]]
+        without is read_all of [edge, 1]
+        game.hunters is [h]
+        with_it is read_all of [edge, 1]
+        lines is []
+        for i in range of ((len of edge) / 12):
+            append of [lines, max of [apart of [without[i * 12 + j], with_it[i * 12 + j]] for j in range of 12]]
+        sort of lines
+        line is lines[floor of ((len of lines) / 2)]
+        said is f"water {water + 1}: the edge of a lane is {round of line} from the water, the light {round of loudest}"
+        if line > loudest:
+            print of f"  {said}"
+        else:
+            print of f"GFX ORACLE MISMATCH: {said}"
+            append of [failed, said]
+
+# ---- as big as it bites ------------------------------------------------
+# Alone on black, looking to the right. In radii of the rules: how far it
+# reaches in front of its middle, and the radius of a disc of the same area.
+define painted(e, paint) as:
+    draw_rect of [0, 0, W, H, 0, 0, 0, 255]
+    paint of e
+    local x0 is round of (screen_x of e.px)
+    local y0 is round of (screen_y of e.py)
+    local r is e.r * _cam.k
+    local step is max of [1, floor of (r / 20)]
+    local most is ceil of (r * 2.2 / step)
+    local front is 0
+    local area is 0
+    for i in range of (2 * most + 1):
+        for j in range of (2 * most + 1):
+            local x is (i - most) * step
+            local y is (j - most) * step
+            local p is gfx_read of [x0 + x, y0 + y]
+            if p[0] + p[1] + p[2] > 150:
+                area is area + step * step
+                if (abs of y) < r * 0.15:
+                    front is max of [front, x]
+    return [front / r, (sqrt of (area / PI)) / r]
+
+sizes is {"seen": 0}
+define expect_size(what, s, front, area) as:
+    sizes.seen is sizes.seen + 1
+    local said is f"{what}: reaches {round of (s[0] * 100)} percent of its radius to the front, area of {round of (s[1] * 100)}"
+    if s[0] >= front[0] and s[0] <= front[1] and s[1] >= area[0] and s[1] <= area[1]:
+        print of f"  {said}"
+    else:
+        print of f"GFX ORACLE MISMATCH: {said}"
+        append of [failed, what]
+
+# whatever can bite must not look smaller than it is, and not much bigger
+for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
+    for open in [0.0, 1.0]:
+        h is new_hunter of [game, kind, me.px, me.py]
+        h.ang is 0.0
+        lay_links of h
+        dict_set of [_view.gape, f"{h.id}", open]
+        expect_size of [f"{KIND_NAMES[kind]}, mouth at {open}", painted of [h, (q) => _draw_one_hunter of [game, q]], [0.95, 2.0], [0.85, 1.35]]
+h is new_hunter of [game, LEVIATHAN, me.px, me.py]
+h.ang is 0.0
+lay_links of h
+h.state is WINDUP
+# also with the widest four parts that the winner of the last pool can have had
+for worn in [[0, 0, 0, 0, 0, 0, 0, 0], [2, 2, 0, 0, 2, 0, 2, 0], [0, 0, 2, 2, 0, 2, 0, 2]]:
+    game.champion is worn
+    expect_size of [f"leviathan with {worn}", painted of [h, (q) => _draw_one_hunter of [game, q]], [0.8, 1.3], [0.85, 1.6]]
+# and your own line must not look smaller: what seems to touch you has missed
+for bar in [5.0, 100.0]:
+    me.bar is bar
+    me.r is cell_radius of bar
+    me.ang is 0.0
+    me.safe is 0
+    _view.tails is {}
+    expect_size of [f"you, with a bar of {bar}", painted of [me, (c) => _draw_cell of [c, "me"]], [1.0, 1.4], [1.0, 1.7]]
+assert of [sizes.seen == 17, "every creature that bites, and you, was measured"]
+gfx_close of null
+if (len of failed) > 0:
     exit of 1
-print of f"GFX ORACLE PASS: draw-list player={player} food={food_seen} predator={predator} HUD=4"
+print of "GFX ORACLE PASS: every colour means what it should, and every body is as big as it bites"

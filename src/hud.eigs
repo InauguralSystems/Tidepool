@@ -1,0 +1,348 @@
+# lint: allow-file E003 -- fragment: the rules, scene, widgets and view are loaded first by the entry point
+# ============================================================
+# Tidepool: what is written over the pool while you swim
+# ============================================================
+# The bar with the dash, what you may grow and your daughter stand along the
+# foot of the window; the ladder of what hunts and what is food in a corner, and
+# headlines and one sentence of help above the middle. Everything else is in the
+# water.
+
+INK_BLUE is [150, 170, 255]
+# who hunts in which water of this pool, in the order you meet them
+define ladder_row(game) as:
+    local kinds is []
+    local row is []
+    for w in range of WATERS:
+        for kind in game.ladder[w]:
+            if not (list_contains of [kinds, kind]):
+                append of [kinds, kind]
+                append of [row, [kind, w]]
+    append of [row, [LEVIATHAN, BOSS_WATER]]
+    return row
+
+# which picture shows each part; also used by the cards
+PART_ICON is ["icon_filter", "icon_fins", "icon_jaw", "icon_jet", "icon_spikes", "icon_coil", "icon_poison", "icon_hide"]
+
+define _icon(name, x, y, size, alpha) as:
+    sprite_box of [name, x, y, size, size, 0, alpha]
+
+# The ladder: amber hunts you now, green is food now, dark is still to come, and what
+# you have outgrown twice is gone. It says so without colours too: what hunts you is
+# underlined, and food is smaller.
+define _rungs(game) as:
+    return [q for q in (ladder_row of game) if q[1] >= game.water - 1]
+define _draw_ladder(game, x, cy) as:
+    local water is game.water
+    local step is px of 36
+    x is x + step / 2
+    # beaten, it is food as well
+    local beaten is (len of [h for h in game.hunters if h.kind == LEVIATHAN and h.state == FLEE]) > 0
+    for q in (_rungs of game):
+        local family is FAMILY[q[0]]
+        # a lancer is all length: at the same scale it would touch its neighbours
+        local r is px of 12
+        if q[0] == LANCER:
+            r is px of 9
+        if q[1] == water - 1 or (beaten and q[0] == LEVIATHAN):
+            sprite of [f"fry_{family}", x, cy, r * 0.75 / HUNT_BAKED, 0, 235]
+        elif q[1] == water:
+            if q[0] == LEVIATHAN:
+                sprite of ["levi1", x, cy, r / LEVI_BAKED, 0, 255]
+            else:
+                sprite of [f"{family}0", x, cy, r / HUNT_BAKED, 0, 255]
+            draw_rrect of [x - (px of 9), cy + (px of 17), px of 18, px of 3, 1, INK_AMBER[0], INK_AMBER[1], INK_AMBER[2], 230]
+        else:
+            _icon of [f"dark_{family}", x, cy, px of 28, 255]
+        x is x + step
+
+# How much of the bar the next bite takes: with no more than that left it kills
+# you, and the bar is red.
+define bar_danger(game, me) as:
+    return min of [BAR_FULL, next_bite of [game, me]]
+
+# A word of the display on a breath of dark: the water behind it may be a bright lane.
+define _small_word(x, y, text, ink) as:
+    local wide is (gfx_text_width of [text, _ui.small]) + (px of 10)
+    local tall is gfx_text_height of _ui.small
+    draw_rrect of [x - wide / 2, y, wide, tall, tall / 2, 8, 26, 36, 120]
+    ui_text_mid of [x, y, text, _ui.small, ink]
+
+# The bar has four quarters. A red line under it is as long as what the next bite
+# takes. With three quarters full you may divide, and with all four your part
+# grows double: the words under them say so. Where there is no room for both words,
+# only the one that comes next is there.
+QUARTERS is 4
+define _draw_bar(game, me, frame, x, y, w, h) as:
+    local danger is bar_danger of [game, me]
+    local c is INK_TEAL
+    local glow is "glow_teal"
+    if me.bar <= danger:
+        c is INK_RED
+        glow is "glow_red"
+        draw_blend_mode of "add"
+        sprite_box of ["glow_red", x + w * danger * 0.5 / BAR_FULL, y + h / 2, w * (0.28 + danger / BAR_FULL), h * 5.0, 0, 70 + floor of (70 * (sin of (frame * 0.16)))]
+        draw_blend_mode of "alpha"
+    local gap is px of 4
+    local wide is (floor of (w / QUARTERS)) - gap
+    for i in range of QUARTERS:
+        local frac is clamp of [me.bar * QUARTERS / BAR_FULL - i, 0.0, 1.0]
+        if i == 0 and me.bar > 0.0:
+            # whoever lives has something left, and it is seen
+            frac is max of [frac, 2.0 / (wide - 4.0)]
+        ui_gauge of [x + floor of (w * i / QUARTERS), y, wide, h, frac, c, glow]
+    local line_y is y + h + (px of 4)
+    draw_rrect of [x, line_y, (floor of (w * danger / BAR_FULL)) - gap, px of 3, 1, INK_RED[0], INK_RED[1], INK_RED[2], 210]
+    local under is line_y + (px of 3)
+    _small_word of [x + (w * danger / BAR_FULL - gap) / 2, under, "a bite", INK_RED]
+    if game.water < WATERS - 1:
+        local both is ((gfx_text_width of ["divide", _ui.small]) + (gfx_text_width of ["double", _ui.small])) / 2 + (px of 16) < w / QUARTERS
+        if both or me.bar < DIVIDE_FROM:
+            local ink is INK_DIM
+            if me.bar >= DIVIDE_FROM:
+                ink is INK
+            _small_word of [x + (w * 2.5 - gap * 2) / QUARTERS, under, "divide", ink]
+        if both or me.bar >= DIVIDE_FROM:
+            local ink is INK_DIM
+            if me.full == 1:
+                ink is INK
+            _small_word of [x + (w * 3.5 - gap * 2) / QUARTERS, under, "double", ink]
+
+# Is a mouth open behind this box, or does its lane or its ring lie there, or the way
+# of the leviathan that comes through?
+define _threat_behind(game, x, y, w, h) as:
+    if game.sweep != null:
+        local s is game.sweep
+        local ca is cos of s.ang
+        local sa is sin of s.ang
+        local dx is x + w / 2 - (screen_x of s.px)
+        local dy is y + h / 2 - (screen_y of s.py)
+        local half is SWEEP_R * _cam.k
+        if (abs of (dy * ca - dx * sa)) < half + (w * (abs of sa) + h * (abs of ca)) / 2:
+            # what is behind its head is over
+            if dx * ca + dy * sa - s.along * _cam.k > 0.0 - half - (w * (abs of ca) + h * (abs of sa)) / 2:
+                return true
+    for q in game.hunters:
+        if (is_open of q) == 1:
+            local room is q.r * _cam.k
+            local reach is 0.0
+            if q.spec.ring > 0.0:
+                room is q.spec.ring * _cam.k
+            else:
+                reach is (lane_of of q)[2] * _cam.k
+            local steps is 1 + ceil of (reach / room)
+            local hx is screen_x of q.px
+            local hy is screen_y of q.py
+            local step is reach / (max of [1, steps - 1])
+            for i in range of steps:
+                local lx is hx + (cos of q.ang) * step * i
+                local ly is hy + (sin of q.ang) * step * i
+                if lx > x - room and lx < x + w + room and ly > y - room and ly < y + h + room:
+                    return true
+    return false
+
+# What is written over the pool steps back while a mouth is open behind it. Each
+# piece eases there and back; `id` names it. Returns how strong it is now.
+STEPPED_BACK is 0.45
+_strong is {}
+define _steps_back(game, id, x, y, w, h) as:
+    local goal is 1.0
+    if _threat_behind of [game, x, y, w, h]:
+        goal is STEPPED_BACK
+    local now is _strong[id]
+    if now == null:
+        now is goal
+    now is now + (goal - now) * 0.2
+    if (abs of (goal - now)) < 0.02:
+        now is goal
+    dict_set of [_strong, id, now]
+    return now
+
+# How your daughter is: the two quarters of a bar that she keeps, red when a bite
+# would kill her, and in green what she has eaten beyond them. That is for you.
+define _draw_daughter(game, d, name, x, cy) as:
+    draw_kin_sign of [x, cy, px of 16, -1.5708]
+    local ink is INK_BLUE
+    if d.bar <= (next_bite of [game, d]):
+        ink is INK_RED
+    local gx is x + (px of 21)
+    local y is cy + (px of 3)
+    local wide is px of 21
+    local gap is px of 3
+    for i in range of 2:
+        _thin_gauge of [gx + i * (wide + gap), y, wide, px of 7, (d.bar * 2.0 / KIN_KEEPS) - i, ink]
+    _thin_gauge of [gx + 2 * (wide + gap), y, wide, px of 7, d.gift / GIFT_MOST, INK_GREEN]
+    _small_word of [gx - (px of 5) + ((gfx_text_width of [name, _ui.small]) + (px of 10)) / 2, y - (gfx_text_height of _ui.small) - 2, name, INK_BLUE]
+
+define _thin_gauge(x, y, w, h, frac, c) as:
+    draw_rrect of [x - 1, y - 1, w + 2, h + 2, h / 2 + 1, 170, 200, 240, 110]
+    draw_rrect of [x, y, w, h, h / 2, 8, 26, 36, 240]
+    local full is floor of (w * (clamp of [frac, 0.0, 1.0]))
+    if full >= 2:
+        draw_rrect of [x, y, full, h, h / 2, c[0], c[1], c[2], 230]
+
+# May you dash? The sign is bright when you may. While your dash comes back it is
+# dim, and a small gauge under it fills up. A mouth that is open behind it is
+# when you need to know, so this never steps back.
+define _draw_dash(me, x, y) as:
+    if me.dash_wait == 0:
+        _icon of ["icon_dash", x, y, px of 26, 255]
+        return null
+    _icon of ["icon_dash", x, y, px of 26, 90]
+    _thin_gauge of [x - (px of 12), y + (px of 12), px of 24, px of 5, 1.0 - me.dash_wait / (dash_rest of me), INK_TEAL]
+
+# The button that divides, in the lower right corner: out of the way of whoever
+# swims with the mouse. It says what you would grow.
+define _draw_divide(game, frame, hand, taken, y) as:
+    local grows is growth_ahead of game
+    local label is ["Divide", "Divide, grow a part", "Divide, grow it double"][grows]
+    if hand == "keys":
+        label is f"E   {str_lower of label}"
+    local tw is (gfx_text_width of [label, _ui.body]) + (px of 36)
+    local th is px of 28
+    local x is _cam.w - (px of 14) - tw
+    local top is y - th / 2
+    if x < taken:
+        # a narrow window: above the line of the bar
+        top is y - (px of 20) - th
+    # it is lit for as long as you may, and beats when the part would grow double
+    local glow is 60
+    if grows == 2:
+        glow is 90 + floor of (110 * (0.5 + 0.5 * (sin of (frame * 0.12))))
+    draw_blend_mode of "add"
+    sprite_box of ["glow_teal", x + tw / 2, top + th / 2, tw * 1.7, th * 3.4, 0, glow]
+    draw_blend_mode of "alpha"
+    ui_button of ["divide", x, top, tw, th, label, INK_TEAL]
+
+# a button of its own in a corner: to pause, or to leave the brain alone
+define draw_corner(id, label, low) as:
+    local tw is (gfx_text_width of [label, _ui.body]) + (px of 26)
+    local th is px of 26
+    local y is px of 11
+    if low:
+        y is _cam.h - (px of 33) - th / 2
+    ui_button of [id, _cam.w - (px of 12) - tw, y, tw, th, label, INK_DIM]
+
+# hand is "keys" or "mouse", or "" for a pool that somebody only watches
+define draw_hud(game, frame, daughter, hand) as:
+    local watched is hand == ""
+    local w is _cam.w
+    local h is _cam.h
+    local me is game.me
+    local bw is clamp of [floor of (w * 0.32), px of 200, px of 420]
+    local bh is px of 14
+    local x is floor of ((w - bw) / 2)
+    local y is h - (px of 42)
+    # the ladder: at the top, or above the foot where the minds have their buttons
+    local ly is px of 24
+    if watched:
+        ly is y - (px of 26)
+    local rungs is (px of 36) * (len of (_rungs of game))
+    draw_fade of (_steps_back of [game, "ladder", px of 12, ly - (px of 14), rungs, px of 28])
+    _draw_ladder of [game, px of 12, ly]
+    local left is x - (px of 115)
+    draw_fade of (_steps_back of [game, "foot", left, y - (px of 6), w - left, px of 48])
+    _draw_bar of [game, me, frame, x, y, bw, bh]
+    # what you have eaten that you may grow, the newest next to the bar (in the last
+    # water there is nothing left to grow)
+    if (len of game.ate) > 0 and game.water < WATERS - 1:
+        for i in range of OFFER_MOST:
+            local gx is x - (px of 52) - i * (px of 25)
+            local n is (len of game.ate) - 1 - i
+            if n >= 0:
+                _icon of [PART_ICON[PART_OF[game.ate[n]]], gx, y + bh / 2, px of 22, 255]
+            else:
+                draw_circle of [gx, y + bh / 2, px of 2, 142, 178, 188, 110]
+        _small_word of [x - (px of 77), y + bh + (px of 7), "to grow", INK_DIM]
+    if (len of game.kin) > 0:
+        _draw_daughter of [game, game.kin[0], daughter, x + bw + (px of 20), y + bh / 2]
+    if (may_divide of [game, me]) == 1 and not watched:
+        _draw_divide of [game, frame, hand, x + bw + (px of 114), y + bh / 2]
+    draw_fade of 1.0
+    _draw_dash of [me, x - (px of 22), y + bh / 2]
+
+# A sentence in as many lines as the window makes of it, and the room it takes.
+define _sentence_box(text, face) as:
+    local pad is px of 14
+    local lines is ui_wrap of [text, face, _cam.w - pad * 4]
+    local wide is 0
+    for line in lines:
+        wide is max of [wide, gfx_text_width of [line, face]]
+    return {"lines": lines, "x": (_cam.w - wide) / 2 - pad, "w": wide + pad * 2, "h": ((gfx_text_height of face) + 2) * (len of lines) + (px of 12)}
+
+# A line of text on a dark pill, so that it reads over anything; more lines if
+# the window is narrow. `head` is where it begins. Returns where it ends.
+define draw_sentence(text, head, face is null, ink is null) as:
+    if face == null:
+        face is _ui.body
+    if ink == null:
+        ink is INK
+    local box is _sentence_box of [text, face]
+    draw_rrect of [box.x, head, box.w, box.h, min of [box.h / 2, px of 14], 4, 14, 24, 190]
+    for i in range of (len of box.lines):
+        ui_text_mid of [_cam.w / 2, head + (px of 6) + i * ((gfx_text_height of face) + 2), box.lines[i], face, ink]
+    return head + box.h
+
+# What would this box hide? 2 for a hunter, 1 for a lane or a ring, 0 for neither.
+define _hides(game, x, y, w, h) as:
+    for q in game.hunters:
+        local room is q.r * 1.3 * _cam.k
+        local hx is screen_x of q.px
+        local hy is screen_y of q.py
+        if hx > x - room and hx < x + w + room and hy > y - room and hy < y + h + room:
+            return 2
+    if _threat_behind of [game, x, y, w, h]:
+        return 1
+    return 0
+
+# A sentence of help (`id` names it, "" for none) stands above what happens round
+# you, or below it when it would hide more above: it may be the very hunter that is
+# spoken of. It stays where it came up. Returns where it ends above, or 0.
+_help is {"id": "", "low": false}
+define draw_help(game, id, text, ink) as:
+    if id == "":
+        _help.id is ""
+        return 0
+    local top is px of 44
+    local box is _sentence_box of [text, _ui.body]
+    local low is _cam.h - (px of 118) - box.h
+    if _help.id != id:
+        _help.id is id
+        _help.low is (_hides of [game, box.x, low, box.w, box.h]) < (_hides of [game, box.x, top, box.w, box.h])
+    if _help.low:
+        draw_sentence of [text, low, _ui.body, ink]
+        return 0
+    return draw_sentence of [text, top, _ui.body, ink]
+
+# The headline of what just changed, and what your daughter is up to, on a dark
+# band that fades with them, and that steps back while a mouth is open behind it.
+define draw_story(game, story, top) as:
+    local cx is _cam.w / 2
+    local wide is 0
+    local head is top
+    local foot is top
+    local left is max of [story.head_t, story.news_t]
+    if left == 0:
+        return null
+    if story.head_t > 0:
+        wide is gfx_text_width of [story.head, _ui.head]
+        foot is top + (gfx_text_height of _ui.head)
+    local news_y is top + (gfx_text_height of _ui.head) + 1
+    if story.news_t > 0:
+        wide is max of [wide, gfx_text_width of [story.news, _ui.body]]
+        foot is news_y + (gfx_text_height of _ui.body)
+        if story.head_t == 0:
+            head is news_y
+    local pad is px of 20
+    local shown is min of [1.0, left / 40.0]
+    draw_fade of (_steps_back of [game, "story", cx - wide / 2 - pad, head, wide + pad * 2, foot - head])
+    if story.head_t > 0:
+        draw_blend_mode of "add"
+        sprite_box of ["glow_teal", cx, (head + foot) / 2, wide * 1.5 + pad * 4, (foot - head) * 3.4, 0, floor of (90 * shown)]
+        draw_blend_mode of "alpha"
+    local h is foot - head + (px of 12)
+    draw_rrect of [cx - wide / 2 - pad, head - (px of 6), wide + pad * 2, h, min of [h / 2, px of 18], 4, 14, 24, floor of (165 * shown)]
+    if story.head_t > 0:
+        ui_text_mid of [cx, top, story.head, _ui.head, INK]
+    if story.news_t > 0:
+        ui_text_mid of [cx, news_y, story.news, _ui.body, INK_BLUE]
+    draw_fade of 1.0

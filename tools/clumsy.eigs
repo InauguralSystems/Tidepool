@@ -1,0 +1,39 @@
+# lint: allow-file E003 -- fragment: the game is loaded first by the entry point
+# A mind with the eyes and the hand of a scripted player. By itself it looks ten times
+# a second, misses no open mouth and swims exactly where it wants to; a script is as
+# slow and as unsteady as the person it stands for. With the same handicap, what is
+# left of a mind's lead is judgement: eval_policy.eigs and tools/playtest.eigs,
+# --hands steady.
+
+# Returns what flies a cell: (game, c) => ...
+define with_hands_of(skill, m, seed) as:
+    local p is new_pilot of [skill, seed]
+    p.noticed is {}
+    p.wish is [1.0, 0.0]
+    return (game, c) => _fly_clumsily of [game, c, m, p]
+
+define _fly_clumsily(game, c, m, p) as:
+    if (game.tick + c.id) % THINK_EVERY == 0 or m.x == null:
+        # what it has not noticed yet is out of its sight while it thinks
+        local hidden is [[h, h.state] for h in game.hunters if (is_open of h) == 1 and not (_notices of [p, h])]
+        local sweep is game.sweep
+        for q in hidden:
+            q[0].state is CHASE
+        if sweep != null and not (sees_sweep of [p.skill, sweep]):
+            game.sweep is null
+        mind_think of [game, c, m]
+        for q in hidden:
+            q[0].state is q[1]
+        game.sweep is sweep
+        p.wish is [c.wx, c.wy]
+    else:
+        c.dash is 0
+        c.divide is 0
+    steer of [c, p.wish[0], p.wish[1], 1.0]
+    hand_follows of [game, c, p]
+
+define _notices(p, h) as:
+    local key is f"{h.openings}"
+    if not (has_key of [p.noticed, key]):
+        p.noticed[key] is reaction_of of p
+    return (open_since of h) >= p.noticed[key]

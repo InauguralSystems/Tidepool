@@ -1,0 +1,287 @@
+# lint: allow-file E003 -- fragment: constants, math_utils and cells are loaded first by the entry point
+# ============================================================
+# Tidepool: everything that can be eaten and does not bite
+# ============================================================
+# Plants grow in blooms, grazers live around them, and meat comes out of
+# whoever was bitten.
+
+# ---- out of sight ------------------------------------------------------
+# Nothing that can hurt you may appear on the screen, whatever the shape of
+# the window, so new things are placed where this is 1. `more` is by how much
+# something is bigger than a hunter.
+define unseen(game, x, y, more is 0.0) as:
+    local dx is torus_delta of [game.me.px, x, WORLD_W]
+    local dy is torus_delta of [game.me.py, y, WORLD_H]
+    if (abs of dx) > UNSEEN_X + more or (abs of dy) > UNSEEN_Y + more:
+        return 1
+    return 0
+
+define far_point(game, more is 0.0) as:
+    for k in range of 40:
+        local x is rand_range_f of [0.0, WORLD_W]
+        local y is rand_range_f of [0.0, WORLD_H]
+        if (unseen of [game, x, y, more]) == 1:
+            return [x, y]
+    return [wrap_coord of [game.me.px + WORLD_W * 0.5, WORLD_W], wrap_coord of [game.me.py + WORLD_H * 0.5, WORLD_H]]
+
+# a point near a bloom that is out of sight, or null
+define far_bloom_point(game, spread) as:
+    for k in range of 8:
+        local b is game.blooms[random_int of [0, BLOOMS - 1]]
+        local x is wrap_coord of [b.px + (rand_range_f of [0.0 - spread, spread]), WORLD_W]
+        local y is wrap_coord of [b.py + (rand_range_f of [0.0 - spread, spread]), WORLD_H]
+        if (unseen of [game, x, y]) == 1:
+            return [x, y]
+    return null
+
+# ---- plants ------------------------------------------------------------
+define grow_bloom(game, b, x, y) as:
+    local spin is EDDY_SPIN
+    if b % 2 == 1:
+        spin is 0.0 - EDDY_SPIN
+    game.blooms[b] is {"active": 1, "px": wrap_coord of [x, WORLD_W], "py": wrap_coord of [y, WORLD_H], "spin": spin, "seen": 1, "left": BLOOM_PLANTS}
+    for i in range of BLOOM_PLANTS:
+        local p is game.plants[b * BLOOM_PLANTS + i]
+        local a is rand_range_f of [0.0, TAU]
+        local d is BLOOM_R * (sqrt of (random of null))
+        p.px is wrap_coord of [x + (cos of a) * d, WORLD_W]
+        p.py is wrap_coord of [y + (sin of a) * d, WORLD_H]
+        p.active is 1
+
+# ---- eddies ------------------------------------------------------------
+# how fast the water turns, in radians a second, this far from a bloom
+define eddy_spin(bloom, dist) as:
+    if dist <= BLOOM_R:
+        return bloom.spin
+    if dist >= EDDY_ENDS:
+        return 0.0
+    return bloom.spin * (EDDY_ENDS - dist) / (EDDY_ENDS - BLOOM_R)
+
+# carry a swimmer round the bloom whose eddy it is in, if any
+define eddy_carries(game, e) as:
+    local near is nearest_in_range of [game.blooms, e.px, e.py, EDDY_ENDS, WORLD_W, WORLD_H]
+    if near != null:
+        local spin is (eddy_spin of [game.blooms[near.index], near.dist]) * TICK
+        e.px is wrap_coord of [e.px + near.dy * spin, WORLD_W]
+        e.py is wrap_coord of [e.py - near.dx * spin, WORLD_H]
+
+# Turn the plants of the blooms somebody is near enough to see; the others
+# wait. Half of them each tick, twice as far. Plants never leave the part of
+# an eddy that turns as one, so they keep their places round the middle.
+define turn_blooms(game) as:
+    local plants is game.plants
+    local half_w is WORLD_W * 0.5
+    local half_h is WORLD_H * 0.5
+    for b in range of BLOOMS:
+        local bloom is game.blooms[b]
+        if (game.tick + b) % 16 == 0:
+            bloom.seen is 0
+            if (nearest_in_range of [game.cells, bloom.px, bloom.py, BLOOM_SEEN, WORLD_W, WORLD_H]) != null:
+                bloom.seen is 1
+        if bloom.seen == 1 and (game.tick + b) % 2 == 0:
+            local a is bloom.spin * TICK * 2.0
+            local bx is bloom.px
+            local by is bloom.py
+            local first is b * BLOOM_PLANTS
+            for i in range of BLOOM_PLANTS:
+                local p is plants[first + i]
+                if p.active == 1:
+                    local x is p.px
+                    local y is p.py
+                    local dx is x - bx
+                    if dx > half_w:
+                        dx is dx - WORLD_W
+                    elif dx < 0.0 - half_w:
+                        dx is dx + WORLD_W
+                    local dy is y - by
+                    if dy > half_h:
+                        dy is dy - WORLD_H
+                    elif dy < 0.0 - half_h:
+                        dy is dy + WORLD_H
+                    x is x - dy * a
+                    y is y + dx * a
+                    if x < 0.0 or x >= WORLD_W:
+                        x is wrap_coord of [x, WORLD_W]
+                    if y < 0.0 or y >= WORLD_H:
+                        y is wrap_coord of [y, WORLD_H]
+                    p.px is x
+                    p.py is y
+
+# ---- eating plants -----------------------------------------------------
+# The nearest plant in front of a mouth drifts into it, one at a time.
+define eat_plants(game, c) as:
+    local reach is c.r * MOUTH_SHARE + PLANT_R
+    local near is nearest_in_range of [game.plants, c.px, c.py, reach + (plant_pull of c), WORLD_W, WORLD_H]
+    if near == null:
+        return null
+    local p is game.plants[near.index]
+    if is_yours of [game, c, p]:
+        return null
+    if near.dist < reach or (in_jaws of [c, near.dx, near.dy, PLANT_R]):
+        p.active is 0
+        feed_cell of [game, c, PLANT_WORTH, GREEN]
+        tell of [game, "ate_plant", p.px, p.py, c.id]
+    else:
+        local step is PLANT_PULL_SPEED * TICK / near.dist
+        p.px is wrap_coord of [p.px - near.dx * step, WORLD_W]
+        p.py is wrap_coord of [p.py - near.dy * step, WORLD_H]
+
+# One bloom is looked at each tick; an eaten one grows again somewhere else.
+define regrow_plants(game) as:
+    local b is game.tick % 30
+    if b < BLOOMS:
+        local left is 0
+        for i in range of BLOOM_PLANTS:
+            left is left + game.plants[b * BLOOM_PLANTS + i].active
+        game.blooms[b].left is left
+        if left <= 2 and (unseen of [game, game.blooms[b].px, game.blooms[b].py]) == 1:
+            local q is far_point of game
+            grow_bloom of [game, b, q[0], q[1]]
+    elif b == 10:
+        local s is game.plants[BLOOMS * BLOOM_PLANTS + (random_int of [0, STRAYS - 1])]
+        if s.active == 0:
+            local at_far is far_point of game
+            s.px is at_far[0]
+            s.py is at_far[1]
+            s.active is 1
+
+# ---- grazers -----------------------------------------------------------
+# kind 0 is a grazer; the others are small ones of a kind of hunter
+define new_grazer(kind, home) as:
+    local r is GRAZER_R
+    local worth is GRAZER_WORTH
+    local speed is 4.2
+    if kind > 0:
+        r is SMALL_R
+        worth is SMALL_WORTH
+        speed is SMALL_SPEED
+    return {"active": 1, "kind": kind, "worth": worth, "speed": speed, "px": 0.0, "py": 0.0, "vx": 0.0, "vy": 0.0, "ang": 0.0, "r": r, "t": 0, "near": 0, "sway": 0.0, "wander": 0.0, "scared": 0, "from_x": 0.0, "from_y": 0.0, "home": home}
+
+define place_grazer(game, g, home) as:
+    local b is game.blooms[home]
+    g.home is home
+    g.px is wrap_coord of [b.px + (rand_range_f of [-2.5, 2.5]), WORLD_W]
+    g.py is wrap_coord of [b.py + (rand_range_f of [-2.5, 2.5]), WORLD_H]
+    g.vx is 0.0
+    g.vy is 0.0
+    g.t is 0
+    g.active is 1
+
+define grazer_tick(game, g) as:
+    g.t is g.t - 1
+    if g.active == 0:
+        if g.t <= 0:
+            local home is random_int of [0, BLOOMS - 1]
+            if (unseen of [game, game.blooms[home].px, game.blooms[home].py]) == 1:
+                place_grazer of [game, g, home]
+            else:
+                g.t is 20
+        return null
+    # Alone, it swims on and looks round a few times a second. No cell can
+    # cover the difference between GRAZER_LOOKS and GRAZER_SEES in that time.
+    if g.near == 1 or g.t <= 0 or g.scared > 0:
+        local near is nearest_in_range of [game.cells, g.px, g.py, GRAZER_LOOKS, WORLD_W, WORLD_H]
+        g.near is 0
+        if near != null:
+            g.near is 1
+            eddy_carries of [game, g]
+            if (_grazer_eaten of [game, g, game.cells[near.index], near]) == 1:
+                return null
+        if g.scared > 0:
+            # a hunter is after it
+            g.scared is g.scared - 1
+            _grazer_flees of [g, torus_delta of [g.from_x, g.px, WORLD_W], torus_delta of [g.from_y, g.py, WORLD_H]]
+        elif near == null:
+            g.t is random_int of [8, 14]
+            _grazer_roams of [game, g]
+        elif near.dist < GRAZER_SEES:
+            _grazer_flees of [g, 0.0 - near.dx, 0.0 - near.dy]
+        else:
+            _grazer_sways of g
+            swim_towards of [g, g.wander, 2.0, 1.4, 4.0]
+    local x is g.px + g.vx * TICK
+    local y is g.py + g.vy * TICK
+    if x < 0.0:
+        x is x + WORLD_W
+    elif x >= WORLD_W:
+        x is x - WORLD_W
+    if y < 0.0:
+        y is y + WORLD_H
+    elif y >= WORLD_H:
+        y is y - WORLD_H
+    g.px is x
+    g.py is y
+
+# a cell is near: was that its last moment?
+define _grazer_eaten(game, g, c, near) as:
+    if is_yours of [game, c, g]:
+        return 0
+    local dx is 0.0 - near.dx
+    local dy is 0.0 - near.dy
+    if not (in_jaws of [c, dx, dy, g.r]):
+        if near.dist >= c.r * MOUTH_SHARE + g.r or (cell_faces of [c, dx, dy, near.dist, -0.17]) == 0:
+            return 0
+    g.active is 0
+    g.t is GRAZER_BACK
+    feed_cell of [game, c, g.worth, g.kind]
+    local e is tell of [game, "ate_grazer", g.px, g.py, c.id]
+    e.kind is g.kind
+    return 1
+
+define _grazer_sways(g) as:
+    if g.t <= 0:
+        g.t is random_int of [12, 24]
+        g.sway is rand_range_f of [-0.6, 0.6]
+        g.wander is rand_range_f of [0.0 - PI, PI]
+
+# away from something, not quite straight; (dx, dy) points from it to here
+define _grazer_flees(g, dx, dy) as:
+    _grazer_sways of g
+    swim_towards of [g, (atan2 of [dy, dx]) + g.sway, 6.0, g.speed, 5.0]
+
+# nobody is near: stay around the home bloom, carried by its eddy
+define _grazer_roams(game, g) as:
+    local bloom is game.blooms[g.home]
+    local bx is torus_delta of [g.px, bloom.px, WORLD_W]
+    local by is torus_delta of [g.py, bloom.py, WORLD_H]
+    local far is sqrt of (bx * bx + by * by)
+    local want is g.ang + (rand_range_f of [-0.8, 0.8])
+    if far > 3.0:
+        want is atan2 of [by, bx]
+    g.ang is turn_of of (g.ang + (clamp of [turn_of of (want - g.ang), -0.6, 0.6]))
+    local spin is eddy_spin of [bloom, far]
+    g.vx is (cos of g.ang) * 1.4 + by * spin
+    g.vy is (sin of g.ang) * 1.4 - bx * spin
+
+# ---- meat --------------------------------------------------------------
+# kind says whose it is: a kind of hunter, or SCRAPS of a cell
+define spill_meat(game, x, y, count, worth, kind) as:
+    for i in range of count:
+        local a is rand_range_f of [0.0, TAU]
+        append of [game.meat, {"active": 1, "px": wrap_coord of [x, WORLD_W], "py": wrap_coord of [y, WORLD_H], "vx": (cos of a) * 4.5, "vy": (sin of a) * 4.5, "age": 0, "worth": worth, "kind": kind}]
+
+define meat_tick(game) as:
+    if (len of game.meat) == 0:
+        return null
+    local gone is 0
+    for m in game.meat:
+        m.age is m.age + 1
+        m.vx is m.vx * 0.95
+        m.vy is m.vy * 0.95
+        m.px is wrap_coord of [m.px + m.vx * TICK, WORLD_W]
+        m.py is wrap_coord of [m.py + m.vy * TICK, WORLD_H]
+        if m.age > MEAT_LIFE:
+            m.active is 0
+        elif m.age > MEAT_RAW:
+            for c in game.cells:
+                local dx is torus_delta of [c.px, m.px, WORLD_W]
+                local dy is torus_delta of [c.py, m.py, WORLD_H]
+                local reach is c.r * MOUTH_SHARE + MEAT_R
+                if m.active == 1 and not (is_yours of [game, c, m]) and (dx * dx + dy * dy < reach * reach or (in_jaws of [c, dx, dy, MEAT_R])):
+                    m.active is 0
+                    feed_cell of [game, c, m.worth, m.kind]
+                    tell of [game, "ate_meat", m.px, m.py, c.id]
+        if m.active == 0:
+            gone is 1
+    if gone == 1:
+        game.meat is [m for m in game.meat if m.active == 1]

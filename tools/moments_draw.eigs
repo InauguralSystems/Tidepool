@@ -1,0 +1,28 @@
+# Draws moments of the game (tools/moments.eigs) and keeps each as a picture.
+# Run by tools/moments.sh, which gives it a window and a folder:
+#   EIGS_GFX_DUMP=folder eigenscript tools/moments_draw.eigs WxH [name ...]
+load_file of "src/all.eigs"
+load_file of "tools/moments.eigs"
+
+argv is args of null
+size is [num of q for q in (split of [argv[0], "x"])]
+wanted is argv[1:]
+if (len of wanted) == 0:
+    wanted is [m[0] for m in MOMENTS]
+folder is env_get of "EIGS_GFX_DUMP"
+if not (gfx_open of [size[0], size[1], "Tidepool"]):
+    print of "moments: no window"
+    exit of 1
+sprites_open of null
+for name in wanted:
+    app is moment of [name, size[0], size[1], blank_record of null]
+    app_draw of app
+    # the runtime writes each frame it shows as frame.ppm, and never twice
+    gfx_present of null
+    kept is exec_capture of (["mv", f"{folder}/frame.ppm", f"{folder}/{name}.ppm"])
+    if kept[0] != 0:
+        print of f"moments: no picture of {name}: {kept[1]}"
+        exit of 1
+ui_close_fonts of null
+sprites_close of null
+gfx_close of null

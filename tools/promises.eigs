@@ -1,0 +1,303 @@
+# lint: allow-file E003 -- fragment: src/all.eigs is loaded first by whoever uses this
+# lint: allow-file W001 -- read by the tests
+# What must be true of a run after every tick, whoever plays it. A test plays,
+# and this file watches:
+#
+#     w is new_watch of g
+#     ...
+#     game_tick of g
+#     watch_tick of [g, w]       a broken promise ends the program with a sentence
+#     w.seen                     what has happened so far, by its name
+#     w.shows, w.lates           in how many waters you saw a hunter at work before
+#                                one came for you, and in how many it took too long
+#     w.dared                    how often you divided in a lane that had lit up
+#
+# Limits are written out here as numbers and not taken from the constants they
+# belong to: a check that reads its limit from the game would follow it anywhere.
+KNOWN is ["ate_plant", "ate_grazer", "ate_meat", "tasted", "full", "dash", "bitten", "spiked", "poisoned", "notice", "windup", "lock", "lunge", "missed", "hunter_ate", "tail_bitten", "killed", "swallowed", "beaten", "won", "sweep_warning", "sweep", "divided", "gift", "repaid", "ring_back", "stung", "kin_born", "kin_left", "kin_died", "died", "became_kin"]
+
+define new_watch(g) as:
+    cam_jump of [g.me.px, g.me.py]
+    return {"seen": {}, "ids": {}, "kinds": {}, "bites": {}, "warned": -1000, "aimed": -1000, "full": {}, "me": g.me.id, "ate": [], "shown": 0, "hunted": 0, "shows": 0, "lates": 0, "water": 0, "entered": 0, "mine": [p for p in g.me.parts], "hers": null, "grows": 1, "ripe": 0, "lit": 0, "dared": 0, "edge": 1000.0, "calm": g.calm, "bar": g.me.bar}
+
+define _fail(g, text) as:
+    throw of {"kind": "value", "message": f"ASSERT FAIL: {text} (seed {g.seed}, depth {g.depth}, tick {g.tick}, water {g.water})"}
+
+define _inside(g, e, what) as:
+    if e.px < 0.0 or e.px >= WORLD_W or e.py < 0.0 or e.py >= WORLD_H:
+        _fail of [g, f"{what} is in the pool ({e.px}, {e.py})"]
+
+# how far a point is outside the largest picture there is, 30.6 x 19 units
+# around where the camera looks; below 0 it is in it
+define _outside(x, y) as:
+    local dx is (abs of (torus_delta of [_cam.x, x, WORLD_W])) - 15.3
+    local dy is (abs of (torus_delta of [_cam.y, y, WORLD_H])) - 9.5
+    return max of [dx, dy]
+
+# where something was before this tick's division brought it nearer
+define _before(you, at_, size, divided) as:
+    return wrap_coord of [you + (torus_delta of [you, at_, size]) * (1 + divided), size]
+
+# every aim is held a tick less for each pool, and at most sixteen
+define _quicker(g) as:
+    return min of [16, g.depth]
+
+# Do you swim in a lane that has lit up for you? 2: in the middle of it, and it has
+# been lit for a while; 1: near its edge, or it is just lighting up; 0: no. What is
+# near enough to be either may be judged either way.
+define _lit_for_you(g) as:
+    local most is 0
+    for h in g.hunters:
+        if h.small == 0 and h.prey != null and h.spec.ring == 0.0 and (h.state == WINDUP or h.state == LUNGE):
+            if h.prey.id == g.me.id:
+                local lane is lane_of of h
+                local x is (torus_delta of [h.px, g.me.px, WORLD_W]) - lane[0]
+                local y is (torus_delta of [h.py, g.me.py, WORLD_H]) - lane[1]
+                local along is x * (cos of h.ang) + y * (sin of h.ang)
+                local aside is abs of (y * (cos of h.ang) - x * (sin of h.ang))
+                local edge is max of [aside, max of [0.0 - along, along - lane[2]]]
+                local lit is h.t - (h.windup - h.lock)
+                if h.state == LUNGE:
+                    lit is 9 * (1 - h.hit)
+                if edge < h.r + 0.4 and lit >= 2:
+                    most is 2
+                elif edge < h.r + 1.4 and lit >= 0:
+                    most is max of [most, 1]
+    return most
+
+define _watch_cells(g, w) as:
+    for c in g.cells:
+        _inside of [g, c, "a cell"]
+        if c.bar <= 0.0 or c.bar > 100.0:
+            _fail of [g, f"a living cell's bar is between 0 and 100 ({c.bar})"]
+        if (abs of (c.r - (0.5 + 0.4 * c.bar / 100.0))) > 0.02:
+            _fail of [g, f"a body shows how full it is ({c.r} at {c.bar})"]
+    if g.over == 1:
+        return null
+    if g.me.active != 1 or not (list_contains of [[c.id for c in g.cells], g.me.id]):
+        _fail of [g, "you are one of the cells"]
+    if (len of g.kin) > 1 or (len of g.cells) != 1 + (len of g.kin):
+        _fail of [g, f"your daughter is the only other one ({len of g.cells} cells, {len of g.kin} daughters)"]
+    for k in g.kin:
+        if k.bar > 50.0 or k.gift < 0.0 or k.gift > 25.0:
+            _fail of [g, f"a daughter keeps two quarters of a bar, and carries one more at most ({k.bar}, {k.gift})"]
+    # what you grew is yours, and she has what you had, with the part single that
+    # you grew double
+    if g.me.id != w.me:
+        if w.hers == null:
+            _fail of [g, "you go on as your daughter and as nobody else"]
+        w.mine is w.hers
+        w.hers is null
+        w.me is g.me.id
+    if g.me.parts != w.mine:
+        _fail of [g, f"your parts are the ones you grew, less the last one, or half of it, if you died ({g.me.parts}, not {w.mine})"]
+    if (len of g.kin) == 0:
+        w.hers is null
+    elif g.kin[0].parts != w.hers:
+        _fail of [g, f"your daughter has what you had before you divided, and a double part single ({g.kin[0].parts}, not {w.hers})"]
+
+define _watch_hunters(g, w) as:
+    local quicker is _quicker of g
+    local open is 0
+    for h in g.hunters:
+        _inside of [g, h, "a hunter"]
+        open is open + (is_open of h)
+        local id is f"{h.id}"
+        if w.ids[id] == null:
+            # One that came in the very tick in which you outgrew it was twice as big
+            # then, and twice as far away.
+            local late is 0
+            if h.state == FLEE and g.entered == g.tick:
+                late is 1
+            w.ids[id] is {"state": h.state, "since": g.tick, "ang": h.ang, "still": 0, "x": h.px, "y": h.py, "water": g.water - late}
+            local out is (_outside of [_before of [g.me.px, h.px, WORLD_W, late], _before of [g.me.py, h.py, WORLD_H, late]]) - h.r * (1 + late)
+            for q in h.links:
+                out is min of [out, (_outside of [_before of [g.me.px, q[0], WORLD_W, late], _before of [g.me.py, q[1], WORLD_H, late]]) - h.spec.tail]
+            w.edge is min of [w.edge, out]
+            if out < 0.0:
+                _fail of [g, f"a new hunter is nowhere in the picture ({KIND_NAMES[h.kind]}, {0.0 - out} units of it)"]
+            if h.kind != LEVIATHAN and not (list_contains of [g.ladder[g.water - late], h.kind]):
+                _fail of [g, f"and is of a kind that hunts in this water ({KIND_NAMES[h.kind]})"]
+            if w.kinds[f"{h.kind}"] == null:
+                w.kinds[f"{h.kind}"] is g.water - late
+            if w.kinds[f"{h.kind}"] != g.water - late:
+                _fail of [g, f"and what you have outgrown never hunts you again ({KIND_NAMES[h.kind]}, met in water {w.kinds[f"{h.kind}"] + 1})"]
+        local was is w.ids[id]
+        if (abs of (turn_of of (h.ang - was.ang))) < 0.000001:
+            was.still is was.still + 1
+        else:
+            was.still is 0
+        was.ang is h.ang
+        if h.state == FLEE:
+            if g.water != was.water + 1 and h.kind != LEVIATHAN:
+                _fail of [g, f"whatever is food was outgrown by the last division ({was.water})"]
+        elif g.water != was.water:
+            _fail of [g, "nothing hunts in two waters"]
+        if h.spec.ring > 0.0 and h.state == WINDUP and was.state == WINDUP:
+            if h.px != was.x or h.py != was.y:
+                _fail of [g, "a ring stands still from the moment it is drawn"]
+        was.x is h.px
+        was.y is h.py
+        if h.state != was.state:
+            if h.state == LUNGE:
+                if was.state != WINDUP or g.tick - was.since < 38 - quicker:
+                    _fail of [g, f"an open mouth is seen for almost two thirds of a second before it lunges ({g.tick - was.since})"]
+                if was.still < 22 - quicker:
+                    _fail of [g, f"and holds its aim before it goes ({was.still})"]
+            elif h.state == FEED and was.state != LUNGE and was.state != WINDUP:
+                _fail of [g, f"only a lunge ends in a mouthful (state {was.state})"]
+            was.state is h.state
+            was.since is g.tick
+            was.still is 0
+        # the calm there was when this tick began: another hunt may have ended in it
+        if (h.state == STALK or h.state == NOTICE) and h.small == 0 and w.calm > 1 and was.since == g.tick:
+            _fail of [g, "nobody starts a hunt on a cell while it is calm"]
+    if open > 1:
+        _fail of [g, f"only one mouth is open at a time ({open})"]
+    # whatever was in the air when the leviathan was announced has landed by then
+    if g.sweep != null and open > 0:
+        if g.sweep.t > 60:
+            _fail of [g, "no mouth is open while the leviathan crosses"]
+
+define _whose(g, id) as:
+    for h in g.hunters:
+        if h.id == id:
+            return h
+    return null
+
+define _watch_events(g, w) as:
+    for e in g.events:
+        local deed is e.what
+        if not (list_contains of [KNOWN, deed]):
+            _fail of [g, f"'{deed}' is an event the picture and the sound know"]
+        dict_set of [w.seen, deed, 1]
+        if deed == "bitten":
+            local last is w.bites[f"{e.n}"]
+            if last != null:
+                if g.tick - last < 60:
+                    _fail of [g, f"a bite buys a second of safety ({g.tick - last} ticks)"]
+            w.bites[f"{e.n}"] is g.tick
+        elif deed == "full":
+            w.full[f"{e.n}"] is 1
+        elif deed == "tail_bitten":
+            # whoever bites one has seen enough of it
+            w.shown is 1
+        elif deed == "lunge":
+            if (_outside of [e.x, e.y]) < 0.0 and (_whose of [g, e.n]) != null:
+                if (_whose of [g, e.n]).small == 1:
+                    w.shown is 1
+        elif deed == "windup" or deed == "notice":
+            local h is _whose of [g, e.n]
+            if h != null:
+                if h.small == 0 and h.kind != LEVIATHAN and w.hunted == 0:
+                    w.hunted is 1
+                    w.shows is w.shows + w.shown
+                    w.lates is w.lates + 1 - w.shown
+                    if w.shown == 0 and g.tick - w.entered < 600:
+                        _fail of [g, f"in a new water nobody comes for you before you have seen how it is done ({KIND_NAMES[h.kind]}, after {g.tick - w.entered} ticks)"]
+        elif deed == "lock":
+            local h is _whose of [g, e.n]
+            if h != null:
+                if h.spec.ring == 0.0:
+                    if g.tick - w.aimed < 48:
+                        _fail of [g, f"a dash that met one aim is back before the next one stops ({g.tick - w.aimed} ticks)"]
+                    w.aimed is g.tick
+        elif deed == "sweep_warning":
+            w.warned is g.tick
+        elif deed == "sweep" and g.tick - w.warned < 150:
+            _fail of [g, f"the leviathan's lane is seen for two seconds and a half before it comes ({g.tick - w.warned})"]
+        elif deed == "gift":
+            if e.worth < 10.0 or e.worth > 25.0:
+                _fail of [g, f"a gift is worth a quarter of the bar at most ({e.worth})"]
+            # (the bar before this tick, in which a dash may have cost two more)
+            if w.bar >= 52.1:
+                _fail of [g, f"and is for whoever has less than half of one ({w.bar})"]
+        elif deed == "became_kin":
+            local lost is -1
+            for p in range of PARTS:
+                if w.hers != null:
+                    if w.mine[p] > w.hers[p]:
+                        lost is p
+            if e.lost != lost:
+                _fail of [g, f"the part you are told you lost is the one you lost ({e.lost}, not {lost})"]
+        elif deed == "divided":
+            # twice what is left to her is what there was
+            local had is g.me.bar * 2.0
+            if (had < 75.0 and (w.ripe == 0 or had < 65.0)) or g.water != w.water + 1:
+                _fail of [g, f"you divide with three quarters of the bar, or not much less if you have just had them, and are one water further ({had})"]
+            local full is w.full[f"{g.me.id}"] == 1 and had >= 90.0
+            w.grows is g.grows
+            if (full or w.lit == 2) and g.grows != 2:
+                _fail of [g, f"your part grows double if you were full, or in a lane that had lit up for you ({g.grows}, {had}, {w.lit})"]
+            if g.grows == 2 and not full and w.lit == 0:
+                _fail of [g, f"and else it grows single ({had})"]
+            if g.grows == 2 and not full:
+                w.dared is w.dared + 1
+            w.ripe is 0
+            w.hers is [p for p in g.me.parts]
+            w.water is g.water
+            w.entered is g.tick
+            w.shown is 0
+            w.hunted is 0
+            _watch_cards of [g, w]
+    if g.me.bar >= 75.0:
+        w.ripe is 1
+    elif g.me.bar < 65.0:
+        w.ripe is 0
+    w.lit is _lit_for_you of g
+    # who has been full, and has not lost much since
+    for c in g.cells:
+        if c.bar < 90.0:
+            w.full[f"{c.id}"] is 0
+
+# The cards: something you ate, or else something that hunts in a water you have
+# left; and always three of them, as long as there are three.
+define _watch_cards(g, w) as:
+    local ate is [PART_OF[k] for k in w.ate]
+    local left is []
+    for q in range of g.water:
+        for k in g.ladder[q]:
+            if g.me.parts[PART_OF[k]] == 0 and not (list_contains of [left, PART_OF[k]]):
+                append of [left, PART_OF[k]]
+    for part in g.offer:
+        if part < 0 or (len of [p for p in g.offer if p == part]) != 1:
+            _fail of [g, f"no card comes twice ({g.offer})"]
+        if g.me.parts[part] != 0:
+            _fail of [g, f"a part that is offered is one you do not have ({PART_NAMES[part]})"]
+        if not (list_contains of [ate, part]) and not (list_contains of [left, part]):
+            _fail of [g, f"and comes from what you ate or what hunted you ({PART_NAMES[part]}, ate {w.ate})"]
+    for part in ate:
+        if not (list_contains of [left, part]):
+            append of [left, part]
+    if (len of g.offer) != (min of [3, len of left]):
+        _fail of [g, f"there are three cards, as long as there are three parts ({len of g.offer}, of {len of left})"]
+
+define _watch_food(g, w) as:
+    for q in g.grazers:
+        _inside of [g, q, "a grazer"]
+        if q.active == 1 and q.kind != GRAZER:
+            if g.water == 0 or not (list_contains of [g.ladder[max of [0, g.water - 1]], q.kind]):
+                _fail of [g, f"small ones are of a kind that hunted you one water ago ({KIND_NAMES[q.kind]})"]
+    for m in g.meat:
+        _inside of [g, m, "meat"]
+    w.ate is [k for k in g.ate]
+    # (two cells that dash every 16 ticks leave 38 clouds that last for 300)
+    if (len of g.meat) >= 80 or (len of g.hunters) > 14 or (len of g.leavers) > 3 or (len of g.clouds) > 38:
+        _fail of [g, f"nothing piles up ({len of g.meat} pieces of meat, {len of g.hunters} hunters, {len of g.leavers} leaving, {len of g.clouds} clouds)"]
+
+define watch_tick(g, w) as:
+    _app_follow of [{"screen": "play"}, g]
+    _watch_events of [g, w]
+    _watch_cells of [g, w]
+    _watch_hunters of [g, w]
+    _watch_food of [g, w]
+    w.calm is g.calm
+    w.bar is g.me.bar
+
+# A part is grown: `part` was taken from the cards. Call it after take_part.
+define watch_part(g, w, part) as:
+    w.mine[part] is w.grows
+    if w.grows == 2 and w.hers != null:
+        w.hers[part] is 1
+    if (len of g.offer) > 0:
+        _fail of [g, f"one part for each division ({g.offer} still to be had)"]

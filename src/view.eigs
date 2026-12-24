@@ -1,0 +1,785 @@
+# lint: allow-file E003 -- fragment: the rules, scene, sprites and creatures are loaded first by the entry point
+# ============================================================
+# Tidepool: the pool as you see it
+# ============================================================
+# view_tick(game) follows each tick of the rules; view_draw(game) paints one
+# frame. Both only read. A body is drawn as big as the rules say it is, and a
+# lane as long and as wide as the lunge that follows it. Only your own line is
+# drawn a little bigger: a mouth that seems to have grazed you has missed.
+LINE_SHOWN is 1.15
+
+_view is {"frame": 0, "below": -1, "waits": 0, "water": 0, "lost": 0, "way": null, "giant": null, "thread": -1000, "tails": {}, "flash": {}, "gape": {}, "turn": {}, "size": {}, "want": buffer of WAYS, "fear": buffer of WAYS}
+
+# the pictures of each kind, in the order of KIND_NAMES
+FAMILY is ["graz", "snap", "lanc", "angl", "eel", "jell", "shrk", "levi"]
+# pixels from the middle to the edge in the eddy pictures (tools/bake_art.eigs)
+EDDY_BAKED is 124.0
+
+# lesson is true for somebody who has not yet been missed by a lunge
+define view_reset(game, lesson is false) as:
+    _view.water is game.water
+    _view.waits is 0
+    _view.lost is 0
+    _view.way is null
+    _view.giant is null
+    _view.below is game.tick + BELOW_FIRST
+    if lesson:
+        _view.waits is game.tick + BELOW_WAITS
+    _view.tails is {}
+    _view.flash is {}
+    _view.gape is {}
+    _view.turn is {}
+    _view.size is {}
+    _view.thread is -1000
+    clear_particles of null
+    cam_jump of [game.me.px, game.me.py]
+
+# as far as a hunter is seen to turn in one tick
+TURN_SEEN is 0.3
+define _held(table, id, start) as:
+    if has_key of [table, f"{id}"]:
+        return table[f"{id}"]
+    return start
+
+# ---- following the rules, tick by tick ---------------------------------
+# the tail of a cell, made when it is first asked for: a frame can be drawn
+# before the first tick has run
+define _tail_of(c) as:
+    local id is f"{c.id}"
+    if not (has_key of [_view.tails, id]):
+        dict_set of [_view.tails, id, tail_new of (c.ang)]
+    return _view.tails[id]
+
+define _swim_tail(c) as:
+    tail_step of [_tail_of of c, c.ang, c.vx, c.vy, c.r, min of [1.0, (sqrt of (c.vx * c.vx + c.vy * c.vy)) / 8.0]]
+
+define view_tick(game) as:
+    for c in game.cells:
+        _swim_tail of c
+    for c in game.leavers:
+        _swim_tail of c
+    # mouths ease open and shut
+    for h in game.hunters:
+        local goal is 0.0
+        if h.state == WINDUP:
+            goal is 0.45 + 0.3 * h.t / h.windup
+            if h.t > h.windup - h.lock:
+                goal is 1.0
+        elif h.state == LUNGE:
+            goal is 1.0
+        elif h.state == CHASE or h.state == NOTICE:
+            goal is 0.3
+        local was is _held of [_view.gape, h.id, 0.0]
+        dict_set of [_view.gape, f"{h.id}", was + (goal - was) * 0.3]
+        # whoever lay in wait has turned to its prey at a stroke: seen, it takes a moment
+        local faced is _held of [_view.turn, h.id, h.ang]
+        dict_set of [_view.turn, f"{h.id}", turn_of of (faced + (clamp of [turn_of of (h.ang - faced), 0.0 - TURN_SEEN, TURN_SEEN]))]
+        if h.kind == LEVIATHAN:
+            # it shrinks before your eyes, not from one frame to the next
+            local big is _held of [_view.size, h.id, h.r]
+            dict_set of [_view.size, f"{h.id}", big + (h.r - big) * 0.07]
+    for e in game.events:
+        _show_event of [game, e]
+    _giant_swims of game.sweep
+    if game.water != _view.water:
+        _view.water is game.water
+        _view.way is null
+        _view.giant is null
+        _view.waits is 0
+        _view.below is game.tick + BELOW_FIRST
+    elif _view.waits > 0:
+        _view.below is game.tick + BELOW_AFTER
+        if game.tick > _view.waits:
+            _view.waits is 0
+    for k in (keys of _view.flash):
+        _view.flash[k] is _view.flash[k] * 0.86
+    if game.over == 1 and game.won == 0:
+        _view.lost is _view.lost + 1
+    update_particles of null
+
+# She did that because of you: a thread of your light runs from you to her, in a
+# bow, so that whatever lies between you does not hide it.
+THREAD_EVERY is 90
+THREAD_BEADS is 24
+THREAD_BOW is 0.18
+define view_yours(game, deeds) as:
+    for d in deeds:
+        if game.tick - _view.thread > THREAD_EVERY:
+            for k in game.kin:
+                if k.id == d[0]:
+                    _view.thread is game.tick
+                    local dx is torus_delta of [game.me.px, k.px, WORLD_W]
+                    local dy is torus_delta of [game.me.py, k.py, WORLD_H]
+                    for i in range of THREAD_BEADS:
+                        local t is (i + 1.0) / THREAD_BEADS
+                        local bow is THREAD_BOW * (sin of (t * PI))
+                        spawn_particle of ["glow_teal", game.me.px + dx * t - dy * bow, game.me.py + dy * t + dx * bow, dx * 0.3, dy * 0.3, 26 + 2 * i, 0.30 + 0.012 * i]
+                    spawn_ring of ["ring", k.px, k.py, 60, 3.0]
+
+GIFT_LEAVES is 7
+define _show_event(game, e) as:
+    local x is e.x
+    local y is e.y
+    local w is e.what
+    if w == "ate_plant":
+        spawn_burst of ["glow_green", x, y, 3, 2.2, 22, 0.16]
+    elif w == "ate_grazer":
+        spawn_burst of ["glow_green", x, y, 9, 4.0, 30, 0.22]
+        spawn_burst of ["bubble", x, y, 4, 2.0, 50, 0.12]
+    elif w == "ate_meat":
+        spawn_burst of ["glow_red", x, y, 5, 3.0, 26, 0.2]
+    elif w == "dash":
+        for i in range of 6:
+            spawn_burst of ["bubble", x, y, 1, 1.6, 40, 0.11]
+        spawn_burst of ["glow_teal", x, y, 5, 2.0, 24, 0.3]
+    elif w == "bitten":
+        spawn_burst of ["glow_red", x, y, 12, 7.0, 34, 0.32]
+        spawn_burst of ["bubble", x, y, 6, 4.0, 50, 0.13]
+        dict_set of [_view.flash, f"{e.n}", 1.0]
+        if e.n == (you_in of [game.events, game]):
+            cam_shake of 6.0
+            _view.waits is 0
+    elif w == "gift":
+        # what she carried runs over to you, leaf after leaf (a particle gets a third
+        # as far as it is fast)
+        local dx is torus_delta of [x, game.me.px, WORLD_W]
+        local dy is torus_delta of [y, game.me.py, WORLD_H]
+        for i in range of GIFT_LEAVES:
+            local t is i * 0.6 / GIFT_LEAVES
+            local aside is 0.5 * ((toss of null) - 0.5)
+            for q in [["glow_green", 0.55], [f"leaf{i % 3}", 0.30]]:
+                spawn_particle of [q[0], x + dx * t - dy * aside, y + dy * t + dx * aside, dx * 3.0 * (1.0 - t), dy * 3.0 * (1.0 - t), 34 + 2 * i, q[1]]
+        spawn_ring of ["ring", game.me.px, game.me.py, 60, 3.0]
+    elif w == "missed":
+        # it went past you: that was well done
+        if e.who == game.me.id:
+            spawn_burst of ["glow_white", game.me.px, game.me.py, 7, 3.6, 26, 0.16]
+            _view.waits is 0
+    elif w == "hunter_ate":
+        spawn_burst of ["glow_green", x, y, 6, 4.0, 26, 0.2]
+        spawn_burst of ["bubble", x, y, 5, 3.0, 50, 0.13]
+    elif w == "poisoned":
+        spawn_burst of ["glow_teal", x, y, 10, 4.0, 40, 0.3]
+        spawn_burst of ["bubble", x, y, 8, 3.0, 60, 0.14]
+    elif w == "tail_bitten":
+        spawn_burst of ["glow_green", x, y, 14, 6.0, 34, 0.3]
+        dict_set of [_view.flash, f"{e.n}", 1.0]
+        cam_shake of 2.0
+    elif w == "beaten":
+        spawn_burst of ["glow_amber", x, y, 26, 11.0, 60, 0.55]
+        spawn_burst of ["bubble", x, y, 18, 7.0, 100, 0.24]
+        spawn_ring of ["ring_hot", x, y, 46, 9.0]
+        spawn_ring of ["ring", x, y, 70, 14.0]
+        cam_shake of 12.0
+    elif w == "won":
+        for pic in ["glow_green", "glow_teal", "glow_amber", "glow_white"]:
+            spawn_burst of [pic, x, y, 16, 12.0, 90, 0.42]
+        spawn_burst of ["bubble", x, y, 24, 6.0, 110, 0.22]
+        for i in range of 3:
+            spawn_ring of ["ring", x, y, 60 + 24 * i, 5.0 + 5.0 * i]
+        _cam.zoom is 1.5
+    elif w == "killed" or w == "swallowed":
+        spawn_burst of ["glow_amber", x, y, 16, 6.5, 40, 0.34]
+        spawn_burst of ["bubble", x, y, 8, 3.0, 60, 0.15]
+    elif w == "divided":
+        spawn_burst of ["glow_teal", x, y, 26, 11.0, 50, 0.5]
+        spawn_burst of ["bubble", x, y, 14, 6.0, 80, 0.2]
+        _cam.zoom is 2.0
+    elif w == "lunge":
+        spawn_burst of ["bubble", x, y, 5, 3.0, 40, 0.13]
+    elif w == "ring_back":
+        # what it bit off you runs down its body, and there is one ring more
+        spawn_ring of ["ring_hot", x, y, 50, 6.0]
+        spawn_burst of ["glow_amber", x, y, 14, 5.0, 40, 0.35]
+        dict_set of [_view.flash, f"{e.n}", 1.0]
+    elif w == "stung":
+        spawn_burst of ["glow_red", x, y, 6, 4.0, 26, 0.22]
+        dict_set of [_view.flash, f"{e.n}", 0.6]
+    elif w == "repaid":
+        # the dash that saved you comes back to you
+        spawn_ring of ["ring", x, y, 30, 2.4]
+        spawn_burst of ["glow_teal", x, y, 6, 1.6, 30, 0.24]
+    elif w == "died" or w == "kin_died":
+        spawn_burst of ["glow_teal", x, y, 20, 5.0, 70, 0.4]
+        spawn_burst of ["bubble", x, y, 14, 3.0, 90, 0.16]
+
+# ---- the leviathan below -----------------------------------------------
+# In the first waters it only passes, far down, soon after you came and then
+# now and again. For somebody new it waits until the first lunge at them is over,
+# but no longer than BELOW_WAITS ticks. It is the same creature all along: the
+# larger you are, the smaller it looks, and in the first water its head fills half
+# the window. No more than that, or nobody would see that it is a creature.
+#   how large its head is in each water, in units: the radius
+BELOW_R is [4.4, 3.1, 2.2]
+BELOW_FIRST is 240
+BELOW_WAITS is 2400
+BELOW_AFTER is 90
+BELOW_LASTS is 1100
+BELOW_EVERY is 2400
+# Its way across the window: where it is on it now, and where that puts its head;
+# null while it is not passing.
+define _below_way(game) as:
+    local since is game.tick - _view.below
+    local t is since % BELOW_EVERY
+    if game.water > 2 or since < 0 or t > BELOW_LASTS:
+        return null
+    local n is floor of (since / BELOW_EVERY)
+    local r is BELOW_R[game.water] * _cam.k
+    local turn is n * 2.4 + 0.5 + game.water
+    local span is (_cam.w + _cam.h) * 0.5 + r * 5.0
+    local along is (t / BELOW_LASTS - 0.42) * span * 2.0
+    local off is ((n * 37) % 5 - 2) * _cam.h * 0.09
+    return {"t": t, "r": r, "turn": turn, "along": along, "off": off, "x": _cam.w * 0.5 + (cos of turn) * along - (sin of turn) * off, "y": _cam.h * 0.5 + (sin of turn) * along + (cos of turn) * off}
+
+# 1 while its head is in the window
+define below_shown(game) as:
+    local b is _below_way of game
+    if b == null:
+        return 0
+    return on_screen of [b.x, b.y, 0]
+
+define draw_below(game) as:
+    local b is _below_way of game
+    if b == null:
+        return null
+    local ca is cos of b.turn
+    local sa is sin of b.turn
+    local links is []
+    # Its body goes with its head: rows of plates without one are no creature.
+    local gone is max of [0.0 - b.x, b.x - _cam.w, 0.0 - b.y, b.y - _cam.h, 0.0]
+    local fade is min of [1.0, b.t / 120.0, (BELOW_LASTS - b.t) / 120.0]
+    if b.along > 0.0:
+        fade is min of [fade, 1.0 - gone / (b.r * 2.0)]
+    if fade <= 0.0:
+        return null
+    for i in range of 9:
+        local back is b.along - b.r * (0.95 + 0.78 * i)
+        local side is b.off + b.r * 0.16 * (i + 1) * (sin of (b.t * 0.02 - i * 0.7))
+        append of [links, [_cam.w * 0.5 + ca * back - sa * side, _cam.h * 0.5 + sa * back + ca * side, b.r * (0.74 - 0.05 * i), floor of (240 * fade)]]
+    draw_leviathan of ["deep", "deep_levi", b.x, b.y, b.r, b.turn, links, b.t * 0.022, floor of (240 * fade), game.champion]
+
+# ---- one frame ---------------------------------------------------------
+# bare is true for the water alone, with nothing that swims in it
+define view_draw(game, bare is false) as:
+    _view.frame is _view.frame + 1
+    local frame is _view.frame
+    local k is _cam.k
+    draw_pool of (game.water)
+    if bare:
+        draw_light of [frame, game.water]
+        return null
+    draw_below of game
+    draw_light of [frame, game.water]
+    # the lanes: the promise of every lunge
+    if game.sweep != null:
+        _draw_sweep_lane of game
+    for h in game.hunters:
+        if h.spec.ring > 0.0 and h.state == LUNGE:
+            draw_ring of [screen_x of h.px, screen_y of h.py, h.spec.ring * k, 255]
+        elif h.spec.ring > 0.0 and h.state == WINDUP:
+            local gone is h.t / h.windup
+            draw_ring of [screen_x of h.px, screen_y of h.py, h.spec.ring * k, 130 + floor of (125 * gone)]
+            # how soon: a second one grows, and when it reaches the first it stings
+            draw_ring of [screen_x of h.px, screen_y of h.py, h.spec.ring * k * gone, 200]
+        elif h.state == WINDUP:
+            # amber while it aims, and pale once its aim has stopped; further from
+            # the colour of the water than any light in it, from the first tick
+            # (tools/gfx_oracle.eigs compares them)
+            local set is 0
+            local alpha is 175 + floor of (50 * h.t / h.windup)
+            if h.t > h.windup - h.lock:
+                set is 1
+                alpha is 255
+            if not (_is_for_you of [game, h]):
+                alpha is floor of (alpha * LANE_ASIDE)
+            local lane is lane_of of h
+            draw_lane of [screen_x of (h.px + lane[0]), screen_y of (h.py + lane[1]), h.ang, lane[2] * k, h.r * k, set, alpha]
+    for q in game.clouds:
+        # thick at first, and gone when it is used up
+        local x is screen_x of q.px
+        local y is screen_y of q.py
+        if (on_screen of [x, y, 1.6 * CLOUD_R[q.big] * k]) == 1:
+            local alpha is floor of (230 * (min of [1.0, (CLOUD_LIFE[q.big] - q.t) / 60.0, q.t / 8.0]))
+            sprite of ["cloud", x, y, k / 40.0 * (CLOUD_R[q.big] / 1.25), q.t * 0.01, max of [0, alpha]]
+    # every light in one pass
+    draw_blend_mode of "add"
+    for b in game.blooms:
+        local x is screen_x of b.px
+        local y is screen_y of b.py
+        if (on_screen of [x, y, EDDY_ENDS * k]) == 1:
+            local pic is "eddy0"
+            if b.spin < 0.0:
+                pic is "eddy1"
+            sprite of [pic, x, y, EDDY_ENDS * k / EDDY_BAKED, b.spin * TICK * game.tick, 62]
+    for h in game.hunters:
+        local x is screen_x of h.px
+        local y is screen_y of h.py
+        if h.state == TIRED:
+            local tail is h.links[(len of h.links) - 1]
+            sprite_glow of ["glow_green", screen_x of tail[0], screen_y of tail[1], 1.7 * k, 150 + floor of (70 * (sin of (frame * 0.2)))]
+        elif h.state == WINDUP or h.state == LUNGE:
+            sprite_glow of ["glow_amber", x, y, h.r * 3.0 * k, 170]
+        elif h.state == FLEE:
+            sprite_glow of ["glow_green", x, y, h.r * 3.4 * k, 120]
+        elif h.state == CHASE or h.state == NOTICE:
+            sprite_glow of ["glow_amber", x, y, h.r * 2.4 * k, 90]
+        if h.spec.ring > 0.0 and h.state == LUNGE:
+            # the sting itself
+            sprite of ["sting", x, y, h.spec.ring * k / STING_BAKED, 0, 255]
+            sprite_glow of ["glow_amber", x, y, h.spec.ring * k * 1.2, 230]
+    for g in game.grazers:
+        # small ones of a kind that hunted you: green is food
+        if g.active == 1 and g.kind > 0:
+            sprite_glow of ["glow_green", screen_x of g.px, screen_y of g.py, g.r * 3.2 * k, 130]
+    for c in game.cells:
+        local lit is 110
+        if c.id != game.me.id:
+            lit is 45
+        sprite_glow of ["glow_teal", screen_x of c.px, screen_y of c.py, c.r * 3.8 * k, lit]
+    draw_blend_mode of "alpha"
+    for i in range of (len of game.plants):
+        local p is game.plants[i]
+        if p.active == 1:
+            local x is screen_x of p.px
+            local y is screen_y of p.py
+            if (on_screen of [x, y, 20]) == 1:
+                sprite of [f"leaf{i % 3}", x + 2.0 * (sin of (frame * 0.03 + i)), y + 2.0 * (cos of (frame * 0.026 + i * 2)), k / 40.0 * 0.78, i * 2.4 + 0.3 * (sin of (frame * 0.02 + i)), 255]
+    for i in range of (len of game.meat):
+        local m is game.meat[i]
+        local x is screen_x of m.px
+        local y is screen_y of m.py
+        if (on_screen of [x, y, 20]) == 1:
+            local alpha is 255
+            if m.age > MEAT_LIFE - 60:
+                alpha is floor of (255 * (MEAT_LIFE - m.age) / 60.0)
+            # what it looks like comes from the way it flew off, which never changes:
+            # its place in the list does
+            local flew is turn_of of (atan2 of [m.vy, m.vx])
+            local pic is f"meat{(floor of (flew * 10.0 + 40.0)) % 2}"
+            if m.kind == SCRAPS:
+                pic is "drop_me"
+            sprite of [pic, x, y, k / 40.0, m.age * 0.03 + flew, max of [0, alpha]]
+    for i in range of (len of game.grazers):
+        local g is game.grazers[i]
+        if g.active == 1:
+            local x is screen_x of g.px
+            local y is screen_y of g.py
+            if (on_screen of [x, y, 30]) == 1:
+                if g.kind == 0:
+                    draw_grazer of [x, y, g.r * k, g.ang, frame + i * 5, 255]
+                else:
+                    local wag is g.ang + 0.35 * (sin of (frame * 0.25 + i))
+                    local back is g.r * k * 1.5
+                    draw_outgrown of [FAMILY[g.kind], x, y, g.r * k, g.ang, x - (cos of wag) * back, y - (sin of wag) * back, 255]
+    local giant is game.sweep
+    if giant == null:
+        giant is _view.giant
+    if giant != null and giant.t > SWEEP_WARNING:
+        _draw_giant of [game, giant]
+    local meal is null
+    for h in game.hunters:
+        if h.kind == LEVIATHAN and h.state == FLEE:
+            meal is h
+        else:
+            _draw_one_hunter of [game, h]
+    for c in game.leavers:
+        # she fades as she goes
+        local gone is torus_dist of [c.px, c.py, game.me.px, game.me.py]
+        _draw_cell of [c, "kin", floor of (255 * (clamp of [1.2 - gone / 9.0, 0.0, 1.0]))]
+    for c in game.cells:
+        if c.id != game.me.id:
+            _draw_cell of [c, "kin"]
+    if game.me.active == 1:
+        _draw_cell of [game.me, "me"]
+    elif _view.lost > 0 and _view.lost < LOST_LASTS:
+        _draw_lost of game
+    if meal != null:
+        # what this was all for: nothing hides it
+        _draw_one_hunter of [game, meal]
+    draw_particles of null
+
+# The lane of a mouth that is after somebody else is so much fainter than one that is
+# meant for you. It bites whoever is in it, so as soon as you are, it is as strong.
+LANE_ASIDE is 0.62
+define _is_for_you(game, h) as:
+    if h.small == 0 and h.prey != null:
+        if h.prey.id == game.me.id:
+            return true
+    local lane is lane_of of h
+    local dx is (torus_delta of [h.px, game.me.px, WORLD_W]) - lane[0]
+    local dy is (torus_delta of [h.py, game.me.py, WORLD_H]) - lane[1]
+    local along is dx * (cos of h.ang) + dy * (sin of h.ang)
+    local aside is abs of (dy * (cos of h.ang) - dx * (sin of h.ang))
+    return along > 0.0 - h.r and along < lane[2] + game.me.r and aside < h.r + game.me.r
+
+# The end of a run: what bit you swallows you, or you go down for want of food. The
+# picture gets smaller and not fainter, or its seams would show.
+LOST_LASTS is 80
+define _draw_lost(game) as:
+    local me is game.me
+    local gone is _view.lost / LOST_LASTS
+    local x is me.px
+    local y is me.py
+    if game.cause != "hunger":
+        for h in game.hunters:
+            if h.state == FEED and (torus_dist of [me.px, me.py, h.px, h.py]) < 4.0 + h.r:
+                local to_ is min of [1.0, gone * 2.0]
+                x is x + (torus_delta of [x, h.px + (cos of h.ang) * h.r * 0.6, WORLD_W]) * to_
+                y is y + (torus_delta of [y, h.py + (sin of h.ang) * h.r * 0.6, WORLD_H]) * to_
+    local r is me.r * _cam.k * LINE_SHOWN * (1.0 - gone)
+    if r > 2.0:
+        draw_swimmer of ["me", screen_x of x, screen_y of y, r, me.ang, _tail_of of me, {"parts": me.parts, "gape": 0.0, "shut": 1, "flash": 0.0, "alpha": 255}]
+
+# the bubble round a cell that is safe for a moment, in radii of the cell
+SHIELD_WIDE is 1.75
+
+define _draw_cell(c, who, alpha is 255) as:
+    local x is screen_x of c.px
+    local y is screen_y of c.py
+    local r is c.r * _cam.k * LINE_SHOWN
+    if (on_screen of [x, y, r * 4]) == 0:
+        return null
+    local gape is 0.5 + 0.5 * (sin of (_view.frame * 0.1))
+    local shut is 0
+    if _view.frame % 190 > 183:
+        shut is 1
+    draw_mark of ["cell", x, y, r, who]
+    draw_swimmer of [who, x, y, r, c.ang, _tail_of of c, {"parts": c.parts, "gape": gape, "shut": shut, "flash": _held of [_view.flash, c.id, 0.0], "alpha": alpha}]
+    if c.safe > 0 and alpha == 255:
+        # nothing can bite this one just now; the bubble flickers before it goes
+        local film is 235
+        if c.safe < 36 and (floor of (c.safe / 4)) % 2 == 0:
+            film is 80
+        local breath is 1.0 + 0.03 * (sin of (_view.frame * 0.2))
+        sprite of ["shield", x, y, r * SHIELD_WIDE * breath / SHIELD_BAKED, 0, film]
+    if c.gift >= GIFT_LEAST and alpha == 255:
+        # what your daughter carries for you, the more the bigger
+        local big is r * (0.30 + 0.30 * c.gift / GIFT_MOST)
+        draw_blend_mode of "add"
+        sprite_glow of ["glow_green", x, y, big * 2.6, 150 + floor of (50 * (sin of (_view.frame * 0.11)))]
+        draw_blend_mode of "alpha"
+        sprite_box of ["leaf0", x, y, big * 1.5, big * 1.5, 0.6, 255]
+
+# how large the beaten leviathan is in its ring
+MEAL_SHOWN is 0.8
+define _draw_one_hunter(game, h) as:
+    local x is screen_x of h.px
+    local y is screen_y of h.py
+    local r is h.r * _cam.k
+    if (on_screen of [x, y, r * 8]) == 0:
+        return null
+    local gape is _held of [_view.gape, h.id, 0.0]
+    local flash is _held of [_view.flash, h.id, 0.0]
+    draw_mark of ["hunter", x, y, r, h.state]
+    if h.kind == LEVIATHAN and h.state == FLEE:
+        # beaten: food, like everything else you have outgrown
+        r is (_held of [_view.size, h.id, h.r]) * _cam.k
+        local beat is sin of (_view.frame * 0.18)
+        draw_blend_mode of "add"
+        sprite_glow of ["glow_amber", x, y, r * 4.6, 120 + floor of (50 * beat)]
+        sprite_glow of ["glow_green", x, y, r * 3.0, 200]
+        draw_blend_mode of "alpha"
+        # the ring is what your mouth has to touch, and it lies in the middle of it
+        sprite of ["ring", x, y, r / 40.0, 0, 215 + floor of (40 * beat)]
+        draw_outgrown of ["levi", x, y, r * MEAL_SHOWN, h.ang, x + ((screen_x of h.links[0][0]) - x) * MEAL_SHOWN, y + ((screen_y of h.links[0][1]) - y) * MEAL_SHOWN, 255]
+        return null
+    if h.kind == LEVIATHAN:
+        r is (_held of [_view.size, h.id, h.r]) * _cam.k
+        local links is []
+        for i in range of (len of h.links):
+            append of [links, [screen_x of h.links[i][0], screen_y of h.links[i][1], max of [0.42, h.r * (0.72 - 0.05 * i)] * _cam.k, 255]]
+        local awake is 1
+        if (is_open of h) == 1:
+            awake is 2
+        elif h.state == TIRED or h.state == FEED:
+            awake is 0
+        draw_leviathan of ["levi", f"levi{awake}", x, y, r, h.ang, links, _view.frame * 0.05, 255, game.champion]
+        if h.state == TIRED:
+            local tip is links[(len of links) - 1]
+            sprite of ["bead1", tip[0], tip[1], BOSS_BEAD_R * _cam.k / 14.0 * 0.8, 0, 255]
+        return null
+    if h.state == FLEE:
+        draw_outgrown of [FAMILY[h.kind], x, y, r, h.ang, screen_x of h.links[0][0], screen_y of h.links[0][1], 255]
+        return null
+    local tired is 0
+    if h.state == TIRED:
+        tired is 1
+    draw_hunter of [FAMILY[h.kind], x, y, r, _held of [_view.turn, h.id, h.ang], screen_x of h.links[0][0], screen_y of h.links[0][1], gape, tired, flash, 255]
+
+# ---- what a mind wants -------------------------------------------------
+# A flower around the cell it flies: a green streak reaches out in every direction
+# it is drawn to, and red dots go out in every direction it fears, as far as the
+# feeling is strong. The bright point is where it has decided to go. All in colours
+# and not in light: light would take on the hue of the water.
+define draw_wishes(c, mind) as:
+    local felt is mind_feelings of mind
+    local x is screen_x of c.px
+    local y is screen_y of c.py
+    local r is c.r * _cam.k
+    local most is 0.6
+    for k in range of WAYS:
+        _view.want[k] is _view.want[k] + (felt[0][k] - _view.want[k]) * 0.25
+        _view.fear[k] is _view.fear[k] + (felt[1][k] - _view.fear[k]) * 0.25
+        most is max of [most, _view.want[k], _view.fear[k]]
+    for k in range of WAYS:
+        local q is _view.want[k] / most
+        if q > 0.06:
+            local long is r * (0.8 + 3.2 * q)
+            local mid is r * 1.35 + long * 0.5
+            sprite_box of ["wish", x + WAY_X[k] * mid, y + WAY_Y[k] * mid, long * 1.2, r * 0.62, k * WAY_ARC, floor of (90 + 150 * q)]
+    for k in range of WAYS:
+        local q is _view.fear[k] / most
+        if q > 0.06:
+            local row is r * (1.8 + 2.2 * q)
+            local mid is r * 1.1 + row * 0.5
+            sprite_box of ["fear", x + WAY_X[k] * mid, y + WAY_Y[k] * mid, row, r * 1.1, k * WAY_ARC, floor of (150 + 105 * q)]
+    local a is mind.way * WAY_ARC
+    sprite_glow of ["glow_white", x + (cos of a) * r * 2.1, y + (sin of a) * r * 2.1, r * 0.42, 255]
+
+# ---- the crossing ------------------------------------------------------
+# Where the giant is on the screen when it is so far along its way. Its way is longer
+# than half the pool, and the pool wraps round: so this is measured from the middle of
+# it, and by all the way that the window has gone since it was announced.
+define _sweep_at(s, along) as:
+    if _view.way == null or _view.way.n != s.n:
+        _view.way is {"n": s.n, "x": _cam.way_x + (torus_delta of [_cam.x, s.px, WORLD_W]), "y": _cam.way_y + (torus_delta of [_cam.y, s.py, WORLD_H])}
+    local x is _view.way.x - _cam.way_x + (cos of s.ang) * along
+    local y is _view.way.y - _cam.way_y + (sin of s.ang) * along
+    return [_cam.sx + x * _cam.k, _cam.sy + y * _cam.k]
+
+# Its lane lies there from the warning on, and pale once it is coming. What is
+# behind its head is over, so the lane gets shorter as it swims through.
+define _draw_sweep_lane(game) as:
+    local s is game.sweep
+    local k is _cam.k
+    local half is SWEEP_R * k
+    local from_ is s.along
+    local set is 0
+    local alpha is floor of (150 * (min of [1.0, s.t / 60.0]) + 50 * (sin of (s.t * 0.22)))
+    if s.t > SWEEP_WARNING:
+        set is 1
+        alpha is 190
+    # it is nearly as long as the pool: only the part the window can show
+    local zero is _sweep_at of [s, 0.0]
+    local middle is ((_cam.w / 2 - zero[0]) * (cos of s.ang) + (_cam.h / 2 - zero[1]) * (sin of s.ang)) / k
+    local far is (sqrt of (_cam.w * _cam.w + _cam.h * _cam.h)) / 2 / k + 1.0
+    local to_ is min of [SWEEP_REACH, middle + far]
+    from_ is max of [from_, middle - far]
+    local start is _sweep_at of [s, from_]
+    if to_ - from_ > 1.0:
+        draw_lane of [start[0], start[1], s.ang, (to_ - from_) * k, half, set, max of [0, alpha]]
+
+# It comes up out of the deep where its lane begins and goes down where that ends, one
+# ring after the other: within so many units it is all there, and gone.
+GIANT_RISES is 3.0
+GIANT_DIVES is 6.0
+GIANT_RINGS is 9
+define _giant_alpha(along) as:
+    return floor of (255 * (clamp of [min of [(along + SWEEP_REACH) / GIANT_RISES, (SWEEP_REACH - along) / GIANT_DIVES + 1.0], 0.0, 1.0]))
+
+# how far behind its head a ring of it swims
+define _ring_back(i) as:
+    return SWEEP_R * (0.95 + 0.78 * i)
+
+define _draw_giant(game, s) as:
+    local r is SWEEP_R * _cam.k
+    local links is []
+    for i in range of GIANT_RINGS:
+        local along is s.along - (_ring_back of i)
+        local at is _sweep_at of [s, along]
+        local side is r * 0.12 * (sin of (s.t * 0.08 - i * 0.8))
+        append of [links, [at[0] - (sin of s.ang) * side, at[1] + (cos of s.ang) * side, r * (0.74 - 0.05 * i), _giant_alpha of along]]
+    local head is _sweep_at of [s, s.along]
+    draw_leviathan of ["levi", "levi2", head[0], head[1], r, s.ang, links, s.t * 0.05, _giant_alpha of (s.along), game.champion]
+
+# For the rules the crossing is over when the head is through, since nothing behind it
+# bites. Its body is longer than the window is wide, and is seen to swim after it.
+define _giant_swims(s) as:
+    if s != null:
+        _view.giant is {"n": s.n, "px": s.px, "py": s.py, "ang": s.ang, "t": s.t, "along": s.along}
+    elif _view.giant != null:
+        s is _view.giant
+        s.t is s.t + 1
+        s.along is s.along + SWEEP_SPEED * TICK
+        if s.along > SWEEP_REACH + GIANT_DIVES + (_ring_back of GIANT_RINGS):
+            _view.giant is null
+
+# ---- the way out -------------------------------------------------------
+# Until you have learned to leave a lane or a ring, arrows beside you show the
+# shortest way out of it, for as long as you are in it. A lane follows you until it
+# turns white: before that there is no way out of it, and none is shown.
+define way_shown(game, guide) as:
+    local me is game.me
+    local a is null
+    if (in_crossing of game) == 1 and (guide_helps of [guide, "sweep"]):
+        local q is sweep_place of [game.sweep, me.px, me.py]
+        a is _out_of_lane of [me, q[1], game.sweep.ang, SWEEP_R]
+    for h in game.hunters:
+        if h.small == 0 and (guide_helps of [guide, mouth_hint of h]):
+            local b is way_out_of of [me, h]
+            if b != null:
+                a is b
+    return a
+
+define draw_way_out(game, guide) as:
+    local me is game.me
+    local a is way_shown of [game, guide]
+    if a == null:
+        return null
+    local k is _cam.k
+    local x is screen_x of me.px
+    local y is screen_y of me.py
+    # three of them, one after the other, running outwards
+    for i in range of 3:
+        local go is (_view.frame * 0.045 + i / 3.0) % 1.0
+        local out is (me.r * LINE_SHOWN + 0.45 + 1.7 * go) * k
+        local size is (0.62 + 0.2 * go) * k
+        sprite_box of ["icon_dash", x + (cos of a) * out, y + (sin of a) * out, size, size, a, floor of (255 * (min of [1.0, 4.0 * go, 3.0 * (1.0 - go)]))]
+
+# The direction out of the ring of this mouth, or out of its lane once that is white.
+# null for whoever is in neither, and will not be in a moment.
+define way_out_of(me, h) as:
+    if (is_open of h) == 0 or h.hit == 1:
+        return null
+    local dx is torus_delta of [h.px, me.px, WORLD_W]
+    local dy is torus_delta of [h.py, me.py, WORLD_H]
+    if h.spec.ring > 0.0:
+        if (sqrt of (dx * dx + dy * dy)) < h.spec.ring + me.r:
+            return atan2 of [dy, dx]
+        return null
+    if h.state == WINDUP and h.t <= h.windup - h.lock:
+        return null
+    local lane is lane_of of h
+    dx is dx - lane[0]
+    dy is dy - lane[1]
+    local along is dx * (cos of h.ang) + dy * (sin of h.ang)
+    if along > 0.0 - h.r and along < lane[2] + me.r:
+        return _out_of_lane of [me, dy * (cos of h.ang) - dx * (sin of h.ang), h.ang, h.r]
+    return null
+
+# 1 when you are where the leviathan will come through
+define in_crossing(game) as:
+    if game.sweep == null:
+        return 0
+    local q is sweep_place of [game.sweep, game.me.px, game.me.py]
+    if q[0] > 0.0 and (abs of q[1]) < SWEEP_R + game.me.r:
+        return 1
+    return 0
+
+# The direction out of a lane: to the side of it you are on, or, in its middle,
+# to the side you are swimming to. Whoever is beside it and would be in it within
+# INTO seconds is shown the way back: some aim at where you are going. null for
+# everybody else.
+INTO is 1.0
+define _out_of_lane(me, aside, ang, half) as:
+    local over is me.vy * (cos of ang) - me.vx * (sin of ang)
+    local side is aside
+    if (abs of aside) > half + me.r:
+        if aside * over >= 0.0 or (abs of aside) > half + me.r + INTO * (abs of over):
+            return null
+    elif (abs of aside) < 0.3:
+        side is over
+    if side < 0.0:
+        return ang - PI * 0.5
+    return ang + PI * 0.5
+
+# ---- what is beyond the edge -------------------------------------------
+# Amber at the edge of the picture: something is coming for you from there, and the
+# nearer it is the larger the light. It beats when a mouth is open. Green: food, when
+# one more bite would kill you and there is none in sight; or the leviathan, beaten,
+# swimming away with your last meal.
+EDGE_FAR is 12.0
+define _edge_glow(light, x, y, beats) as:
+    local ex is clamp of [x, 0, _cam.w]
+    local ey is clamp of [y, 0, _cam.h]
+    local far is (sqrt of ((x - ex) * (x - ex) + (y - ey) * (y - ey))) / _cam.k
+    local near is clamp of [1.0 - far / EDGE_FAR, 0.0, 1.0]
+    local alpha is 120 + 70 * near
+    if beats:
+        alpha is 185 + 70 * (sin of (_view.frame * 0.3))
+    local size is (1.4 + 1.3 * near) * _cam.k
+    # it goes round the corners, where only a quarter of it could be seen
+    local ix is clamp of [x, size, _cam.w - size]
+    local iy is clamp of [y, size, _cam.h - size]
+    if ix != x and iy != y:
+        local out is sqrt of ((x - ix) * (x - ix) + (y - iy) * (y - iy))
+        ex is ix + (x - ix) / out * size
+        ey is iy + (y - iy) / out * size
+    sprite_glow of [light, ex, ey, size, floor of alpha]
+
+define _draw_food_edge(game) as:
+    local near is food_out_of_sight of game
+    if near != null:
+        _edge_glow of ["glow_green", screen_x of near.px, screen_y of near.py, true]
+
+# the green nearest to you, when one more bite would kill you
+define food_needed(game) as:
+    local me is game.me
+    if me.active == 0 or me.bar > (next_bite of [game, me]):
+        return null
+    local p is nearest_in_range of [game.plants, me.px, me.py, 60.0, WORLD_W, WORLD_H]
+    if p == null:
+        return null
+    return game.plants[p.index]
+
+# ... and you can see none
+define food_out_of_sight(game) as:
+    local near is food_needed of game
+    if near == null or (on_screen of [screen_x of near.px, screen_y of near.py, 0]) == 1:
+        return null
+    return near
+
+# Your daughter's sign at the edge, where she is when you cannot see her: between
+# the lines of the display above and below. It is lit in amber when something is after
+# her.
+KIN_EDGE is [24, 98, 92]
+define _draw_kin_edge(game) as:
+    for d in game.kin:
+        local x is screen_x of d.px
+        local y is screen_y of d.py
+        if (on_screen of [x, y, d.r * _cam.k]) == 0:
+            local ex is clamp of [x, px of KIN_EDGE[0], _cam.w - (px of KIN_EDGE[0])]
+            local ey is clamp of [y, px of KIN_EDGE[1], _cam.h - (px of KIN_EDGE[2])]
+            if _is_hunted of [game, d]:
+                draw_blend_mode of "add"
+                sprite_glow of ["glow_amber", ex, ey, px of 34, 170 + floor of (60 * (sin of (_view.frame * 0.15)))]
+                draw_blend_mode of "alpha"
+            draw_kin_sign of [ex, ey, px of 17, atan2 of [y - ey, x - ex]]
+
+# is something after this cell?
+define _is_hunted(game, c) as:
+    for h in game.hunters:
+        if h.state >= STALK and h.state <= LUNGE and h.small == 0 and h.prey != null:
+            if h.prey.id == c.id:
+                return true
+    return false
+
+define draw_edges(game) as:
+    if game.me.active == 1:
+        _draw_kin_edge of game
+    draw_blend_mode of "add"
+    _draw_food_edge of game
+    if game.sweep != null:
+        # where the giant will come in: the first of its lane that you can see
+        local s is game.sweep
+        local along is s.along
+        local seen is 0
+        loop while along < 0.0 and seen == 0:
+            local at is _sweep_at of [s, along]
+            if (on_screen of [at[0], at[1], 0]) == 1:
+                seen is 1
+                if along > s.along:
+                    sprite_glow of ["glow_amber", at[0], at[1], SWEEP_R * 1.5 * _cam.k, 170 + floor of (60 * (sin of (s.t * 0.22)))]
+            along is along + 0.5
+    for h in game.hunters:
+        local light is ""
+        if h.state >= STALK and h.state <= LUNGE and h.small == 0 and h.prey != null:
+            if h.prey.id == game.me.id:
+                light is "glow_amber"
+        elif h.state == FLEE and h.kind == LEVIATHAN:
+            light is "glow_green"
+        local x is screen_x of h.px
+        local y is screen_y of h.py
+        if light != "" and (on_screen of [x, y, 0.0 - h.r * _cam.k]) == 0:
+            _edge_glow of [light, x, y, (is_open of h) == 1 or h.state == FLEE]
+    draw_blend_mode of "alpha"

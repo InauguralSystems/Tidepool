@@ -1,0 +1,125 @@
+# test: All run tests passed
+# Whole runs, played by scripts, by the brain and by somebody pressing
+# anything, with every promise of the game checked after every tick. Single
+# moments are set up in test_rules.eigs.
+load_file of "src/all.eigs"
+load_file of "tools/promises.eigs"
+
+print of "=== Run tests ==="
+shipped is (load_minds of null)[-1].w
+
+seen is {}
+dice is {"s": 1}
+define luck() as:
+    dice.s is (dice.s * 48271) % 2147483647
+    return dice.s / 2147483647.0
+
+# in the deeper pools swims somebody who fed on what it bit off, among other things
+WORN is [2, 1, 1, 0, 2, 0, 0, 2]
+
+define play(seed, depth, ticks, fly) as:
+    dice.s is seed * 7919 + 1
+    local g is new_game of [seed, depth, [null, WORN][min of [1, depth]]]
+    local w is null
+    # nobody asks for the history of the values assigned in here
+    unobserved:
+        for t in range of ticks:
+            fly of [g, t]
+            if t == 0:
+                w is new_watch of g
+            game_tick of g
+            watch_tick of [g, w]
+            if (len of g.offer) > 0:
+                local part is g.offer[floor of ((luck of null) * (len of g.offer))]
+                take_part of [g, part]
+                watch_part of [g, w, part]
+            if g.over == 1:
+                break
+    for what in keys of w.seen:
+        dict_set of [seen, what, 1]
+    g.watch is w
+    return g
+
+# presses anything
+define masher(g, t) as:
+    for c in g.cells:
+        if t % 7 == 0:
+            local a is (luck of null) * TAU
+            c.wx is cos of a
+            c.wy is sin of a
+            c.thr is luck of null
+        if (luck of null) < 0.05:
+            c.dash is 1
+        if (luck of null) < 0.05:
+            c.divide is 1
+    # it would never get that far by itself
+    if t % 700 == 699:
+        g.me.bar is 99.9
+# plays well, or badly, and its daughter is flown by the brain
+define flown_by(who_, daughters is null) as:
+    if daughters == null:
+        daughters is shipped
+    define fly(g, t) as:
+        if t == 0:
+            g.fly is new_pilot of [who_, g.seed]
+            g.flies is {}
+            # who meets every lunge begins with the spikes to do it
+            g.me.parts[SPIKES] is who_.meets
+        script_pilot of [g, g.me, g.fly]
+        for k in g.kin:
+            if g.flies[f"{k.id}"] == null:
+                g.flies[f"{k.id}"] is new_mind_of of daughters
+            mind_pilot of [g, k, g.flies[f"{k.id}"]]
+    return fly
+
+for q in [[1, 0], [2, 3], [3, 9]]:
+    play of [q[0], q[1], 3000, masher]
+# a daughter who feels nothing swims straight on, and does not live long
+play of [4, 3, 9000, flown_by of [SKILLS["casual"], blank_mind of null]]
+assert of [seen.kin_died == 1 and seen.kin_left == 1, f"daughters die and grow up ({keys of seen})"]
+# then whole runs, until everything that can happen has happened, and one was
+# won and one was lost
+runs is 0
+wins is 0
+quiet is KNOWN
+loop while ((len of quiet) > 0 or wins == 0 or wins == runs) and runs < 14:
+    # (the third is often so hungry that its daughter feeds it)
+    who_ is [EXPERT, SPIKY, SKILLS["casual"], RECKLESS][runs % 4]
+    g is play of [37 + runs, [0, 4, 0, 4][runs % 4], 24000, flown_by of who_]
+    runs is runs + 1
+    wins is wins + g.won
+    quiet is [k for k in KNOWN if seen[k] == null]
+assert of [(len of quiet) == 0 and wins > 0 and wins < runs, f"in {runs} whole runs, {wins} of them won, everything happened but {quiet}"]
+print of f"  whole runs: ok ({runs} of them, {wins} won)"
+
+# ---- the same seed and the same keys make the same run -------------------
+define print_of_run(seed, depth) as:
+    # the masher divides every 700 ticks, so this goes down through every water
+    local g is play of [seed, depth, 4000, masher]
+    assert of [g.water == WATERS - 1 or g.over == 1, f"the run went all the way down ({g.water})"]
+    local s is 0.0
+    for c in g.cells:
+        s is s + c.px * 3.0 + c.py * 5.0 + c.bar
+    for h in g.hunters:
+        s is s + h.px * 7.0 + h.ang
+    for p in g.plants:
+        s is s + p.px * p.active
+    return s
+assert of [(print_of_run of [21, 0]) == (print_of_run of [21, 0]), "a run is decided by its seed and its keys"]
+assert of [(print_of_run of [21, 0]) != (print_of_run of [22, 0]), "and another seed is another run"]
+assert of [(print_of_run of [21, 0]) != (print_of_run of [21, 2]), "and so is another depth"]
+print of "  the same seed is the same run: ok"
+
+# a scripted player can swim in any pool, whatever its number
+define forty_throws(seed) as:
+    try:
+        local p is new_pilot of [SKILLS["steady"], seed]
+        return [roll of p for i in range of 40]
+    catch e:
+        return [0.0]
+for seed in [0, 1, 97101, 1200001, 5000000000, 9000000000000000000, -7]:
+    local thrown is forty_throws of seed
+    assert of [(len of thrown) == 40 and (min of thrown) >= 0.0 and (max of thrown) < 1.0 and (max of thrown) > 0.7 and (min of thrown) < 0.3, f"a scripted player has dice in pool {seed}"]
+print of "  scripted players have dice in every pool: ok"
+
+print of "All run tests passed"

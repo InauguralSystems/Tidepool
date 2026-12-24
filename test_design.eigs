@@ -1,0 +1,55 @@
+# test: All design tests passed
+# The numbers printed in docs/DESIGN.md are the ones the game uses, every test
+# and tool it names is there, and so is every constant it speaks of. And the
+# README explains the bar as it is.
+print of "=== Design tests ==="
+
+define lines_of(path) as:
+    return split of [read_text of path, "\n"]
+
+# NAME is VALUE, as written in the code
+code is {}
+for path in ["src/constants.eigs", "src/hunters.eigs"]:
+    for line in (lines_of of path):
+        parts is split of [line, " is "]
+        if (len of parts) == 2 and (len of parts[0]) > 2 and (str_upper of parts[0]) == parts[0] and not (starts_with of [line, " "]):
+            code[parts[0]] is trim of parts[1]
+
+rows is 0
+named is 0
+for line in (lines_of of "docs/DESIGN.md"):
+    cells is [trim of q for q in (split of [line, "|"])]
+    # | `NAME` | value | what it is |
+    if starts_with of [line, "| `"] and (len of cells) == 5:
+        name is str_replace of [cells[1], "`", ""]
+        assert of [has_key of [code, name], f"docs/DESIGN.md lists {name}, which the code does not have"]
+        assert of [code[name] == cells[2], f"docs/DESIGN.md says {name} is {cells[2]}, the code says {code[name]}"]
+        rows is rows + 1
+    # `test_x` and `path/x.eigs` anywhere
+    ticks is split of [line, "`"]
+    for i in range of (len of ticks):
+        q is ticks[i]
+        if i % 2 == 1:
+            path is ""
+            if starts_with of [q, "test_"]:
+                path is str_replace of [q, ".eigs", ""] + ".eigs"
+            elif ends_with of [q, ".eigs"] or ends_with of [q, ".md"]:
+                path is q
+            if path != "":
+                named is named + 1
+                assert of [file_exists of path, f"docs/DESIGN.md names {path}, which is not there"]
+assert of [rows >= 20, f"the table of numbers is there ({rows} rows)"]
+assert of [named >= 12, f"and the checks are named ({named})"]
+print of f"  {rows} numbers and {named} files: ok"
+
+counted is ["no", "one", "two", "three", "four", "five", "six"]
+bites is 100.0 / (num of code["BITE_COST"])
+assert of [bites == 4.0, "a bite is a quarter of the bar (or else the README, the hints and the bar itself have to say something new)"]
+enough is counted[round of ((num of code["DIVIDE_FROM"]) / (num of code["BITE_COST"]))]
+readme is str_replace of [read_text of "README.md", "\n  ", " "]
+for said in [f"once {enough} of the four quarters of your bar are full", f"With {enough} quarters you may divide", "a bite costs a quarter of it"]:
+    assert of [contains of [readme, said], f"the README says '{said}'"]
+keys_ is read_text of "tidepool.eigs"
+assert of [contains of [keys_, f"divide, from {enough} quarters of the bar"], "and so does the head of the program"]
+print of "  the README explains the bar as it is: ok"
+print of "All design tests passed"

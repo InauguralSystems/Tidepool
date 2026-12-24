@@ -1,0 +1,341 @@
+# test-writes: All tools ran
+# test-with: start
+# test-with: answers
+# test-with: gates
+# test-with: beside
+# test-with: wishes
+# test-with: program
+# test-with: judge
+# test-with: trainer
+# The tools in tools/ are started by hand, so a change of the game could break
+# one and nobody would notice. This starts each as small as it goes and looks
+# for words that only a finished run prints. What they measure is not judged,
+# but a tool that would answer without looking is found out below.
+
+# what to start, and words from its last lines
+TRIES is [[["playtest", "--pilot", "steady", "--runs", "2", "--secs", "4", "--procs", "2", "--out", "a.csv"], "(2 runs in"], [["what_if", "BAR_DRAIN is 50.0", "--", "tools/playtest.eigs", "--pilot", "steady", "--runs", "2", "--secs", "4"], "hunger 2"], [["compare_runs", "a.csv", "a.csv"], "2 runs on the same seeds"], [["same_runs", "--secs", "4"], "pool 8 depth 9: 240 ticks"], [["dodge_window", "--kind", "snapper"], "\n       snapper              20 "], [["lessons", "--secs", "2", "--times", "1"], "\nsteady "], [["hints", "--runs", "1", "--secs", "20"], "; too short: "], [["cost", "--ticks", "20"], "\nwater 5 "], [["sounds", "wavs", "bite"], "1 sounds in wavs"], [["bake_art", "icon_dash"], "1 pictures in"]]
+# not started here, and why
+ELSEWHERE is {"gfx_oracle": "make gfx-oracle", "gameplay_shot": "make gfx-oracle", "moments": "needs a window; test_screens draws the same moments", "moments_draw": "test_screens", "gfx_layout": "test_screens", "gfx_cost": "test_screens", "look": "test_screens, test_hands, test_watch", "stage": "test_rules", "hands": "test_app", "reader": "test_guide, test_reading", "promises": "test_runs", "run_stats": "part of playtest", "options": "part of the tools above", "clumsy": "part of the judge and of playtest", "evolve": "test_evolve", "gfx_png": "part of bake_art", "gfx_paint": "part of bake_art"}
+
+WATERS_THERE is 5
+
+define start(words) as:
+    local command is [exe_path of null, f"tools/{words[0]}.eigs"]
+    for word in words[1:]:
+        append of [command, word]
+    return exec_capture of (command)
+define said_by(words) as:
+    local r is start of (words)
+    assert of [r[0] == 0, f"{words[0]} runs to its end: it left with {r[0]} and said {r[1]}"]
+    return r[1]
+
+define they_start() as:
+    local known is keys of ELSEWHERE
+    for t in TRIES:
+        name is t[0][0]
+        append of [known, name]
+        said is said_by of (t[0])
+        assert of [(index_of of [said, t[1]]) >= 0, f"{name} finishes with '{trim of t[1]}': {said}"]
+        print of f"  {name}: ok"
+    local found is split of [trim of ((exec_capture of (["ls", "tools"]))[1]), "\n"]
+    for file in found:
+        if ends_with of [file, ".eigs"]:
+            assert of [list_contains of [known, file[0:(len of file) - 5]], f"tools/{file} is started here, or listed with a reason"]
+    for name in known:
+        assert of [list_contains of [found, f"{name}.eigs"], f"tools/{name}.eigs is there"]
+
+# a column of a table of runs
+define column(file, name) as:
+    local rows is [split of [l, ","] for l in (split of [trim of (read_text of file), "\n"])]
+    local at_ is 0
+    loop while rows[0][at_] != name:
+        at_ is at_ + 1
+    return [r[at_] for r in rows[1:]]
+
+# the bites you took in each water are all the bites you took, the last one too
+define count_bites() as:
+    # (in these pools somebody dies, somebody is fed, and somebody has no daughter)
+    said_by of (["playtest", "--pilot", "novice", "--runs", "6", "--secs", "60", "--depth", "9", "--first", "1201", "--out", "bites.csv"])
+    local lives is [num of v for v in (column of ["bites.csv", "lives"])]
+    local deaths is [split of [v, " "] for v in (column of ["bites.csv", "deaths"])]
+    local bitten_dead is 0
+    for i in range of (len of lives):
+        if lives[i] > 1 and deaths[i][0] != "hunger":
+            bitten_dead is bitten_dead + 1
+    assert of [bitten_dead > 0, f"somebody was bitten to death and went on as a daughter ({column of ["bites.csv", "deaths"]})"]
+    local bites is [num of v for v in (column of ["bites.csv", "bitten"])]
+    local in_waters is [[num of v for v in (column of ["bites.csv", f"bitten_{w + 1}"])] for w in range of WATERS_THERE]
+    for i in range of (len of bites):
+        assert of [bites[i] == (sum of [w[i] for w in in_waters]) and bites[i] >= lives[i] - 1, f"run {i}: {bites[i]} bites in {lives[i]} lives, water by water {[w[i] for w in in_waters]}"]
+    # whoever goes on as a daughter has what she had and carried: no more than three
+    # quarters of a bar
+    local heirs is [[num of b for b in (split of [v, " "]) if b != ""] for v in (column of ["bites.csv", "heirs"])]
+    for i in range of (len of heirs):
+        assert of [(len of heirs[i]) == lives[i] - 1 and (len of [b for b in heirs[i] if b < 1 or b > 75]) == 0, f"run {i}: a bar for each daughter who took over in {lives[i]} lives ({heirs[i]})"]
+    assert of [(sum of [num of v for v in (column of ["bites.csv", "gifts"])]) > 0, "somebody was fed by a daughter"]
+    local born is [num of v for v in (column of ["bites.csv", "daughters"])]
+    local seen is [num of v for v in (column of ["bites.csv", "kin_seen"])]
+    seen is [seen[i] for i in range of (len of seen) if born[i] > 0]
+    assert of [(len of seen) > 0 and (min of seen) > 20 and (max of seen) < 100, f"a daughter is often in the picture, but not always ({seen})"]
+
+# the parts that are grown are those that were asked for
+define grown(how) as:
+    said_by of (["playtest", "--pilot", "expert", "--runs", "4", "--secs", "150", "--parts", how, "--out", "parts.csv"])
+    return [p for p in (column of ["parts.csv", "parts"]) if p != ""]
+define grow_parts() as:
+    local q is grown of "off"
+    assert of [(len of q) == 0, f"--parts off grows none ({q})"]
+    q is grown of "jaw"
+    assert of [(len of q) > 0 and (len of [w for w in q if w != "Jaw"]) == 0, f"--parts jaw grows that and no other ({q})"]
+    q is grown of "jet,on"
+    assert of [(len of [w for w in q if (index_of of [w, "Jet"]) >= 0]) > 0 and (len of [w for w in q if (index_of of [w, " "]) > 0]) > 0, f"--parts jet,on grows it and others ({q})"]
+    local r is start of (["playtest", "--parts", "wings"])
+    assert of [r[0] == 2 and (index_of of [r[1], "no part is called wings"]) >= 0, f"and a part that is none is refused ({r[0]}, {r[1]})"]
+
+# without being asked, a script plays with daughters who learn from it, and a mind
+# with daughters of its own kind, as in the game
+define with_kin(pilot, more) as:
+    local words is ["playtest", "--pilot", pilot, "--runs", "4", "--secs", "60", "--out", "kin.csv"]
+    for word in more:
+        append of [words, word]
+    said_by of (words)
+    return read_text of "kin.csv"
+define have_daughters() as:
+    for q in [["reckless", "taught", "on"], ["mind", "on", "off"]]:
+        usual is with_kin of [q[0], []]
+        assert of [usual == (with_kin of [q[0], ["--kin", q[1]]]), f"{q[0]} plays with --kin {q[1]}"]
+        assert of [usual != (with_kin of [q[0], ["--kin", q[2]]]), f"which is not the same as --kin {q[2]}"]
+    # in the last of these each daughter was gone at once
+    for what in ["gifts", "kin_bites"]:
+        assert of [(sum of [num of v for v in (column of ["kin.csv", what])]) == 0, f"without daughters there are no {what}"]
+    assert of [(sum of [num of v for v in (column of ["kin.csv", "bites"])]) > 0, "though soft tails were bitten"]
+    local free is with_kin of ["mind", []]
+    assert of [(sum of [num of v for v in (column of ["kin.csv", "kin_bites"])]) > 0, "and with them some are theirs"]
+    # a brain can be given the eyes and the hand of a script, a script has its own
+    assert of [free != (with_kin of ["mind", ["--hands", "novice"]]), "a brain with the hands of a novice plays another run"]
+    assert of [(with_kin of ["reckless", []]) == (with_kin of ["reckless", ["--hands", "novice"]]), "and a script the same"]
+
+# two of the scripts never dash. Their daughters do now and then, in a lane, and that
+# is counted for them and not for the player
+define dashes_of(role, name) as:
+    local roles is column of ["beside.csv", "who"]
+    local names is column of ["beside.csv", "teacher"]
+    local dashes is column of ["beside.csv", "dashes"]
+    return sum of [num of dashes[i] for i in range of (len of roles) if roles[i] == role and names[i] == name]
+define tell_apart() as:
+    said_by of (["lessons", "--beside", "1", "--secs", "60", "--times", "2", "--out", "beside.csv"])
+    local never is ["novice", "grazes-only"]
+    local yours is sum of [dashes_of of ["player", name] for name in never]
+    local hers is sum of [dashes_of of ["daughters", name] for name in never]
+    assert of [yours == 0 and hers > 0, f"beside players who never dash: {yours} dashes of the players, {hers} of the daughters"]
+
+# The table of wishes is measured on daughters who have one wish and keep it, whatever
+# the player beside them does: whoever wants no grazers takes fewer of them.
+define measure_wishes() as:
+    local secs is 60
+    local said is said_by of (["lessons", "--takes", "1", "--secs", f"{secs}", "--times", "2", "--out", "wishes.csv"])
+    assert of [contains of [said, "tails in reach, she dashes at her food"], "the table is told"]
+    local wishes is [split of [v, ":"] for v in (column of ["wishes.csv", "teacher"])]
+    local ticks is [num of v for v in (column of ["wishes.csv", "ticks"])]
+    assert of [(len of wishes) > 50 and (min of ticks) > 0 and (max of ticks) < secs * 60, f"daughters swam for every wish, each from her birth on ({min of ticks} to {max of ticks} ticks)"]
+    local took is column of ["wishes.csv", "took_g"]
+    local had is column of ["wishes.csv", "had_g"]
+    for dashes in ["0", "1"]:
+        local rows is [i for i in range of (len of wishes) if wishes[i][0] == dashes and wishes[i][1] == "0"]
+        local share is []
+        for some in [[i for i in rows if (num of wishes[i][2]) < 0.1], [i for i in rows if (num of wishes[i][2]) > 0.9]]:
+            assert of [(len of some) >= 6, "there are wishes of both kinds"]
+            append of [share, (sum of [num of took[i] for i in some]) / (sum of [num of had[i] for i in some])]
+        assert of [share[1] - share[0] > 0.1, f"with no wish for them daughters take {share[0]} of the grazers, with a strong one {share[1]}"]
+
+# two players are compared in the same pools, and a mind in a file is flown like
+# the one that ships
+define rows_of(pilot, file) as:
+    said_by of (["playtest", "--pilot", pilot, "--runs", "3", "--secs", "20", "--procs", "3", "--out", file])
+    return [(split of [l, ","]) for l in (split of [trim of (read_text of file), "\n"])]
+define compare_players() as:
+    local shipped is rows_of of ["mind", "mind.csv"]
+    local same is rows_of of ["assets/minds/mind.txt", "same.csv"]
+    local newborn is rows_of of ["assets/minds/mind_0.txt", "newborn.csv"]
+    for i in range of 3:
+        assert of [(join of [shipped[i + 1][2:], ","]) == (join of [same[i + 1][2:], ","]), "a mind in a file plays as it does when it ships"]
+    assert of [(join of [newborn[1][2:], ","]) != (join of [shipped[1][2:], ","]), "and another one plays differently"]
+    local said is said_by of (["compare_runs", "newborn.csv", "mind.csv"])
+    assert of [(index_of of [said, "3 runs on the same seeds"]) >= 0, f"two players meet in the same pools ({said})"]
+    local r is start of (["playtest", "--pilot", "nobody"])
+    assert of [r[0] == 2 and (index_of of [r[1], "no pilot is called nobody"]) >= 0, f"and a player who is neither is refused ({r[0]}, {r[1]})"]
+
+    # the same game gives the same print, and the smallest change gives another
+    local before is said_by of (["same_runs", "--secs", "4"])
+    assert of [before == (said_by of (["same_runs", "--secs", "4"])), "same_runs says the same about the same game"]
+    assert of [before != (said_by of (["what_if", "CELL_SPEED is 6.00000001", "--", "tools/same_runs.eigs", "--secs", "4"])), "and something else when a speed changes in its ninth place"]
+    assert of [before != (said_by of (["what_if", "s@tell of [game, \"dash\"@tell of [game, \"splash\"", "--", "tools/same_runs.eigs", "--secs", "4"])), "or when everybody swims as before, and nothing hears them dash"]
+    assert of [before != (said_by of (["what_if", "s@\"speeds\": [2.4,@\"speeds\": [2.40000001,", "--", "tools/same_runs.eigs", "--secs", "4"])), "or when the hunters wander a hair faster, and nothing has come of it yet"]
+    assert of [before == (said_by of (["what_if", "WIN_AFTER is 181", "--", "tools/same_runs.eigs", "--secs", "4"])), "but not when nobody has won and what follows a win is changed"]
+
+    for q in [["--tikcs", "20", "cannot read --tikcs"], ["--ticks", "many", "takes a whole number"], ["--ticks", "9.7", "takes a whole number"], ["--ticks", "0", "at least 1"], ["--limit", "16.7", "without --window none is painted"], ["--window", "0x0", "a size like"], ["--window", "1366", "a size like"]]:
+        r is start of (["cost", q[0], q[1]])
+        assert of [r[0] == 2 and (index_of of [r[1], q[2]]) >= 0, f"{q[0]} {q[1]} is refused ({r[0]}, {r[1]})"]
+    # a file that cannot be written is found out before the work, not after it
+    r is start of (["playtest", "--runs", "1", "--secs", "1", "--out", "nowhere/a.csv"])
+    assert of [r[0] == 2 and (index_of of [r[1], "there is no folder nowhere"]) >= 0, f"nowhere to write to is refused ({r[0]}, {r[1]})"]
+
+    # of a file with several players each has a table of their own
+    said_by of (["playtest", "--pilot", "novice,expert", "--runs", "2", "--secs", "2", "--out", "both.csv"])
+    said is said_by of (["compare_runs", "both.csv", "both.csv"])
+    assert of [(index_of of [said, "== novice\n"]) >= 0 and (index_of of [said, "== expert\n"]) >= 0, f"each player alone ({said})"]
+
+# the table of the hints is made of the sentences as they came up
+define count_hints() as:
+    local said is said_by of (["hints", "--pilot", "casual", "--runs", "1", "--secs", "40", "--first", "1201", "--each", "1"])
+    local short is 0
+    local up is 0
+    for line in (split of [said, "\n"]):
+        if starts_with of [line, "pool "]:
+            # (pool 1201 water 1 AT N of M ...)
+            local q is [w for w in (split of [line, " "]) if w != ""]
+            up is up + 1
+            if (num of q[5]) < (num of q[7]):
+                short is short + 1
+    assert of [up > 4 and short > 0 and short < up, f"{short} of {up} sentences were too short to be read"]
+    assert of [contains of [said, f" of {up}; too short: {short}\n"], f"and that is what is told ({said})"]
+
+# A gate that has not looked does not say that all is well: a linter that says nothing,
+# or dies; a picture of the screen that comes in another form; and a test that ends well
+# although the runtime had to record every assignment for one word in a file it loads.
+define gates_look() as:
+    write_text of ["dies", "#!/bin/sh\necho 'fine: no issues found'\nkill -SEGV $$\n"]
+    exec_capture of (["chmod", "+x", "dies"])
+    for q in [["/bin/true", 1], ["./dies", 1], [exe_path of null, 0]]:
+        local r is exec_capture of (["bash", "tools/lint.sh", q[0], "src/cells.eigs"])
+        assert of [r[0] == q[1], f"lint with {q[0]} leaves with {r[0]}: {r[1]}"]
+    local r is exec_capture of (["python3", "tools/xwd2png.py", "--check"])
+    assert of [r[0] == 0 and (index_of of [r[1], "reads every form"]) >= 0, f"every form of dump is read ({r[0]}, {r[1]})"]
+    write_text of ["test_zz_word.eigs", "# test: well done\nload_file of \"zz_word.eigs\"\nprint of \"well done\"\n"]
+    for q in [["d[\"who\"] is 2", 0], ["d.who is 2", 1]]:
+        write_text of ["zz_word.eigs", f"d is \{\"who\": 1\}\n{q[0]}\n"]
+        r is exec_capture of (["bash", "tools/test.sh", exe_path of null, "test_zz_word"])
+        assert of [r[0] == q[1] and (contains of [r[1], "records every assignment"]) == (q[1] == 1), f"a test that loads '{q[0]}' leaves with {r[0]}: {r[1]}"]
+    print of "  gates that look: ok"
+
+# started from elsewhere it would find neither its pictures nor its mind
+define needs_its_folder() as:
+    local here is getcwd of null
+    local r is exec_capture of (["sh", "-c", f"cd / && '{exe_path of null}' '{here}/tidepool.eigs' --demo 60 --seed 3"])
+    assert of [r[0] == 2 and (index_of of [r[1], "in its own folder"]) >= 0, f"the game says where it wants to be started ({r[0]}, {r[1]})"]
+    r is exec_capture of (["sh", "-c", f"'{exe_path of null}' tidepool.eigs --demo 60 --seed 3"])
+    assert of [r[0] == 0 and (index_of of [r[1], "seed 3: 0:01"]) >= 0, f"and there it runs ({r[0]}, {r[1]})"]
+
+# what it is told on the command line: every option it lists is taken, and a
+# number it cannot use is refused before a window opens
+define tidepool(words) as:
+    local command is [exe_path of null, "tidepool.eigs"]
+    for word in words:
+        append of [command, word]
+    return exec_capture of (command)
+define reads_its_options() as:
+    local help_ is tidepool of (["--help"])
+    assert of [help_[0] == 0, f"--help is no mistake ({help_[0]})"]
+    for name in ["--seed", "--demo", "--batch", "--version"]:
+        assert of [(index_of of [help_[1], name]) >= 0, f"--help tells of {name}"]
+    local r is tidepool of (["--version"])
+    assert of [r[0] == 0 and (trim of r[1]) == f"Tidepool {trim of (read_text of "VERSION")}", f"--version says which one it is ({r[1]})"]
+    r is tidepool of (["--demo", "60", "--seed", "7", "--batch", "2"])
+    assert of [r[0] == 0 and (index_of of [r[1], "seed 7: "]) >= 0 and (index_of of [r[1], "seed 8: "]) >= 0, f"--batch swims in one pool after the other ({r[1]})"]
+    # where there is no screen it says so, and does not play unseen
+    if file_exists of "/proc/self":
+        # (a game without a screen would never end; a run without one does, on a busy
+        # machine after a while)
+        for q in [["", 60], ["--batch 1 --seed 7", 500]]:
+            local words is q[0]
+            r is exec_capture of (["sh", "-c", f"env -u DISPLAY -u WAYLAND_DISPLAY -u SDL_VIDEODRIVER SDL_AUDIODRIVER=dummy timeout -s KILL {q[1]} '{exe_path of null}' tidepool.eigs {words}"])
+            if words == "":
+                assert of [r[0] == 1 and (index_of of [r[1], "no window"]) >= 0, f"without a screen there is no game ({r[0]}, {r[1]})"]
+            else:
+                assert of [r[0] == 0 and (starts_with of [r[1], "seed 7: "]) and (index_of of [r[1], "seed 7: 0:0"]) < 0, f"and --batch alone needs none ({r[0]}, {r[1]})"]
+    for words in [["--seed"], ["--seed", "x"], ["--seed", "-3"], ["--seed", "1.5"], ["--seed", "1000000000"], ["--demo", ""], ["--sede", "3"], ["42"]]:
+        r is tidepool of (words)
+        assert of [r[0] == 2 and (starts_with of [r[1], "tidepool: "]), f"{words} is refused ({r[0]}, {r[1]})"]
+    print of "  the command line: ok"
+
+# The judge of the minds: the one that was bred is better than a script that never
+# dashes, the one that knows nothing is not, and the exit code says the same.
+define judge_minds() as:
+    define judged(words) as:
+        local command is [exe_path of null, "eval_policy.eigs"]
+        for word in words:
+            append of [command, word]
+        return exec_capture of (command)
+    local bred is "assets/minds/mind.txt"
+    local trial is "--against novice --pools 4 --secs 40 --procs 2"
+    local r is judged of (split of [f"--minds {bred} {trial}", " "])
+    assert of [r[0] == 0 and (index_of of [r[1], "\n  passes: "]) >= 0, f"the bred mind is better than a novice ({r[0]}, {r[1]})"]
+    r is judged of (split of [f"--minds {bred},assets/minds/mind_0.txt {trial}", " "])
+    assert of [r[0] == 1 and (index_of of [r[1], "\n  passes: "]) >= 0 and (index_of of [r[1], "\n  does NOT pass: "]) > (index_of of [r[1], "mind_0.txt"]), f"the newborn is not, and one good mind of two is not enough ({r[0]}, {r[1]})"]
+    # (and more programs than lives do not leave some with nothing to say)
+    r is judged of (split of [f"--minds {bred} --pools 2 --secs 1 --procs 40", " "])
+    assert of [(index_of of [r[1], "(20 lives in "]) >= 0, f"forty programs share ten pools ({r[0]}, {r[1]})"]
+    # with the eyes and the hand of a novice it is no longer what it was, and says so
+    local lives is {}
+    for hands in ["", " --hands novice"]:
+        r is judged of (split of [f"--minds {bred} {trial} --out lives.csv{hands}", " "])
+        lives[hands] is [num of v for v in (column of ["lives.csv", "worth"])]
+        assert of [((index_of of [r[1], "; the minds with the eyes and the hand of novice)"]) >= 0) == (hands != ""), f"it says whose hands ({hands}: {r[1]})"]
+    local arms is column of ["lives.csv", "arm"]
+    local script is [i for i in range of (len of arms) if arms[i] == "0"]
+    local mind is [i for i in range of (len of arms) if arms[i] == "1"]
+    assert of [(len of script) == 20 and (len of mind) == 20 and (len of [i for i in script if lives[""][i] != lives[" --hands novice"][i]]) == 0, "the script lives the same lives"]
+    assert of [(sum of [lives[""][i] for i in mind]) > 1.2 * (sum of [lives[" --hands novice"][i] for i in mind]), f"and a clumsy mind lives worse ({lives})"]
+    for q in ["--against nobody", "--hands nobody", "--pools 1", "--minds nowhere.txt"]:
+        r is judged of (split of [q, " "])
+        assert of [r[0] == 2 and (starts_with of [r[1], "eval_policy: "]), f"{q} is refused ({r[0]}, {r[1]})"]
+
+# The trainer, with a few real steps and real workers: several litters begin, the one
+# whose lives were worth most goes on, its ages are kept, and a mind that has been
+# bred can go on as well.
+define breed_minds() as:
+    define trained(line) as:
+        local command is [exe_path of null, "train.eigs"]
+        for word in (split of [line, " "]):
+            append of [command, word]
+        return exec_capture of (command)
+    mkdir of "ages"
+    local best is 0
+    local seed is 0
+    # where the first litter is the best one, a trainer that always takes it looks right
+    loop while best == 0:
+        seed is seed + 1
+        assert of [seed < 9, "in eight breedings another litter is the best at least once"]
+        local r is trained of f"--litters 3 --steps 2 --later 1 --pairs 4 --procs 2 --secs 4 --seed {seed} --out bred.txt --log bred.csv --keep ages"
+        assert of [r[0] == 0 and (index_of of [r[1], "7 steps, 56 lives: the mind in bred.txt has seen 24\n"]) >= 0, f"a mind is bred ({r[0]}, {r[1]})"]
+        local rows is [split of [l, ","] for l in (split of [trim of (read_text of "bred.csv"), "\n"])]
+        assert of [(len of rows) == 8, "the diary has a line for every step"]
+        local worth is [(num of rows[2 * k + 1][3]) + (num of rows[2 * k + 2][3]) for k in range of 3]
+        for k in [1, 2]:
+            if worth[k] > worth[best]:
+                best is k
+        assert of [(num of rows[7][0]) == best + 1 and (num of rows[7][1]) == 3, f"litter {best + 1} goes on ({worth}, {rows[7]})"]
+    assert of [(read_text of "ages/mind_0.txt") == (read_text of "assets/minds/mind_0.txt"), "it began with the mind that knows nothing"]
+    # a mind's file: how many lives it has seen, and its numbers
+    local ages is [split of [read_text of f, " lives\n"] for f in ["ages/mind_0.txt", "ages/mind_1.txt", "bred.txt"]]
+    assert of [([q[0] for q in ages]) == ["0", "8", "24"] and ages[0][1] != ages[1][1] and ages[1][1] != ages[2][1], "and its numbers move from step to step"]
+    assert of [not (file_exists of "bred.txt.now"), "nothing is left lying about"]
+    r is trained of "--from bred.txt --steps 0 --later 1 --pairs 4 --procs 2 --secs 1 --out more.txt"
+    assert of [r[0] == 0 and (index_of of [r[1], "1 steps, 8 lives: the mind in more.txt has seen 32\n"]) >= 0, f"a bred mind goes on ({r[0]}, {r[1]})"]
+    for q in ["--steps 5", "--out x.txt --steps 0 --later 0", "--out x.txt --later -1", "--out x.txt --litters 0"]:
+        r is trained of q
+        assert of [r[0] == 2 and (starts_with of [r[1], "train: "]), f"{q} is refused ({r[0]}, {r[1]})"]
+
+# what is asked for on the command line, or all of it. Each part is enrolled at the
+# top of this file, and a name that is none is no reason to say that all is well.
+PARTS_OF is [["start", [they_start]], ["answers", [count_bites, grow_parts, have_daughters, compare_players, count_hints]], ["gates", [gates_look]], ["beside", [tell_apart]], ["wishes", [measure_wishes]], ["program", [needs_its_folder, reads_its_options]], ["judge", [judge_minds]], ["trainer", [breed_minds]]]
+print of "=== Tools ==="
+words is args of null
+for word in words:
+    assert of [list_contains of [[q[0] for q in PARTS_OF], word], f"a part of this test is called {word}"]
+for q in PARTS_OF:
+    assert of [contains of [read_text of "test_tools.eigs", f"# test-with: {q[0]}\n"], f"the part {q[0]} is enrolled"]
+    if (len of words) == 0 or (list_contains of [words, q[0]]):
+        for f in q[1]:
+            f of null
+print of "All tools ran"

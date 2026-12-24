@@ -1,0 +1,45 @@
+# test: Read to the end
+# test-with: novice 97101
+# test-with: casual 97102
+# test-with: steady 97103
+# Can the hints be read in a busy pool? test_guide.eigs looks at one moment at a time
+# and was content when two sentences out of three went before anybody could have read
+# them. So somebody new plays a whole run here (tools/reader.eigs), and every sentence
+# is timed from outside.
+load_file of "src/all.eigs"
+load_file of "tools/reader.eigs"
+
+READ_LEAST is 0.6
+MOST is 50
+# what may push any sentence aside: a mouth, a kind that you have not met, and the
+# answer to a key
+URGENT is ["sweep", "beside", "ring", "lead", "lunge", "aim", "boss", "early", "deepest"]
+for name in KIND_NAMES:
+    append of [URGENT, name]
+# and what may push those aside that only explain something
+SOON is ["again", "tail", "meat", "starving"]
+CAN_WAIT is ["last", "light", "hurt", "gift", "goal", "full", "divide", "swim", "graze", "cost"]
+
+draw_record_begin of null
+player is (args of null)[0]
+seed is num of (args of null)[1]
+unobserved:
+    run is run_and_read of [player, seed, 60 * 420]
+rows is run.rows
+well is len of [r for r in rows if r.why == "read" or r.why == "done"]
+for r in rows:
+    # half a second to find it, and a quarter of a second for a word
+    assert of [r.why != "read" or r.pictures >= 30 + 15 * (len of (split of [r.text, " "])), f"'{r.text}' cannot be read in {r.pictures} pictures"]
+cut is [f"{r.id} {r.pictures}/{r.needs} {r.why}" for r in rows if r.why != "read" and r.why != "done"]
+assert of [(len of rows) >= 8 and (len of rows) <= MOST, f"{len of rows} sentences in a run"]
+assert of [well >= READ_LEAST * (len of rows), f"{well} of {len of rows} sentences were read or done; not {join of [cut, ", "]}"]
+# a pool that stands still and says nothing looks broken
+assert of [run.mute == 0, f"the pool stood still for {run.mute} pictures without a word"]
+never is never_read of run
+assert of [(len of never) <= 2, f"these came up, could never be read, and were never done: {join of [never, ", "]}"]
+for i in range of ((len of rows) - 1):
+    if rows[i].why == "pushed":
+        local soon is (list_contains of [SOON, rows[i + 1].id]) and (list_contains of [CAN_WAIT, rows[i].id])
+        assert of [soon or (list_contains of [URGENT, rows[i + 1].id]), f"'{rows[i].id}' was pushed aside by '{rows[i + 1].id}', which can wait"]
+print of f"  {player}, pool {seed}: {well} of {len of rows} sentences read or done"
+print of "Read to the end"

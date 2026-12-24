@@ -1,0 +1,940 @@
+# test: All picture tests passed
+# What you see is what the rules do: from the moment an aim stops, the lane in
+# the water ends where the lunge will end, a ring lies where the sting will be,
+# and a run that is watched is the run it would have been unseen.
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+load_file of "tools/gfx_cost.eigs"
+
+print of "=== Picture tests ==="
+draw_record_begin of null
+sprites_open of null
+cam_resize of [1024, 640]
+
+# where a picture was drawn: [middle x, middle y, width, height, angle]
+define drawn(name) as:
+    local out is []
+    for o in (draw_ops of null):
+        if o.op == "image" and o.a[0] == name:
+            append of [out, [o.a[1] + o.a[3] * 0.5, o.a[2] + o.a[4] * 0.5, o.a[3], o.a[4], o.a[6] / DEGREES]]
+    return out
+define draw_now(g) as:
+    draw_record_begin of null
+    view_draw of g
+define far_off(ax, ay, bx, by) as:
+    return (sqrt of ((ax - bx) * (ax - bx) + (ay - by) * (ay - by))) / _cam.k
+define tick_unhurt(g) as:
+    g.me.safe is 1000
+    game_tick of g
+
+# ---- lanes -------------------------------------------------------------
+# Every kind, from three distances, in the middle of its own chase: what is
+# drawn as the aim stops against where the mouth then goes.
+define check_lane(g, h) as:
+    local name is f"{KIND_NAMES[h.kind]}, lunge {h.again + 1}"
+    loop while h.state == WINDUP and h.t <= h.windup - h.lock:
+        tick_unhurt of g
+    draw_now of g
+    local lanes is drawn of "lane_set"
+    assert of [(len of lanes) == 1 and (len of (drawn of "lane")) == 0, f"{name}: once its aim has stopped, an open mouth shows one lane, and it is pale"]
+    local lane is lanes[0]
+    local ex is (cos of lane[4]) * lane[2] * 0.5
+    local ey is (sin of lane[4]) * lane[2] * 0.5
+    # the picture has a margin of two pixels in 64
+    local wide is lane[3] * 60 / 64 / _cam.k
+    assert of [(abs of (wide - h.r * 2)) < 0.06, f"{name}: the lane is as wide as its mouth ({wide}, not {h.r * 2})"]
+    local x is 0.0
+    local y is 0.0
+    local head is 99.0
+    loop while h.state == WINDUP or h.state == LUNGE:
+        x is (screen_x of h.px) + (cos of h.ang) * h.r * _cam.k
+        y is (screen_y of h.py) + (sin of h.ang) * h.r * _cam.k
+        # how far beside the lane it ever is while it bites
+        if h.state == LUNGE:
+            local aside is ((screen_y of h.py) - lane[1]) * (cos of lane[4]) - ((screen_x of h.px) - lane[0]) * (sin of lane[4])
+            assert of [(abs of aside) / _cam.k < 0.1, f"{name}: it stays inside its lane"]
+        local again is h.again
+        tick_unhurt of g
+        if h.again != again:
+            break
+    assert of [(far_off of [lane[0] + ex, lane[1] + ey, x, y]) < 0.25, f"{name}: the lunge ends where the lane does ({far_off of [lane[0] + ex, lane[1] + ey, x, y]} units off)"]
+
+seen is 0
+for q in LUNGES_OF:
+    for dist in [3.0, 5.0, 8.0]:
+        g is empty_pool of (BOSS_WATER)
+        if q[0] != LEVIATHAN:
+            g.water is BOSS_WATER - 1
+        h is hunter_at of [g, q[0], dist, 0.6, PI, CHASE]
+        if q[0] == LEVIATHAN:
+            h.spec is LEVI_WAYS[q[1]]
+        for i in range of 20:
+            swim_towards of [h, PI, 2.0, h.spec.speeds[CHASE], 4.0]
+        h.lunges is 0
+        view_reset of g
+        open_mouth of [g, h, h.spec.windup, h.spec.lock]
+        check_lane of [g, h]
+        seen is seen + 1
+        if h.again == 1:
+            check_lane of [g, h]
+            seen is seen + 1
+assert of [seen == 3 * ((len of LUNGES_OF) + 2), f"every lunge, and the second of the two that have one ({seen})"]
+print of f"  {seen} lanes: ok"
+
+# The lane of a mouth that is after somebody else is fainter, until you are in it: it
+# bites whoever is there.
+define lane_light(kind, whose, along, aside, white) as:
+    local g is empty_pool of 2
+    local h is hunter_at of [g, kind, 0.0, 0.0, 0.7, WINDUP]
+    h.windup is 50
+    h.lock is 30
+    h.t is 10 + 30 * white
+    local other is new_grazer of [GRAZER, 0]
+    h.prey is other
+    h.small is 1
+    if whose == "yours":
+        h.prey is g.me
+        h.small is 0
+    elif whose == "hers":
+        bear_kin of [g, g.me]
+        h.prey is g.kin[0]
+        h.small is 0
+    h.px is wrap_coord of [g.me.px - (cos of 0.7) * along + (sin of 0.7) * aside, WORLD_W]
+    h.py is wrap_coord of [g.me.py - (sin of 0.7) * along - (cos of 0.7) * aside, WORLD_H]
+    lay_links of h
+    draw_now of g
+    local name is ["lane", "lane_set"][white]
+    return ([o.a[5] for o in (draw_ops of null) if o.op == "image" and o.a[0] == name])[0]
+for kind in [SNAPPER, LANCER, EEL]:
+    for white in [0, 1]:
+        full is lane_light of [kind, "yours", 3.0, 0.0, white]
+        assert of [(lane_light of [kind, "yours", 3.0, 6.0, white]) == full, f"{KIND_NAMES[kind]}: a lane that is meant for you is as bright as ever when you have left it"]
+        for whose in ["hers", "a grazer's"]:
+            for q in [[3.0, 0.0, 1.0], [3.0, 1.2, 1.0], [3.0, 4.0, 0.62], [-5.0, 0.0, 0.62], [20.0, 0.0, 0.62]]:
+                light is lane_light of [kind, whose, q[0], q[1], white]
+                assert of [(abs of (light - full * q[2])) < 1.5, f"{KIND_NAMES[kind]}, after {whose}, {q[0]} along and {q[1]} aside: its lane has {light} of {full}"]
+print of "  whose lane: ok"
+
+# ---- rings -------------------------------------------------------------
+# One lies where the sting will be, and one inside it grows and says how soon.
+g is empty_pool of 2
+h is hunter_at of [g, JELLY, 4.0, 0.0, PI, PATROL]
+for i in range of 40:
+    swim_towards of [h, PI, 2.0, h.spec.speeds[PATROL], 4.0]
+view_reset of g
+open_mouth of [g, h, h.spec.windup, h.spec.lock]
+tick_unhurt of g
+draw_now of g
+at_first is drawn of "sting"
+# its bright edge is painted STING_BAKED pixels from the middle
+define ring_wide(q) as:
+    return q[2] / _sprites["sting"].w * STING_BAKED / _cam.k
+grown is 0.0
+unobserved:
+    loop while h.state != LUNGE:
+        draw_now of g
+        rings is drawn of "sting"
+        assert of [(len of rings) == 2, f"jelly: an open mouth shows two rings ({len of rings})"]
+        assert of [(abs of ((ring_wide of rings[0]) - h.spec.ring)) < 0.05, "jelly: one is as wide as the sting"]
+        now is (ring_wide of rings[1]) / h.spec.ring
+        assert of [now >= grown and (abs of (now - h.t / h.windup)) < 0.03, f"jelly: and one grows evenly ({now} after {h.t} of {h.windup} ticks)"]
+        grown is now
+        tick_unhurt of g
+assert of [grown > 0.95, f"jelly: until it has reached the first ({grown})"]
+assert of [(far_off of [at_first[0][0], at_first[0][1], screen_x of h.px, screen_y of h.py]) < 0.1, "jelly: they lie where it will sting"]
+print of "  rings: ok"
+
+# ---- the crossing ------------------------------------------------------
+# From the first warning until the giant has swum past, its lane is there: from
+# its head on, as wide as it is, as far as it will go or as you can see. In every
+# direction: the lane reaches further back than half the pool is high, and the
+# pool wraps.
+frames is 0
+seen_it is 0
+for way in [0.2, 1.5, 3.0, -1.7]:
+    g is empty_pool of SWEEP_WATER
+    # the first one passes beside you, the others come straight at you
+    g.sweeps is 1
+    g.sweep_wait is 1
+    game_tick of g
+    g.sweep.ang is way
+    view_reset of g
+    loop while g.sweep != null:
+        s is g.sweep
+        draw_now of g
+        # everything measured along its way, in pixels from the middle of it;
+        # pictures lie on whole pixels
+        zx is screen_x of s.px
+        zy is screen_y of s.py
+        eye is (_cam.w / 2 - zx) * (cos of way) + (_cam.h / 2 - zy) * (sin of way)
+        corner is (sqrt of (_cam.w * _cam.w + _cam.h * _cam.h)) / 2
+        begin is s.along * _cam.k
+        end is SWEEP_REACH * _cam.k
+        # it takes a second to come up, and there is nothing left of it at the end
+        if s.t > 30 and s.t % 3 == 0 and (min of [end, eye + corner]) - begin > 2.0 * _cam.k:
+            lanes is drawn of "lane"
+            if s.t > SWEEP_WARNING:
+                lanes is drawn of "lane_set"
+            assert of [(len of lanes) == 1, f"the lane of the crossing is there {s.t} ticks after the warning"]
+            lane is lanes[0]
+            assert of [(abs of (lane[3] * 60 / 64 / _cam.k - 2.0 * SWEEP_R)) < 0.1, "as wide as the giant"]
+            mid is (lane[0] - zx) * (cos of way) + (lane[1] - zy) * (sin of way)
+            aside is (lane[1] - zy) * (cos of way) - (lane[0] - zx) * (sin of way)
+            assert of [(abs of aside) < 1.5, f"and it lies where the giant will swim ({s.t} ticks after the warning, direction {way})"]
+            first is mid - lane[2] / 2
+            last is mid + lane[2] / 2
+            assert of [first > begin - 1.5 and (first < begin + 1.5 or first < eye - corner), "it begins where the giant is, or out of sight"]
+            assert of [last < end + 1.5 and (last > end - 1.5 or last > eye + corner), "and it reaches as far as the giant goes, or out of sight"]
+            frames is frames + 1
+            head is drawn of "levi2"
+            if (len of head) == 1 and first < begin + 1.5:
+                seen_it is seen_it + 1
+                assert of [(far_off of [head[0][0], head[0][1], zx + (cos of way) * first, zy + (sin of way) * first]) < 0.1, "and it begins at its head"]
+        tick_unhurt of g
+assert of [frames > 4 * SWEEP_WARNING / 3 and seen_it > 100, f"the warning and the crossing were both drawn ({frames}, {seen_it})"]
+print of f"  the crossing, {frames} frames in four directions: ok"
+
+# Whatever you see of the giant, you see it come and go: it comes up where its lane
+# begins and goes down where that ends, ring after ring, long after its head is through.
+# That holds too for somebody who flees along its lane, further than half round the pool,
+# or swims to where it comes up.
+define giant_seen() as:
+    # its head and rings whose middle is in the window, each by its size: [alpha, inside]
+    local out is {}
+    for name in ["levi2", "levi_link"]:
+        for o in (draw_ops of null):
+            if o.op == "image" and o.a[0] == name:
+                local x is o.a[1] + o.a[3] * 0.5
+                local y is o.a[2] + o.a[4] * 0.5
+                local inside is min of [x, y, _cam.w - x, _cam.h - y]
+                if inside > 0.0:
+                    dict_set of [out, f"{name} {o.a[3]}", [o.a[5], inside]]
+    return out
+after is 0
+strong is 0
+far_along is 0.0
+# units a tick: slow enough that the giant swims beside you when you are that far
+FLEES_AT is 0.06
+for flees in [0, 1, -2]:
+    for way in [0.2, 1.5, 3.0, -1.7]:
+        g is empty_pool of SWEEP_WATER
+        g.sweeps is 1
+        g.sweep_wait is 1
+        game_tick of g
+        g.sweep.ang is way
+        begun is [g.me.px, g.me.py]
+        view_reset of g
+        was is {}
+        for i in range of 900:
+            if flees != 0:
+                along is i * FLEES_AT * flees
+                g.me.px is wrap_coord of [begun[0] + (cos of way) * along, WORLD_W]
+                g.me.py is wrap_coord of [begun[1] + (sin of way) * along, WORLD_H]
+                cam_jump of [g.me.px, g.me.py]
+                if (len of (keys of was)) > 0:
+                    far_along is max of [far_along, along]
+            draw_now of g
+            now is giant_seen of null
+            for pair in [[was, now, "is gone"], [now, was, "is there"]]:
+                for k in (keys of (pair[0])):
+                    a is pair[0][k]
+                    b is 0
+                    if has_key of [pair[1], k]:
+                        b is pair[1][k][0]
+                    strong is max of [strong, a[0]]
+                    # (whatever is nearer to the edge may have swum over it)
+                    if a[1] > 0.4 * _cam.k:
+                        assert of [a[0] - b <= 30, f"direction {way}, fleeing {flees}: {k} {pair[2]} at once {i} ticks after the warning ({a[0]}, {b})"]
+            if g.sweep == null and (len of (keys of now)) > 0:
+                after is after + 1
+            was is now
+            g.me.safe is 1000
+            game_tick of g
+            view_tick of g
+            g.sweep_wait is 100000
+        assert of [(len of (drawn of "levi_link")) + (len of (drawn of "levi2")) == 0, f"direction {way}: in the end it is all gone"]
+assert of [after > 300 and strong == 255 and far_along > WORLD_H / 2, f"its body was seen after its head was through ({after} ticks, {strong}, {far_along} units along)"]
+print of f"  the giant comes and goes, {after} ticks of it after its head was through: ok"
+
+# ---- the way out -------------------------------------------------------
+# The arrows beside you lead out of a lane by the nearer side, and out of a ring
+# away from its middle; whoever is out of it, or not meant, sees none. `id` is the one
+# sentence that you have not learned yet, "" for none.
+define arrows(g, id) as:
+    draw_now of g
+    draw_record_begin of null
+    draw_way_out of [g, new_guide of [q.id for q in GUIDE if q.id != id]]
+    return drawn of "icon_dash"
+define way_of(g, id, name) as:
+    local three is arrows of [g, id]
+    assert of [(len of three) == 3, f"{name}: three arrows ({len of three})"]
+    for q in three:
+        local a is atan2 of [q[1] - (screen_y of g.me.py), q[0] - (screen_x of g.me.px)]
+        assert of [(abs of (turn_of of (a - three[0][4]))) < 0.12, f"{name}: they lie where they point"]
+        local far is far_off of [q[0], q[1], screen_x of g.me.px, screen_y of g.me.py]
+        assert of [far > g.me.r and far < 4.0, f"{name}: beside the cell ({far} units off)"]
+    return three[0][4]
+lanes is 0
+for kind in [SNAPPER, LANCER, ANGLER, EEL, SHARK, LEVIATHAN]:
+    for turn in [0.0, 1.1, 2.6, -2.0, -0.7]:
+        for side in [-0.9, -0.5, 0.5, 0.9]:
+            id is "lunge"
+            if kind == LANCER:
+                id is "lead"
+            g is empty_pool of 2
+            g.me.bar is 60.0
+            h is hunter_at of [g, kind, 0.0, 0.0, turn, WINDUP]
+            # so far down its lane, and so far beside the middle of it
+            along is h.r + 2.0
+            aside is side * h.r
+            g.me.px is wrap_coord of [h.px + (cos of turn) * along - (sin of turn) * aside, WORLD_W]
+            g.me.py is wrap_coord of [h.py + (sin of turn) * along + (cos of turn) * aside, WORLD_H]
+            name is f"{KIND_NAMES[kind]}, turned {turn}, {side} aside"
+            a is way_of of [g, id, name]
+            off is turn_of of (a - turn)
+            assert of [(abs of ((abs of off) - PI * 0.5)) < 0.02 and off * side > 0.0, f"{name}: across the lane, by the nearer side ({off})"]
+            # as far as they lead
+            step is h.r + g.me.r - (abs of aside) + 0.05
+            g.me.px is wrap_coord of [g.me.px + (cos of a) * step, WORLD_W]
+            g.me.py is wrap_coord of [g.me.py + (sin of a) * step, WORLD_H]
+            assert of [(len of (arrows of [g, id])) == 0, f"{name}: and none for who is out of it"]
+            # and drifts away from it, or along it
+            for go in [[a, 5.0], [turn, 5.0]]:
+                g.me.vx is (cos of go[0]) * go[1]
+                g.me.vy is (sin of go[0]) * go[1]
+                assert of [(len of (arrows of [g, id])) == 0, f"{name}: nor for who swims away from it or along it"]
+            # whoever would be in it within a second is shown the way back
+            for off in [[1.0, 3.0, true], [2.4, 3.0, true], [4.0, 3.0, false]]:
+                g.me.px is wrap_coord of [g.me.px + (cos of a) * off[0], WORLD_W]
+                g.me.py is wrap_coord of [g.me.py + (sin of a) * off[0], WORLD_H]
+                g.me.vx is 0.0 - (cos of a) * off[1]
+                g.me.vy is 0.0 - (sin of a) * off[1]
+                back is arrows of [g, id]
+                assert of [((len of back) == 3) == off[2] and ((len of back) == 0) != off[2], f"{name}: {off[0]} units beside it and swimming in at {off[1]} a second"]
+                if (len of back) == 3:
+                    assert of [(abs of (turn_of of (back[0][4] - a))) < 0.02, f"{name}: the way back is away from the lane ({back[0][4]}, not {a})"]
+                g.me.px is wrap_coord of [g.me.px - (cos of a) * off[0], WORLD_W]
+                g.me.py is wrap_coord of [g.me.py - (sin of a) * off[0], WORLD_H]
+            lanes is lanes + 1
+# in the middle of a lane, to the side you are swimming to
+for way in [-1.0, 1.0]:
+    g is empty_pool of 2
+    h is hunter_at of [g, SNAPPER, -3.0, 0.0, 0.0, WINDUP]
+    g.me.vy is way * 3.0
+    a is way_of of [g, "lunge", "the middle"]
+    assert of [(sin of a) * way > 0.99, f"in the middle it is the way you swim already ({a})"]
+    assert of [(len of (arrows of [g, ""])) == 0, "nothing is pointed out to whoever knows it"]
+    h.small is 1
+    assert of [(len of (arrows of [g, "lunge"])) == 0, "nor for a mouth that is open for somebody else"]
+for turn in range of 8:
+    g is empty_pool of 2
+    h is hunter_at of [g, JELLY, 2.0 * (cos of turn), 2.0 * (sin of turn), 0.0, WINDUP]
+    a is way_of of [g, "ring", f"a ring {turn} rad"]
+    assert of [(cos of (a - turn)) < -0.98, f"out of a ring, away from its middle ({a}, it is at {turn})"]
+    h.px is wrap_coord of [g.me.px + (h.spec.ring + g.me.r + 0.05) * (cos of turn), WORLD_W]
+    h.py is wrap_coord of [g.me.py + (h.spec.ring + g.me.r + 0.05) * (sin of turn), WORLD_H]
+    assert of [(len of (arrows of [g, "ring"])) == 0, "and none outside of it"]
+g is empty_pool of SWEEP_WATER
+g.sweep is {"n": 1, "px": wrap_coord of [g.me.px - 10.0, WORLD_W], "py": wrap_coord of [g.me.py - 1.0, WORLD_H], "ang": 0.0, "t": 9, "along": 0.0}
+a is way_of of [g, "sweep", "the crossing"]
+assert of [(sin of a) > 0.99, f"out of the leviathan's lane by the nearer side ({a})"]
+g.sweep.px is wrap_coord of [g.me.px + 1.0, WORLD_W]
+assert of [(len of (arrows of [g, "sweep"])) == 0, "and none once it has passed"]
+print of f"  the way out of {lanes} lanes: ok"
+
+# ---- your last bite ----------------------------------------------------
+# It is yours, though a moment later you are your daughter: it is counted, it is
+# heard, and the picture shakes. A bite that only takes her away is not.
+for yours in [1, 0]:
+    g is empty_pool of 1
+    bear_kin of [g, g.me]
+    kid is g.kin[0]
+    victim is [kid, g.me][yours]
+    other is [g.me, kid][yours]
+    g.me.safe is 0
+    kid.safe is 0
+    victim.bar is 5.0
+    other.bar is 90.0
+    other.px is wrap_coord of [g.me.px + 20.0, WORLD_W]
+    victim.px is wrap_coord of [other.px + 20.0, WORLD_W]
+    mouth is hunter_at of [g, LANCER, 0.0, 0.0, 0.0, LUNGE]
+    mouth.px is wrap_coord of [victim.px - 0.9, WORLD_W]
+    mouth.py is victim.py
+    lay_links of mouth
+    mouth.prey is victim
+    _cam.shake is 0.0
+    t is new_tally of null
+    game_tick of g
+    tally_tick of [t, g]
+    view_tick of g
+    said is [e.what for e in g.events]
+    assert of [(list_contains of [said, "bitten"]) and (list_contains of [said, ["kin_died", "became_kin"][yours]]), f"somebody dies of a bite ({said})"]
+    assert of [t.bitten == yours and t.lives == 1 + yours, f"the bite that kills you is counted, and hers is not ({t.bitten}, {t.lives} lives)"]
+    assert of [(_cam.shake > 5.0) == (yours == 1), f"the picture shakes for yours ({_cam.shake})"]
+    assert of [(list_contains of [sounds_for of [g.events, g, 100000], "hurt"]) == (yours == 1), "and it is heard"]
+print of "  your last bite: ok"
+
+# A bite turns the cell red, for as long as it takes to see it. Nothing white is laid
+# over it: that would hide who was bitten.
+for who in ["me", "kin"]:
+    g is empty_pool of 1
+    g.me.bar is 90.0
+    victim is g.me
+    if who == "kin":
+        bear_kin of [g, g.me]
+        victim is g.kin[0]
+        victim.bar is 50.0
+        victim.px is wrap_coord of [g.me.px + 5.0, WORLD_W]
+    view_reset of g
+    e is tell of [g, "bitten", victim.px, victim.py, victim.id]
+    red is []
+    for i in range of 60:
+        view_tick of g
+        g.events is []
+        draw_now of g
+        there is [o.a for o in (draw_ops of null) if o.op == "image" and o.a[0] == "hurt_body"]
+        light is 0
+        if (len of there) > 0:
+            light is there[0][5]
+            aside is max of [abs of (there[0][1] + there[0][3] / 2 - (screen_x of victim.px)), abs of (there[0][2] + there[0][4] / 2 - (screen_y of victim.py))]
+            assert of [(len of there) == 1 and aside < 2.0, f"{who}: the one that was bitten turns red ({len of there}, {aside} pixels off)"]
+        append of [red, light]
+        # what glows there white
+        for o in (draw_ops of null):
+            if o.op == "image" and o.a[0] == "glow_white":
+                far is far_off of [o.a[1] + o.a[3] / 2, o.a[2] + o.a[4] / 2, screen_x of victim.px, screen_y of victim.py]
+                assert of [far > 1.0, f"{who}: nothing white covers it"]
+    assert of [red[0] == 255 and red[4] > 200 and red[9] > 80 and red[30] < 8, f"{who}: it is red for a moment ({red})"]
+# When the run is over you see how: what bit you swallows you, or you go down. The cell
+# gets smaller and not fainter, for its seams would show.
+define goes_down(cause) as:
+    local g is empty_pool of 1
+    g.over is 1
+    g.won is 0
+    g.cause is cause
+    g.me.active is 0
+    # (what stands beside whoever starves has eaten somebody else)
+    hunter_at of [g, SNAPPER, 1.2, 0.0, PI, FEED]
+    view_reset of g
+    local out is []
+    for i in range of 100:
+        g.tick is g.tick + 1
+        view_tick of g
+        draw_now of g
+        local there is [o.a for o in (draw_ops of null) if o.op == "image" and o.a[0] == "me_body"]
+        if (len of there) > 0:
+            local a is there[0]
+            assert of [a[5] == 255, f"{cause}: it does not go faint ({a[5]})"]
+            append of [out, [a[3], ((a[1] + a[3] / 2) - (screen_x of g.me.px)) / _cam.k]]
+    return out
+for cause in ["snapper", "hunger"]:
+    way is goes_down of cause
+    n is len of way
+    assert of [n > 60 and n < 85, f"{cause}: it can be seen to go ({n} pictures)"]
+    for i in range of (n - 1):
+        assert of [way[i + 1][0] <= way[i][0], f"{cause}: it only gets smaller"]
+    assert of [way[n - 1][0] < 0.15 * way[0][0], f"{cause}: until nothing is left ({way[n - 1][0]} of {way[0][0]} pixels)"]
+    assert of [(way[n - 1][1] > 0.4) == (cause == "snapper"), f"{cause}: into the mouth that bit it, or where it was ({way[n - 1][1]} units)"]
+print of "  how it ends: ok"
+
+# The beaten leviathan lies in a ring as large as what your mouth has to touch.
+g is empty_pool of BOSS_WATER
+h is hunter_at of [g, LEVIATHAN, 5.0, 0.0, PI, FLEE]
+h.hp is 0
+h.r is BEATEN_R
+view_reset of g
+draw_now of g
+rings is drawn of "ring"
+assert of [(len of rings) == 1, f"one ring ({len of rings})"]
+wide is rings[0][2] / _sprites["ring"].w * 40.0 / _cam.k
+assert of [(abs of (wide - h.r)) < 0.04, f"as large as it is ({wide}, not {h.r} units)"]
+body is (drawn of "fry_levi")[0]
+assert of [(far_off of [rings[0][0], rings[0][1], body[0], body[1]]) < 0.2, "and it lies in the middle of it"]
+# Your jaws reach a little farther than your body: a ring that has not reached them is
+# not eaten, and one that touches your body is.
+for q in [[0.35, 0], [-0.05, 1]]:
+    g is empty_pool of BOSS_WATER
+    h is hunter_at of [g, LEVIATHAN, 5.0, 0.0, 0.0, FLEE]
+    h.hp is 0
+    h.r is BEATEN_R
+    h.rest is 0
+    h.px is wrap_coord of [g.me.px + g.me.r * LINE_SHOWN + h.r + q[0], WORLD_W]
+    h.py is g.me.py
+    lay_links of h
+    game_tick of g
+    assert of [g.won == q[1], f"with its ring {q[0]} units from your body: won {g.won}"]
+print of "  the last meal: ok"
+
+# ---- the display steps back --------------------------------------------
+# What is written over the pool goes fainter while a mouth is open behind it, or
+# its lane lies there, and comes back. `at_` is where on the screen the hunter
+# swims, `ang` where it looks. How bright are the ladder, the foot (by the sign of
+# what you may grow) and the sign that says whether you may dash?
+define shown_of(g, at_x, at_y, ang, state, frames) as:
+    draw_now of g
+    g.hunters is []
+    local h is hunter_at of [g, SNAPPER, 0.0, 0.0, ang, state]
+    h.px is wrap_coord of [g.me.px + (at_x - (screen_x of g.me.px)) / _cam.k, WORLD_W]
+    h.py is wrap_coord of [g.me.py + (at_y - (screen_y of g.me.py)) / _cam.k, WORLD_H]
+    for i in range of frames:
+        draw_record_begin of null
+        draw_hud of [g, i, "", "keys"]
+        assert of [_draw.fade == 1.0, "what is drawn after the display is as strong as ever"]
+    return [(drawn_at of "snap0")[0], (drawn_at of "icon_filter")[0], (drawn_at of "icon_dash")[0]]
+define drawn_at(name) as:
+    return [o.a[5] for o in (draw_ops of null) if o.op == "image" and o.a[0] == name]
+g is empty_pool of 0
+g.ate is [GREEN]
+for state in [PATROL, CHASE, TIRED, FLEE]:
+    for at_y in [24, 610]:
+        clear is shown_of of [g, 40 + 472 * (floor of (at_y / 610)), at_y, 0.0, state, 60]
+        assert of [clear == [255, 255, 255], f"a mouth that is shut hides nothing: the display stays ({clear}, state {state})"]
+behind is shown_of of [g, 40, 24, 0.0, WINDUP, 60]
+assert of [behind[0] < 130 and behind[0] > 90 and behind[1] == 255, f"the ladder steps back for an open mouth behind it, and the foot stays ({behind})"]
+for q in [[512, 610, 0.0], [512, 400, PI * 0.5]]:
+    behind is shown_of of [g, q[0], q[1], q[2], WINDUP, 60]
+    assert of [behind[0] == 255 and behind[1] < 130 and behind[1] > 90, f"and the foot for a mouth or a lane behind it ({behind}, {q})"]
+    # you need to know it most when you would have to look for it
+    assert of [behind[2] == 255, f"whether you may dash can be seen all the same ({behind})"]
+# and for the leviathan that comes through, but not for what is behind its head
+g is empty_pool of SWEEP_WATER
+g.ate is [GREEN]
+for q in [[-30.0, 0.0, 1], [30.0, 0.0, 0], [-30.0, -20.0, 0]]:
+    g.hunters is []
+    draw_now of g
+    # its lane lies along the foot of the window; so far along it is
+    g.sweep is {"n": 1, "px": wrap_coord of [g.me.px, WORLD_W], "py": wrap_coord of [g.me.py + (610 - 320) / _cam.k + q[1], WORLD_H], "ang": 0.0, "t": SWEEP_WARNING + 9, "along": q[0]}
+    for i in range of 60:
+        draw_record_begin of null
+        draw_hud of [g, i, "", "keys"]
+    foot is (drawn_at of "icon_filter")[0]
+    assert of [(foot < 130) == (q[2] == 1), f"the foot of the display while the leviathan is {q[0]} along and its lane {q[1]} aside: {foot}"]
+g is empty_pool of 0
+g.ate is [GREEN]
+shown_of of [g, 512, 610, 0.0, WINDUP, 60]
+first is shown_of of [g, 512, 200, 0.0, PATROL, 1]
+assert of [first[1] > 120 and first[1] < 230, f"it comes back softly ({first})"]
+clear is shown_of of [g, 512, 200, 0.0, PATROL, 60]
+assert of [clear[1] == 255, "and altogether"]
+print of "  the display steps back: ok"
+
+# ---- may you dash? -----------------------------------------------------
+# Not by a shade of grey: the sign is bright, or it is dim and a gauge under it
+# fills up.
+define dash_sign(g) as:
+    draw_record_begin of null
+    draw_hud of [g, 0, "", "keys"]
+    local signs is [o.a for o in (draw_ops of null) if o.op == "image" and o.a[0] == "icon_dash"]
+    local sign is signs[0]
+    local under is [o.a for o in (draw_ops of null) if o.op == "rrect" and o.a[0] >= sign[1] - 2 and o.a[0] + o.a[2] <= sign[1] + sign[3] + 2 and o.a[1] > sign[2] + sign[4] / 2]
+    return [sign[5], under]
+g is empty_pool of 0
+ready is dash_sign of g
+assert of [ready[0] == 255 and (len of ready[1]) == 0, f"you may: it is bright, and that is all ({ready})"]
+filled is -1
+unobserved:
+    for wait in range of [dash_rest of g.me, 0, -4]:
+        g.me.dash_wait is wait
+        q is dash_sign of g
+        assert of [q[0] < 120 and (len of q[1]) >= 2, f"you may not yet: it is dim, with a gauge under it ({q})"]
+        now is 0
+        if (len of q[1]) == 3:
+            now is q[1][2][2]
+        assert of [now >= filled and now < q[1][1][2], f"and that fills, but is not full ({now} after {filled} of {q[1][1][2]} pixels)"]
+        filled is now
+assert of [filled > 15, f"nearly full just before you may ({filled} pixels)"]
+print of "  may you dash: ok"
+
+# ---- the ladder without its colours ------------------------------------
+# What hunts you now is underlined, and what is food now is smaller.
+for water in range of WATERS:
+    g is empty_pool of (water)
+    draw_record_begin of null
+    draw_hud of [g, 0, "", "keys"]
+    ops is draw_ops of null
+    marks is [o.a[0] + o.a[2] / 2 for o in ops if o.op == "rrect" and o.a[4] == 1 and o.a[6] == INK_AMBER[1]]
+    now is [q[0] for q in (ladder_row of g) if q[1] == water]
+    assert of [(len of marks) == (len of now), f"water {water + 1}: every kind that hunts you is underlined ({len of marks} of {len of now})"]
+    for kind in now:
+        name is "levi1"
+        if kind != LEVIATHAN:
+            name is f"{FAMILY[kind]}0"
+        pic is (drawn of name)[0]
+        assert of [(min of [abs of (m - pic[0]) for m in marks]) < 2, f"water {water + 1}: the line is under {KIND_NAMES[kind]}"]
+    if water > 0:
+        for q in (ladder_row of g):
+            if q[1] == water - 1:
+                food is (drawn of f"fry_{FAMILY[q[0]]}")[0]
+                full is 24.0 / HUNT_BAKED * _sprites[f"fry_{FAMILY[q[0]]}"].w / 2
+                assert of [food[2] < 0.8 * full, f"water {water + 1}: {KIND_NAMES[q[0]]} is food, and smaller ({food[2]} of {full} pixels)"]
+print of "  the ladder without its colours: ok"
+
+# ---- the giant below ---------------------------------------------------
+# Far down in the first waters: a creature, so its head fits into the window with
+# room to spare, whatever the window. The larger you are, the smaller it looks.
+for size in [[1024, 640], [1366, 768], [480, 720], [2560, 1440], [1400, 300], [300, 1400]]:
+    cam_resize of [size[0], size[1]]
+    last is 99.0
+    for water in range of 3:
+        g is empty_pool of (water)
+        g.tick is g.entered + BELOW_FIRST + (floor of (0.42 * BELOW_LASTS))
+        draw_now of g
+        head is drawn of "deep_levi"
+        assert of [(len of head) == 1, f"water {water + 1}: it passes ({head})"]
+        wide is (max of [head[0][2], head[0][3]]) / _cam.k
+        assert of [head[0][2] < 0.85 * (max of size) and wide < 0.75 * last, f"water {water + 1} at {size}: its head is {head[0][2]} pixels wide, {wide} units after {last}"]
+        last is wide
+cam_resize of [1024, 640]
+# It is the cell that won the last pool, and wherever you see it, it wears her parts:
+# dim while it is far below, and larger where they had grown double.
+WORN_PICS is ["part_filter", "me_fins", "part_jaw", "part_jet", "part_spikes", "part_coil", "part_poison", "part_hide"]
+define worn_in(place, champion) as:
+    local g is empty_pool of 0
+    if place == "below":
+        g.tick is g.entered + BELOW_FIRST + (floor of (0.42 * BELOW_LASTS))
+    elif place == "crossing":
+        g is empty_pool of SWEEP_WATER
+        new_sweep of g
+        g.sweep.t is SWEEP_WARNING + 20
+        g.sweep.along is 0.0
+    else:
+        g is empty_pool of BOSS_WATER
+        hunter_at of [g, LEVIATHAN, 5.0, 0.0, PI, CHASE]
+    g.champion is champion
+    draw_now of g
+    local pics is [o for o in (draw_ops of null) if o.op == "image"]
+    local head is [o for o in pics if (starts_with of [o.a[0], "levi"]) or o.a[0] == "deep_levi"]
+    head is [o for o in head if not (contains of [o.a[0], "arm"]) and not (contains of [o.a[0], "link"])]
+    assert of [(len of head) == 1, f"{place}: it is there ({[o.a[0] for o in head]})"]
+    return [head[0].a, [[o.a for o in pics if starts_with of [o.a[0], name]] for name in WORN_PICS]]
+for place in ["below", "crossing", "deep"]:
+    q is worn_in of [place, null]
+    assert of [(sum of [len of p for p in q[1]]) == 0, f"{place}: it wears nothing when nobody has won yet"]
+    q is worn_in of [place, [1 for i in range of PARTS]]
+    double is worn_in of [place, [2 for i in range of PARTS]]
+    for i in range of PARTS:
+        assert of [(len of q[1][i]) == 1, f"{place}: it wears the {PART_NAMES[i]} ({len of q[1][i]} times)"]
+        p is q[1][i][0]
+        # images are given by their corner
+        aside is max of [abs of (p[1] + p[3] / 2 - q[0][1] - q[0][3] / 2), abs of (p[2] + p[4] / 2 - q[0][2] - q[0][4] / 2)]
+        assert of [aside <= 1.5, f"{place}: the {PART_NAMES[i]} is where its head is ({aside} pixels off)"]
+        if place == "below":
+            assert of [p[5] < 0.5 * q[0][5] and p[5] > 0.2 * q[0][5], f"{place}: and dim ({p[5]} of {q[0][5]})"]
+        else:
+            assert of [p[5] == 255, f"{place}: and bright ({p[5]})"]
+        assert of [double[1][i][0][3] > 1.2 * p[3], f"{place}: larger where it had grown double ({double[1][i][0][3]}, {p[3]})"]
+print of "  the giant below, and who it is: ok"
+
+# ---- food beyond the edge ----------------------------------------------
+# With a bar that the next bite empties, and nothing green in sight, a glow at the
+# edge shows where there is some.
+define green_glows(g) as:
+    draw_now of g
+    draw_record_begin of null
+    draw_edges of g
+    return drawn of "glow_green"
+g is empty_pool of 1
+g.me.bar is 20.0
+plant_at of [g, 0, 22.0, 3.0]
+glow is green_glows of g
+assert of [(len of glow) == 1 and glow[0][0] > 1000 and glow[0][1] > 320, f"it is at the edge, on the side where the food is ({glow})"]
+plant_at of [g, 1, 5.0, 0.0]
+assert of [(len of (green_glows of g)) == 0, "with green in sight there is none"]
+g.plants[1].active is 0
+g.me.bar is 60.0
+assert of [(len of (green_glows of g)) == 0, "nor while a bite can be borne"]
+print of "  food beyond the edge: ok"
+
+# ---- behind the cards --------------------------------------------------
+# There is water, and nothing that swims in it.
+g is new_game of 4
+unobserved:
+    for i in range of 600:
+        game_tick of g
+view_reset of g
+draw_record_begin of null
+view_draw of [g, true]
+others is [o.a[0] for o in (draw_ops of null) if o.op != "blend_mode" and not ((starts_with of [f"{o.a[0]}", "pool"]) or (starts_with of [f"{o.a[0]}", "web"]) or (starts_with of [f"{o.a[0]}", "dust"]))]
+assert of [(len of others) == 0 and (len of (draw_ops of null)) >= (len of LAYERS), f"the water alone ({others})"]
+view_draw of g
+assert of [(len of (drawn of "me_body")) == 1, "and everything else when it is asked for"]
+print of "  behind the cards: ok"
+
+# ---- what a mind wants and fears ---------------------------------------
+# Green streaks reach out to what draws it, red dots go to where a hunter is or its
+# lane lies, and there are none where there is nothing to fear.
+wise is mind_of_line of (new_line of ((load_minds of null)[-1].w))
+define wishes_in(g) as:
+    for i in range of 60:
+        mind_pilot of [g, g.me, wise]
+        g.tick is g.tick + 1
+        draw_record_begin of null
+        draw_wishes of [g.me, wise]
+    return {"wish": drawn of "wish", "fear": drawn of "fear"}
+define way_off(pics, ang) as:
+    # how far the strongest of them points away from there
+    local best is null
+    for q in pics:
+        if best == null:
+            best is q
+        if q[2] > best[2]:
+            best is q
+    return abs of (turn_of of ((atan2 of [best[1] - (screen_y of g.me.py), best[0] - (screen_x of g.me.px)]) - ang))
+for turn in [0.0, 1.6, 3.1, -1.6]:
+    g is empty_pool of 2
+    plant_at of [g, BLOOMS * BLOOM_PLANTS, 4.0 * (cos of turn), 4.0 * (sin of turn)]
+    q is wishes_in of g
+    assert of [(len of q.wish) > 0 and (len of q.fear) == 0 and (way_off of [q.wish, turn]) < 0.6, f"food at {turn}: {len of q.wish} streaks, {len of q.fear} dots"]
+    g is empty_pool of 2
+    h is hunter_at of [g, SHARK, 4.0 * (cos of turn), 4.0 * (sin of turn), turn, CHASE]
+    h.prey is g.me
+    q is wishes_in of g
+    assert of [(len of q.fear) > 0 and (way_off of [q.fear, turn]) < 0.8, f"a shark at {turn}: {len of q.fear} dots, the most {way_off of [q.fear, turn]} rad from it"]
+print of "  what a mind wants and fears: ok"
+
+# ---- the water goes on for ever ----------------------------------------
+# The pool is wrapped, and the water behind it is not: it slides by as fast as you
+# swim, also where the world begins anew. When you divide, everything shrinks towards
+# the middle of the window, the water too. So what lies in the middle of the window
+# in one picture is almost there in the next, in every layer.
+define water_mid() as:
+    local out is []
+    local at is 0
+    for o in (draw_ops of null):
+        if o.op == "image":
+            local size is o.a[3]
+            if at < (len of LAYERS) and (starts_with of [LAYERS[at].pic, char_at of [o.a[0], 0]]) and o.a[1] <= 0 and o.a[2] <= 0:
+                # the first piece of the next layer: how far into it the middle is
+                append of [out, [(_cam.w * 0.5 - o.a[1]) / size, (_cam.h * 0.5 - o.a[2]) / size, size]]
+                at is at + 1
+    return out
+define apart(a, b) as:
+    # on a picture that goes on over its edges, in shares of it
+    return abs of (a - b - (floor of (a - b + 0.5)))
+for way in [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [0.8, 0.6]]:
+    g is empty_pool of 1
+    g.me.px is WORLD_W - 0.5
+    g.me.py is WORLD_H - 0.5
+    if way[0] < 0.0 or way[1] < 0.0:
+        g.me.px is 0.5
+        g.me.py is 0.5
+    g.me.vx is way[0] * 9.0
+    g.me.vy is way[1] * 9.0
+    view_reset of g
+    before is null
+    slid is 0.0
+    crossed is 0
+    for i in range of 90:
+        was is [_cam.x, _cam.y]
+        g.me.px is wrap_coord of [g.me.px + g.me.vx * TICK, WORLD_W]
+        g.me.py is wrap_coord of [g.me.py + g.me.vy * TICK, WORLD_H]
+        cam_follow of [g.me, 0.0, 0.0]
+        if (abs of (_cam.x - was[0])) > 32.0 or (abs of (_cam.y - was[1])) > 24.0:
+            crossed is crossed + 1
+        draw_record_begin of null
+        draw_light of [i, 1]
+        now is water_mid of null
+        assert of [(len of now) == (len of LAYERS), "every layer is found in the picture"]
+        if before != null:
+            for q in range of (len of now):
+                far is (max of [apart of [now[q][0], before[q][0]], apart of [now[q][1], before[q][1]]]) * now[q][2]
+                assert of [far < 16.0, f"the water does not jump where the world begins anew ({LAYERS[q].pic} by {far} pixels, on the way {way})"]
+            slid is slid + (apart of [now[3][0], before[3][0]]) + (apart of [now[3][1], before[3][1]])
+        before is now
+    assert of [crossed >= 1 and slid > 0.5, f"she crossed the edge, and the dust slid by ({crossed}, {slid})"]
+g is empty_pool of 1
+view_reset of g
+draw_record_begin of null
+draw_light of [0, 1]
+still is water_mid of null
+_cam.zoom is 2.0
+cam_place of null
+draw_record_begin of null
+draw_light of [0, 1]
+close is water_mid of null
+for q in range of (len of still):
+    assert of [close[q][2] > still[q][2] * 1.9, "seen from close by, the water is large too"]
+    far is (max of [apart of [close[q][0], still[q][0]], apart of [close[q][1], still[q][1]]]) * still[q][2]
+    assert of [far < 3.0, f"and what lies in the middle stays there ({LAYERS[q].pic} by {far} pixels)"]
+_cam.zoom is 1.0
+cam_place of null
+print of "  the water goes on for ever: ok"
+
+# ---- nothing changes at a stroke ---------------------------------------
+# When one piece of meat is eaten the others stay what they are, though they move
+# up in the list.
+g is empty_pool of 1
+spill_meat of [g, g.me.px + 4.0, g.me.py, 7, MEAT_WORTH, SNAPPER]
+for m in g.meat:
+    m.age is 40
+define meat_drawn() as:
+    local out is []
+    for o in (draw_ops of null):
+        if o.op == "image" and (starts_with of [o.a[0], "meat"]):
+            append of [out, f"{o.a[0]} turned by {o.a[6]}"]
+    return out
+draw_now of g
+before is meat_drawn of null
+assert of [(len of before) == 7, f"seven pieces ({len of before})"]
+kinds is {}
+for q in before:
+    dict_set of [kinds, q[0:5], 1]
+assert of [(len of (keys of kinds)) == 2, "they do not all look the same"]
+list_remove_at of [g.meat, 0]
+draw_now of g
+after is meat_drawn of null
+for i in range of (len of after):
+    assert of [after[i] == before[i + 1], f"a piece of meat stays what it is when another is eaten ({before[i + 1]}, then {after[i]})"]
+# Whoever lies in wait turns to its prey before your eyes, and not from one picture to
+# the next.
+for kind in [ANGLER, JELLY]:
+    g is empty_pool of 1
+    h is hunter_at of [g, kind, 2.4, 0.0, 0.0, PATROL]
+    g.shown is 1
+    g.calm is 0
+    g.me.safe is 9
+    # it looks the other way, and rests for a few pictures more
+    h.rest is 5
+    view_reset of g
+    most is 0.0
+    was is null
+    for i in range of 60:
+        g.me.safe is 9
+        game_tick of g
+        if i == 2:
+            assert of [(is_open of h) == 0 and (abs of (turn_of of (was - PI))) > 3.0, f"{KIND_NAMES[kind]}: at first it rests and looks away"]
+        view_tick of g
+        draw_now of g
+        for o in (draw_ops of null):
+            if o.op == "image" and (starts_with of [o.a[0], FAMILY[kind]]) and (index_of of [o.a[0], "tail"]) < 0:
+                now is o.a[6] / DEGREES
+                if was != null:
+                    most is max of [most, abs of (turn_of of (now - was))]
+                was is now
+    assert of [(is_open of h) == 1 or h.lunges > 0, f"{KIND_NAMES[kind]}: it opened its mouth"]
+    assert of [(abs of (turn_of of (was - h.ang))) < 0.1, f"{KIND_NAMES[kind]}: and is drawn as it lies"]
+    assert of [most < 0.4, f"{KIND_NAMES[kind]}: it does not snap round ({most} in one picture)"]
+print of "  nothing changes at a stroke: ok"
+
+# ---- less light for a slow machine -------------------------------------
+# The water gives up one layer of light after the other, each softly, and never
+# the near dust, by which you see that you move. Another window begins anew.
+define paint_of(g) as:
+    draw_now of g
+    return (gfx_cost of [[[o.op, o.a] for o in (draw_ops of null)], _cam.w, _cam.h]).screens
+# of every layer with this picture, however many pieces of it the window needs
+define light_there(name) as:
+    local layers is {}
+    for o in (draw_ops of null):
+        if o.op == "image" and o.a[0] == name:
+            dict_set of [layers, f"{o.a[3]}", o.a[5]]
+    local bright is 0
+    for size in (keys of layers):
+        bright is bright + layers[size]
+    return bright
+g is empty_pool of [0, 0, 5]
+all_of_it is paint_of of g
+had is all_of_it
+for name in ["web", "dust0", "web"]:
+    light_less of null
+    bright is light_there of name
+    for i in range of 60:
+        paint is paint_of of g
+        now is light_there of name
+        assert of [now <= bright, f"{name} only gets darker ({bright}, {now})"]
+        assert of [bright - now <= 60, f"{name} does not go at once ({bright}, {now})"]
+        bright is now
+    assert of [had - paint > 0.9 and had - paint < 1.4, f"one layer of {name} less to paint ({had}, then {paint} windows)"]
+    had is paint
+light_less of null
+for i in range of 60:
+    paint is paint_of of g
+assert of [paint == had and (light_there of "dust1") > 0, "the near dust stays, however slow the machine"]
+cam_resize of [1024, 640]
+assert of [(paint_of of g) == had, "the same window: nothing new to find out"]
+cam_resize of [800, 600]
+cam_resize of [1024, 640]
+for i in range of 60:
+    paint is paint_of of g
+assert of [(abs of (paint - all_of_it)) < 0.3, f"another window has all its light again ({all_of_it}, {paint})"]
+# A ring of light is painted with all that lies inside it, so it is over when its line
+# has left the window, and not only when it has faded.
+define ring_of(size) as:
+    local g is empty_pool of 1
+    local there is []
+    clear_particles of null
+    spawn_ring of ["ring", g.me.px, g.me.py, 60, size]
+    for i in range of 59:
+        update_particles of null
+        draw_now of g
+        draw_record_begin of null
+        draw_particles of null
+        draw_record_end of null
+        append of [there, len of (drawn of "ring")]
+    clear_particles of null
+    return there
+small is ring_of of 10.0
+wide is ring_of of 40.0
+assert of [(sum of small) == 59, f"a ring inside the window is there until it has faded ({small})"]
+assert of [(sum of wide[0:12]) == 12 and (sum of wide[20:]) == 0, f"a wider one until its line is outside ({wide})"]
+
+print of f"  less light for a slow machine ({(round of (all_of_it * 10)) / 10} windows of paint, at least {(round of (had * 10)) / 10}): ok"
+
+# ---- nobody looking changes nothing ------------------------------------
+# The same pool twice: once as the program runs it, with the camera, the
+# particles, the story and a picture every tick, and once with the rules alone.
+define mark(g) as:
+    local line is f"{g.tick} {g.water} {g.me.px} {g.me.py} {g.me.bar} {g.calm} {len of g.meat}"
+    for h in g.hunters:
+        line is line + f" {h.px} {h.ang} {h.state}"
+    for k in g.kin:
+        line is line + f" {k.px} {k.bar}"
+    return line
+app is new_app of [72, blank_record of null, load_minds of null]
+app_resize of [1024, 640]
+app.pick is len of app.young
+app_start of [app, "brain"]
+marks is []
+unobserved:
+    for i in range of 5000:
+        # (it holds its breath after a bite, and goes slower at times)
+        tick is app.game.tick
+        app_tick of app
+        held is app.game.tick == tick
+        app.events is []
+        if not held:
+            # nobody is told anything while a brain swims, so ask for it
+            guide_tick of [app.guide, app.game]
+        if i % 7 == 0:
+            draw_record_begin of null
+            app_draw of app
+            draw_way_out of [app.game, app.guide]
+            draw_help of [app.game, app.guide.now, guide_says of [app.guide, "keys"], INK]
+        if not held and app.game.over == 0:
+            append of [marks, mark of app.game]
+g is new_game of [app.game.seed, 0]
+line is bred_line of ((load_minds of null)[-1].w)
+mind is mind_of_line of line
+minds is {}
+soon is 0
+same is 0
+unobserved:
+    for i in range of (len of marks):
+        mind_pilot of [g, g.me, mind]
+        fly_daughters of [g, line, minds]
+        game_tick of g
+        if (mark of g) != marks[i]:
+            break
+        same is same + 1
+        for e in g.events:
+            if e.what == "divided":
+                soon is PART_AFTER
+        if soon > 0:
+            soon is soon - 1
+            if soon == 0:
+                choose_part of (g)
+assert of [same == (len of marks) and same > 2000, f"a watched run is the run itself ({same} of {len of marks} ticks alike)"]
+assert of [g.water > 0, "and it went on through a division"]
+print of f"  {same} ticks watched and unwatched, in {g.water + 1} waters: ok"
+
+print of "All picture tests passed"

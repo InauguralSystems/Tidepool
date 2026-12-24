@@ -1,0 +1,52 @@
+# lint: allow-file E003 -- fragment: src/all.eigs, gfx_layout and gfx_cost are loaded first by the test that uses this
+# lint: allow-file W001 -- read by the tests
+# One frame, looked at without a window: is its text inside the window and free of
+# other text, with one space between two sentences, are its buttons clear of each
+# other, and does it cost no more than docs/DESIGN.md promises (section 10,
+# promise 13)? looked_well of null says so for all the frames that were looked at.
+
+MOST_CALLS is 250
+# how often a frame may paint the whole window over: what a small graphics chip
+# feels, where a processor feels the calls
+MOST_PAINT is 10.0
+seen is {"frames": 0, "problems": [], "calls": 0, "at": "", "paint": 0.0, "paint_at": ""}
+
+define look(app, name, size) as:
+    draw_record_begin of null
+    app_draw of app
+    draw_record_end of null
+    local shown is f"{name} at {size[0]}x{size[1]}"
+    local ops is [[o.op, o.a] for o in (draw_ops of null)]
+    seen.frames is seen.frames + 1
+    for p in (gfx_layout_problems of [ops, size[0], size[1]]):
+        append of [seen.problems, f"{shown}: {p}"]
+    for o in ops:
+        if o[0] == "text":
+            for end in [".  ", "!  ", "?  "]:
+                if contains of [o[1][2], end]:
+                    append of [seen.problems, f"{shown}: a gap too wide in '{o[1][2]}'"]
+    local cost is gfx_cost of [ops, size[0], size[1]]
+    if cost.calls > seen.calls:
+        seen.calls is cost.calls
+        seen.at is shown
+    if cost.screens > seen.paint:
+        seen.paint is cost.screens
+        seen.paint_at is shown
+    local hot is _ui.hot
+    for i in range of (len of hot):
+        local a is hot[i]
+        if a.x < 0 or a.y < 0 or a.x + a.w > size[0] or a.y + a.h > size[1]:
+            append of [seen.problems, f"{shown}: button {a.id} leaves the window"]
+        for j in range of i:
+            local b is hot[j]
+            if a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h:
+                append of [seen.problems, f"{shown}: buttons {a.id} and {b.id} overlap"]
+
+define looked_well() as:
+    for i in range of (min of [40, len of seen.problems]):
+        print of f"  {seen.problems[i]}"
+    assert of [(len of seen.problems) == 0, f"{len of seen.problems} problems in {seen.frames} frames"]
+    assert of [seen.calls <= MOST_CALLS, f"{seen.at} needs {seen.calls} draw calls"]
+    assert of [seen.paint <= MOST_PAINT, f"{seen.paint_at} paints the window {seen.paint} times over"]
+    assert of [_draw.cut == 0, f"{_draw.cut} pictures were larger than the runtime paints, and are cut"]
+    print of f"  {seen.frames} frames: no text cut or covered; at most {seen.calls} draw calls ({seen.at}) and {(round of (seen.paint * 10)) / 10} windows of paint ({seen.paint_at})"

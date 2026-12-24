@@ -1,0 +1,242 @@
+# lint: allow-file E003 -- fragment: constants, draw and sprites are loaded first by the entry point
+# ============================================================
+# Tidepool: camera, water and particles
+# ============================================================
+# Decoration: it reads the pool and never changes it, and it throws its own
+# dice, so a watched run and an unwatched run are the same run.
+
+# Every window shows the same amount of water: a bigger window shows a bigger
+# picture. 1024 x 640 is 40 pixels a unit. Only a very long or a very tall one
+# shows less, so that nobody sees farther than the rules think (UNSEEN_X, _Y).
+VIEW_AREA is 409.6
+
+# way_x, way_y: how far the camera has gone in all. The pool is wrapped and begins
+# anew at its edges, the water behind it does not.
+_cam is {"x": 0.0, "y": 0.0, "way_x": 0.0, "way_y": 0.0, "w": 1024, "h": 640, "base": 40.0, "k": 40.0, "zoom": 1.0, "lean_x": 0.0, "lean_y": 0.0, "shake": 0.0, "sx": 512.0, "sy": 320.0, "with": 0}
+
+define cam_resize(w, h) as:
+    if w != _cam.w or h != _cam.h:
+        _light.less is 0
+    _cam.w is w
+    _cam.h is h
+    _cam.base is max of [sqrt of (w * h / VIEW_AREA), w / VIEW_W, h / VIEW_H]
+    cam_place of null
+
+define cam_place() as:
+    _cam.k is _cam.base * _cam.zoom
+    _cam.sx is _cam.w * 0.5
+    _cam.sy is _cam.h * 0.5
+
+# Put the camera on a point at once: a new pool, or a new body.
+define cam_jump(x, y) as:
+    x is wrap_coord of [x, WORLD_W]
+    y is wrap_coord of [y, WORLD_H]
+    _cam.way_x is _cam.way_x + (torus_delta of [_cam.x, x, WORLD_W])
+    _cam.way_y is _cam.way_y + (torus_delta of [_cam.y, y, WORLD_H])
+    _cam.x is x
+    _cam.y is y
+
+# Glide after a swimmer, to a point a little ahead of where it is going, and
+# `aside` units to its left and `above` units higher. Once the camera is with it, it stays: never further
+# than LEAN away on either axis, however hard somebody dashes to and fro.
+define cam_follow(e, aside, above) as:
+    local x is wrap_coord of [e.px - aside, WORLD_W]
+    local y is wrap_coord of [e.py - above, WORLD_H]
+    local dx is torus_delta of [x, _cam.x, WORLD_W]
+    local dy is torus_delta of [y, _cam.y, WORLD_H]
+    dx is dx + (e.vx * 0.22 - dx) * 0.12
+    dy is dy + (e.vy * 0.22 - dy) * 0.12
+    if _cam.with == e.id:
+        dx is clamp of [dx, 0.0 - LEAN, LEAN]
+        dy is clamp of [dy, 0.0 - LEAN, LEAN]
+    elif (abs of dx) < LEAN and (abs of dy) < LEAN:
+        _cam.with is e.id
+    cam_jump of [x + dx, y + dy]
+
+define cam_shake(amount) as:
+    _cam.shake is min of [12.0, _cam.shake + amount]
+
+# Once a frame: ease the zoom back to 1 and let the shake die out.
+define cam_update(frame) as:
+    _cam.zoom is _cam.zoom + (1.0 - _cam.zoom) * 0.05
+    if _cam.zoom < 1.002 and _cam.zoom > 0.998:
+        _cam.zoom is 1.0
+    _cam.shake is _cam.shake * 0.86
+    if _cam.shake < 0.3:
+        _cam.shake is 0.0
+    cam_place of null
+    _cam.sx is _cam.sx + _cam.shake * (sin of (frame * 2.3))
+    _cam.sy is _cam.sy + _cam.shake * (cos of (frame * 1.9))
+
+define screen_x(wx) as:
+    local d is wx - _cam.x
+    if d > WORLD_W * 0.5:
+        d is d - WORLD_W
+    elif d < WORLD_W * -0.5:
+        d is d + WORLD_W
+    return _cam.sx + d * _cam.k
+
+define screen_y(wy) as:
+    local d is wy - _cam.y
+    if d > WORLD_H * 0.5:
+        d is d - WORLD_H
+    elif d < WORLD_H * -0.5:
+        d is d + WORLD_H
+    return _cam.sy + d * _cam.k
+
+define on_screen(x, y, margin) as:
+    if x < 0.0 - margin or x > _cam.w + margin or y < 0.0 - margin or y > _cam.h + margin:
+        return 0
+    return 1
+
+# ---- dice for decoration -----------------------------------------------
+_dice is {"s": 12345}
+define toss() as:
+    _dice.s is (_dice.s * 1103 + 12345) % 1000003
+    return _dice.s / 1000003.0
+
+# ---- water -------------------------------------------------------------
+# From the bottom up: the colour of this water (each has its own picture), then
+# whatever swims far below, then the light and the dust in the water between.
+define draw_pool(water) as:
+    # there is nothing under it to shine through
+    draw_blend_mode of "none"
+    # more than one, side by side, where one would be too wide for the runtime
+    local n is ceil of (_cam.w / IMAGE_MOST)
+    local wide is ceil of (_cam.w / n)
+    for i in range of n:
+        draw_image of [_sprites[f"pool{water}"].img, i * wide, 0, wide, _cam.h, 255, 0]
+    draw_blend_mode of "alpha"
+
+# Fill the window with a picture that goes on over its edges.
+define _tile(name, size, ox, oy, alpha) as:
+    local img is _sprites[name].img
+    size is min of [size, IMAGE_MOST]
+    local x0 is 0 - (floor of ((ox % size + size) % size))
+    local y is 0 - (floor of ((oy % size + size) % size))
+    loop while y < _cam.h:
+        local x is x0
+        loop while x < _cam.w:
+            draw_image of [img, x, y, size, size, alpha, 0]
+            x is x + size
+        y is y + size
+
+# Two webs of light that slide over each other, and dust at two depths: how you
+# see that you are moving. From the third water down the light is blue.
+#   pic, size   the picture, and how large it is at 40 pixels a unit
+#   along       how far it goes with the camera: 1 is as near as the cells
+#   x, y        how it drifts by itself, in pixels a picture
+#   bright      and how much of that is lost with every water
+# Each of them paints the whole window. The one that is missed least comes first.
+LAYERS is []
+define _layer(pic, size, along, x, y, bright, lost) as:
+    append of [LAYERS, {"pic": pic, "size": size, "along": along, "x": x, "y": y, "bright": bright, "lost": lost}]
+_layer of ["web", 1450, 0.35, 0.22, -0.12, 60, 3]
+_layer of ["dust0", 760, 0.50, 0.10, 0.05, 210, 0]
+_layer of ["web", 960, 0.62, -0.30, 0.18, 105, 5]
+_layer of ["dust1", 560, 0.92, -0.15, 0.07, 235, 0]
+
+# A machine that cannot paint all of it in time goes without the first `less` of
+# them (tidepool.eigs finds out). They fade within a second, and come back when
+# the window gets another size.
+LAYER_FADES is 1.0 / 60
+_light is {"less": 0, "shown": [1.0 for i in range of (len of LAYERS)]}
+define light_less() as:
+    # the nearest dust stays
+    _light.less is min of [_light.less + 1, (len of LAYERS) - 1]
+
+define draw_light(frame, water) as:
+    local cx is _cam.way_x * _cam.base
+    local cy is _cam.way_y * _cam.base
+    local size is _cam.base / 40.0 * _cam.zoom
+    local mid_x is _cam.w * 0.5
+    local mid_y is _cam.h * 0.5
+    draw_blend_mode of "add"
+    for i in range of (len of LAYERS):
+        if i < _light.less:
+            _light.shown[i] is max of [0.0, _light.shown[i] - LAYER_FADES]
+        else:
+            _light.shown[i] is min of [1.0, _light.shown[i] + LAYER_FADES]
+        local bright is round of ((LAYERS[i].bright - LAYERS[i].lost * water) * _light.shown[i])
+        if bright > 0:
+            local l is LAYERS[i]
+            local pic is l.pic
+            if pic == "web" and water > 1:
+                pic is "web_deep"
+            # what lies in the middle of the window stays there while it is zoomed
+            _tile of [pic, floor of (l.size * size), (cx * l.along + frame * l.x) * _cam.zoom - mid_x, (cy * l.along + frame * l.y) * _cam.zoom - mid_y, bright]
+    draw_blend_mode of "alpha"
+
+# ---- particles ---------------------------------------------------------
+# A fixed pool in buffers: when it is full, the oldest makes room, so a crowded
+# moment costs no more than this. Each is a picture that drifts, slows and fades.
+PARTICLES is 64
+_ps is {"next": 0, "x": buffer of PARTICLES, "y": buffer of PARTICLES, "vx": buffer of PARTICLES, "vy": buffer of PARTICLES, "life": buffer of PARTICLES, "span": buffer of PARTICLES, "size": buffer of PARTICLES, "pic": ["" for i in range of PARTICLES]}
+
+# size is the radius in units; pic a sprite; glows are drawn as light
+define spawn_particle(pic, x, y, vx, vy, life, size) as:
+    local i is _ps.next
+    _ps.next is (i + 1) % PARTICLES
+    _ps.x[i] is x
+    _ps.y[i] is y
+    _ps.vx[i] is vx
+    _ps.vy[i] is vy
+    _ps.life[i] is life
+    _ps.span[i] is life
+    _ps.size[i] is size
+    _ps.pic[i] is pic
+
+define spawn_burst(pic, x, y, count, speed, life, size) as:
+    for i in range of count:
+        local a is (toss of null) * TAU
+        local v is speed * (0.35 + 0.65 * (toss of null))
+        spawn_particle of [pic, x, y, (cos of a) * v, (sin of a) * v, floor of (life * (0.6 + 0.4 * (toss of null))), size * (0.6 + 0.6 * (toss of null))]
+
+# a ring that spreads to `size` units and fades on the way
+define spawn_ring(pic, x, y, life, size) as:
+    spawn_particle of [pic, x, y, 0.0, 0.0, life, size]
+
+define clear_particles() as:
+    for i in range of PARTICLES:
+        _ps.life[i] is 0
+
+define update_particles() as:
+    local life is _ps.life
+    for i in range of PARTICLES:
+        if life[i] > 0:
+            life[i] is life[i] - 1
+            _ps.x[i] is _ps.x[i] + _ps.vx[i] * TICK
+            _ps.y[i] is _ps.y[i] + _ps.vy[i] * TICK
+            _ps.vx[i] is _ps.vx[i] * 0.95
+            _ps.vy[i] is _ps.vy[i] * 0.95
+
+# Light is drawn first and in one go, so the blend changes twice a frame.
+define draw_particles() as:
+    local life is _ps.life
+    local lit is []
+    for i in range of PARTICLES:
+        if life[i] > 0:
+            local x is screen_x of (wrap_coord of [_ps.x[i], WORLD_W])
+            local y is screen_y of (wrap_coord of [_ps.y[i], WORLD_H])
+            local t is life[i] / _ps.span[i]
+            local r is _ps.size[i] * _cam.k
+            if (on_screen of [x, y, r]) == 1:
+                if starts_with of [_ps.pic[i], "glow"]:
+                    append of [lit, [_ps.pic[i], x, y, r * (0.5 + 0.5 * t), 230 * t]]
+                elif starts_with of [_ps.pic[i], "ring"]:
+                    # its line is so far out, and all inside it is painted for
+                    # nothing: once the line has left the window, so has the ring
+                    local out is r * (1.0 - t * t)
+                    local dx is max of [x, _cam.w - x]
+                    local dy is max of [y, _cam.h - y]
+                    if out * out < 1.2 * (dx * dx + dy * dy):
+                        local wide is out * 48.0 / 20.0
+                        sprite_box of [_ps.pic[i], x, y, wide, wide, 0, floor of (240 * t)]
+                else:
+                    sprite_box of [_ps.pic[i], x, y, r * 2, r * 2, i, floor of (230 * t)]
+    if (len of lit) == 0:
+        return null
+    draw_blend_mode of "add"
+    for p in lit:
+        sprite_glow of [p[0], p[1], p[2], p[3], floor of p[4]]
+    draw_blend_mode of "alpha"

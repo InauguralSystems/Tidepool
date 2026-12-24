@@ -1,0 +1,18 @@
+0 lives
+0.0 0.0 plants
+0.0 0.0 prey
+0.0 0.0 meat
+0.0 0.0 soft tails
+0.0 0.0 hunters
+0.0 0.0 a hunter behind
+0.0 0.0 a lane there
+0.0 0.0 a lane there after a dash
+-0.8 0.0 kin
+0.0 0.0 the next bloom
+0.0 0.0 straight on
+0.0 0.0 drifting there
+1.0 0.0 home
+0.0 0.0 hunger
+0.0 0.0 a dash ready
+0.0 0.0 always
+0.0 0.0 dividing

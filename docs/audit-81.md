@@ -1,5 +1,8 @@
 # Tidepool modernization audit (#81)
 
+> Written before the redesign. The network, the creature editor and the `lib/ui` screens it
+> speaks of are gone; `docs/DESIGN.md`, section 11, says why.
+
 Audit date: 2026-10-29. Scope: EigenScript v0.48.0; no game code changed. Rankings are **language stress × user-visible effect** (1 is highest). `file upstream` means use the draft in `docs/audit-81-upstream.md`; existing upstream reports are linked rather than duplicated.
 
 ## Track 1 — training works and is gated

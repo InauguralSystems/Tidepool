@@ -44,6 +44,20 @@ jobs:
             echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           fi
 
+      # Before anything is tagged: a tag cannot be taken back. A release that already
+      # has its tag is built from that, whatever this commit looks like.
+      - name: Is this commit ready?
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then exit 0; fi
+          bad=0
+          for has in "VERSION $(tr -d '[:space:]' < VERSION)" "eigs.json $(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' eigs.json)"; do
+            if [ "v${has#* }" != "$TAG" ]; then echo "::error::${has%% *} says ${has#* }, and the tag is $TAG"; bad=1; fi
+          done
+          left=$(find changes -name '*.md' 2>/dev/null || true)
+          if [ -n "$left" ]; then echo "::error::not in CHANGELOG.md yet:" $left; bad=1; fi
+          exit $bad
+
       - name: Create tag (dispatch only, idempotent)
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -81,8 +95,8 @@ jobs:
           fi
 
       # Deterministic source archive of the tracked tree (git archive respects
-      # .gitattributes; generated dirs like models/ and saves/ are gitignored
-      # and not tracked, so they're excluded automatically).
+      # .gitattributes; generated dirs like saves/ are gitignored and not tracked,
+      # so they're excluded automatically).
       - name: Build source archive
         run: |
           TAG="${{ needs.tag.outputs.tag }}"

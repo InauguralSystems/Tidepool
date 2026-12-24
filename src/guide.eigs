@@ -1,0 +1,645 @@
+# lint: allow-file E003 -- fragment: the rules and the view are loaded first by the entry point
+# ============================================================
+# Tidepool: what to tell a new player, and when
+# ============================================================
+# One sentence at a time, at the moment it is useful, and for as long as it takes
+# to read it. Only what cannot wait pushes another one aside; that one has not
+# been said then, and comes back. Once it has been read it stays for those who read
+# slowly, until something more urgent has to be said or its moment is over. A sentence
+# that asks you to do something is learned by doing it, and only by you. One that tells
+# you how things are is learned by having been read. What has been learned is kept
+# between runs.
+#
+# The one thing that has to be learned here is when to dash. The aim of an open mouth
+# follows you, and lets go of you when its lane turns white. So the first of them open
+# in slow motion, and the first lane that turns white at you stands still until you
+# dash.
+#
+# Time is counted in pictures here, not in ticks: the pool goes slower while you
+# meet your first lunge, and reading does not.
+
+# How much it presses. Only what presses more takes the place of another one.
+WAITS is 0          # until there has been a moment without a sentence
+SOFT is 1           # a tail is soft for a moment, or you starve
+NEW_KIND is 2       # a kind that you have not met opens its mouth, at anybody
+ANSWERS is 3        # you pressed a key
+AT_YOU is 4         # a mouth opens at you
+
+# The first in the list that applies and presses enough is said.
+#   how    in these words
+#            brief  when its moment is over it goes, read or not
+#            deed   it is learned by doing it
+#   reads  how often it is read in one run; without a deed it is learned then
+#   text   <Dash>, <dash> and <Divide> are how you do that with the hand you use, at
+#          the beginning of a sentence and within one
+#   short  what is said instead once you have read the text in this run, or when there
+#          is no time for more
+GUIDE is []
+_by_id is {}
+define _hint(id, press, how, reads, text, short is "") as:
+    local words is split of [how, " "]
+    local g is {"id": id, "press": press, "brief": list_contains of [words, "brief"], "deed": list_contains of [words, "deed"], "reads": reads, "kind": -1, "text": text, "short": short}
+    append of [GUIDE, g]
+    dict_set of [_by_id, id, g]
+    return g
+
+define _meet(kind, text) as:
+    local g is _hint of [KIND_NAMES[kind], NEW_KIND, "", 1, text]
+    g.kind is kind
+
+define _word(n) as:
+    return ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][floor of n]
+
+_hint of ["sweep", AT_YOU, "brief", 3, "The leviathan comes down this lane. Swim out of it!"]
+_hint of ["ring", AT_YOU, "brief deed", 6, "Out of the ring! The jelly stings all inside it.", "Out of the ring!"]
+_hint of ["lead", AT_YOU, "brief deed", 6, "Now! Dash back: <dash>!", "Dash back!"]
+_hint of ["lunge", AT_YOU, "brief deed", 6, "Now! Dash aside: <dash>!", "Dash!"]
+_hint of ["aim", AT_YOU, "brief deed", 6, "It follows you. Wait for white...", "Wait..."]
+_hint of ["boss", NEW_KIND, "deed", 3, "Dodge its lunges. When it tires, bite the glowing tail."]
+_hint of ["beside", NEW_KIND, "brief", 2, "The leviathan comes through. Stay out of its lane."]
+_meet of [SNAPPER, "A snapper aims, and then it lunges."]
+_meet of [LANCER, "A lancer aims ahead of its prey."]
+_meet of [ANGLER, "An angler strikes whoever comes near it."]
+_meet of [EEL, "An eel lunges twice in a row."]
+_meet of [JELLY, "A jelly stings all inside its ring."]
+_meet of [SHARK, f"A shark lunges up to {_word of HUNTER_SPECS[SHARK].lunges} times."]
+_hint of ["early", ANSWERS, "deed", 1000, "Not yet: fill three quarters of the bar, then divide."]
+_hint of ["deepest", ANSWERS, "deed", 1000, "This is the last water. Eat the leviathan!"]
+_hint of ["again", SOFT, "brief deed", 4, "Bite it again!"]
+_hint of ["tail", SOFT, "brief deed", 6, "It is tired. Bite its glowing tail!", "Bite its tail!"]
+_hint of ["away", SOFT, "brief", 3, "Follow the green light to the leviathan!"]
+_hint of ["meat", SOFT, "brief deed", 2, "Red bits are the best food."]
+_hint of ["starving", SOFT, "brief", 3, "You are starving, and an empty bar kills. Eat!"]
+_hint of ["last", WAITS, "brief", 2, "One more bite kills you. Eat!"]
+_hint of ["light", WAITS, "brief", 1, "The green light at the edge leads to food."]
+_hint of ["hurt", WAITS, "", 2, "The red line is what a bite takes."]
+_hint of ["gift", WAITS, "", 1, "Your daughter feeds you when your bar is under half."]
+_hint of ["goal", WAITS, "", 1, "Far below swims the leviathan. Grow, and eat it."]
+_hint of ["full", WAITS, "brief deed", 3, "You are full. <Divide> divides you, and your part grows double."]
+_hint of ["divide", WAITS, "brief deed", 3, "<Divide> divides you, and you grow a part."]
+_hint of ["swim", WAITS, "deed", 3, "Swim with WASD or the arrows, or hold the left mouse button. Eat the green."]
+_hint of ["graze", WAITS, "deed", 2, f"The small swimmers are worth {_word of (GRAZER_WORTH / PLANT_WORTH)} greens. <Dash> dashes after them."]
+_hint of ["cost", WAITS, "", 1, "Every dash costs some of your bar."]
+
+# How many pictures it takes to find a sentence, and to read a word of it: 240 words a
+# minute. For whoever reads slowly it stays, while it is in nobody's way.
+READ_BEGIN is 30
+READ_WORD is 15
+READ_SLOWLY is 24
+# the least silence before a sentence that can wait, and before one is said again
+GUIDE_REST is 60
+GUIDE_AGAIN is 600
+# what you have just done stays so long, in green
+DONE_LASTS is 45
+# so long after a bite, a gift, and a bar that has got too short, there is still
+# something to be said about it
+FRESH is 420
+# The first mouths that open at you do so in slow motion, until a dash has saved you
+# from one of them; so does the first of each kind that you see. And the pool goes
+# slower at a soft tail until you have had the time to read what that is.
+SLOW_TIMES is 3
+SLOW_SHOW is 180
+SLOW_TAIL is 120
+# So often the pool stands still when a lane turns white at you: until you dash, but
+# no longer than it takes to read twice what to do.
+HOLDS is {"lunge": 2, "lead": 1}
+# So many greens, red bits, dashes, and lunges from which a dash has saved you, teach
+# a sentence. A dash has saved you if you made it no sooner than so many ticks before
+# the lane turned white.
+ATE_GREEN is 5
+ATE_RED is 3
+DASHED is 3
+SAVED_TWICE is 2
+JUST_BEFORE is 10
+# from how far a mouth and a tail are spoken of, and up to where they stay so
+MOUTH_NEAR is 14.0
+TAIL_NEAR_YOU is 9.0
+STAYS_NEAR is 22.0
+# So far inside the picture is what lies in wait when it is spoken of, and so far outside
+# it the beaten leviathan, or the food that a light leads to; a tired hunter that has gone
+# as far is not spoken of any more.
+# A red bit that is nearer to you than this you have eaten before you have read of it.
+WELL_INSIDE is 3.0
+WELL_OUTSIDE is 3.0
+MEAT_AHEAD is 1.5
+# with less than this in the bar you starve, and what has no end lasts so long
+STARVING is 10.0
+ALWAYS is 1000000
+
+# now is the id of the sentence that is up, "" for none; slow is for how many
+# pictures from now on the pool goes slower, and hold for how many it stands still.
+define new_guide(learned) as:
+    local guide is {"learned": learned, "count": {}}
+    guide_begin of guide
+    return guide
+
+# A new run: nothing is being said, and everything may be said again.
+define guide_begin(guide) as:
+    guide.now is ""
+    # is it the short form, for how many pictures it has been up, and for how many
+    # it has to be
+    guide.short is false
+    guide.held is 0
+    guide.need is 0
+    # above nothing: you did it
+    guide.done is 0
+    guide.silent is GUIDE_REST
+    guide.slow is 0
+    guide.hold is 0
+    guide.time is 0
+    # how often each was read, whether that was the whole of it, when it may be said
+    # again, and which of all mouths was the last one when it was said
+    guide.read is {}
+    guide.whole is {}
+    guide.next is {}
+    guide.about is {}
+    guide.slowed is {}
+    guide.stood is {}
+    guide.stood_at is -1
+    # the last ones that were up, the newest first
+    guide.log is []
+    guide.asked is ""
+    guide.hand is "keys"
+    # the tick of your last dash, and the last crossing that was spoken of
+    guide.dashed is -1000
+    guide.crossing is -1
+    # whom you have bitten
+    guide.bitten is {}
+    guide.hurt is 0
+    guide.gift is 0
+    guide.low is 0
+    # 1 while the leviathan passes below (view.eigs), and while something is after you
+    guide.below is 0
+    guide.hunted is 0
+
+define _is_known(guide, id) as:
+    return list_contains of [guide.learned, id]
+
+define guide_learned(guide, id) as:
+    if not (_is_known of [guide, id]):
+        append of [guide.learned, id]
+        if guide.now == id:
+            guide.done is DONE_LASTS
+
+# You asked to divide and cannot: say why, as long as there is something to be done.
+define guide_asked(guide, game) as:
+    if game.over == 1:
+        return null
+    if game.water == WATERS - 1:
+        guide.asked is "deepest"
+    elif (may_divide of [game, game.me]) == 0:
+        guide.asked is "early"
+
+define _count(table, id, more) as:
+    local n is table[id]
+    if n == null:
+        n is 0
+    dict_set of [table, id, n + more]
+    return n + more
+
+# ---- the right moment --------------------------------------------------
+define _is_near(game, e, far) as:
+    return (torus_dist of [game.me.px, game.me.py, e.px, e.py]) < far
+
+# which sentence is about a mouth that opens at you
+define mouth_hint(h) as:
+    if h.spec.ring > 0.0:
+        return "ring"
+    if h.kind == LANCER:
+        return "lead"
+    return "lunge"
+
+define _opens_at_you(game, h) as:
+    return (is_open of h) == 1 and h.small == 0 and (_is_near of [game, h, MOUTH_NEAR])
+
+# For how many pictures does the pool go slower when this is said?
+define _slows_with(guide, id) as:
+    if id == "tail" and guide.read[id] == null:
+        local before is guide.slowed[id]
+        if before == null or before < SLOW_TIMES:
+            return SLOW_TAIL
+    return 0
+
+# For how many pictures will this last: a tail that is soft, an aim that follows you, a
+# lane or a ring that you can be bitten in?
+define _pictures_left(guide, id, h) as:
+    local ticks is h.spec.lunge - h.t
+    if h.state == TIRED:
+        ticks is h.spec.tired - h.t
+    elif id == "aim":
+        ticks is h.windup - h.lock - h.t
+    elif h.state == WINDUP:
+        ticks is h.windup - h.t + h.spec.lunge
+    local slow is max of [guide.slow, _slows_with of [guide, id]]
+    return guide.hold + ticks + 2 * (min of [ticks, slow / 3])
+
+# Is this hunter one that this sentence is about, now? Returns for how many pictures
+# it will be so, 0 for no. `up` is true when it is being said already.
+define _guide_hunter(guide, game, g, h, up) as:
+    local fits is false
+    if g.id == "boss":
+        if h.kind == LEVIATHAN and h.state <= TIRED and (_you_see of [game, h]) == 1:
+            return ALWAYS
+        return 0
+    if g.kind >= 0:
+        if h.kind != g.kind:
+            return 0
+        if h.state == WINDUP and (_you_see of [game, h, 1.0]) == 1:
+            return ALWAYS
+        # of what lies in wait you hear while it does, and nothing is after you
+        if h.state == PATROL and h.spec.lurks == 1 and guide.hunted == 0 and (_you_see of [game, h, WELL_INSIDE]) == 1:
+            return ALWAYS
+        return 0
+    if g.press == SOFT:
+        if h.state != TIRED or h.kind == LEVIATHAN:
+            return 0
+        if g.id == "again" and not (has_key of [guide.bitten, f"{h.id}"]):
+            return 0
+        # its tail, and not something beyond the edge
+        if up:
+            fits is (_you_see of [game, h, 0.0 - WELL_OUTSIDE]) == 1
+        else:
+            local tip is h.links[(len of h.links) - 1]
+            fits is (_is_near of [game, h, TAIL_NEAR_YOU]) and (_you_see of [game, {"px": tip[0], "py": tip[1]}, 0.5]) == 1
+    elif g.id == "aim":
+        if h.state == WINDUP and h.small == 0 and h.spec.ring == 0.0 and h.t <= h.windup - h.lock and h.prey != null:
+            fits is h.prey.id == game.me.id and not (_is_known of [guide, mouth_hint of h])
+    elif h.small == 0 and (mouth_hint of h) == g.id:
+        fits is (way_out_of of [game.me, h]) != null
+    if not fits:
+        return 0
+    return max of [1, _pictures_left of [guide, g.id, h]]
+
+# Is this the moment for it? Returns for how many pictures it will be, 0 for no.
+define _guide_applies(guide, game, g) as:
+    local id is g.id
+    if id == "sweep" or id == "beside" or g.press == ANSWERS or g.press == WAITS or id == "meat" or id == "away" or id == "starving":
+        if _guide_suits of [guide, game, id]:
+            return ALWAYS
+        return 0
+    local room is 0
+    for h in game.hunters:
+        room is max of [room, _guide_hunter of [guide, game, g, h, guide.now == id]]
+    return room
+
+# (those that are not about one hunter)
+define _guide_suits(guide, game, id) as:
+    local me is game.me
+    if id == "sweep":
+        return (in_crossing of game) == 1
+    if id == "beside":
+        # once in a crossing, and to nobody who has just swum out of its lane
+        if game.sweep == null or (in_crossing of game) == 1:
+            return false
+        return guide.now == id or (guide.crossing != game.sweeps and (sweep_place of [game.sweep, me.px, me.py])[0] > 0.0)
+    if id == "early" or id == "deepest":
+        return guide.asked == id
+    if id == "starving":
+        return me.active == 1 and me.bar < STARVING
+    if id == "last":
+        return guide.low > 0
+    if id == "light":
+        local food is food_needed of game
+        if food == null:
+            return false
+        if guide.now == id:
+            return (_you_see of [game, food]) == 0
+        return (_you_see of [game, food, 0.0 - WELL_OUTSIDE]) == 0
+    if id == "hurt":
+        return guide.hurt > 0
+    if id == "gift":
+        return guide.gift > 0
+    if id == "goal":
+        return guide.below == 1
+    if id == "full":
+        return me.full == 1 and (may_divide of [game, me]) == 1 and (growth_ahead of game) > 0
+    if id == "divide":
+        return me.full == 0 and (may_divide of [game, me]) == 1 and (growth_ahead of game) == 1
+    if id == "swim":
+        return game.water == 0
+    if id == "cost":
+        local n is guide.count["dash"]
+        return n != null and n >= DASHED
+    if id == "away":
+        for h in game.hunters:
+            if h.kind == LEVIATHAN and h.state == FLEE:
+                if guide.now == id:
+                    return (_you_see of [game, h]) == 0
+                return (_you_see of [game, h, 0.0 - WELL_OUTSIDE]) == 0
+        return false
+    if id == "meat":
+        # one that you can see, and will not have swallowed before this is read
+        for m in game.meat:
+            if m.kind != SCRAPS and (_you_see of [game, m, 0.5]) == 1 and (guide.now == id or not (_is_near of [game, m, MEAT_AHEAD])):
+                return true
+        return false
+    # graze
+    for q in game.grazers:
+        if q.active == 1 and q.kind == GRAZER and (_is_near of [game, q, 7.0]):
+            return true
+    return false
+
+# Has the moment for what is up gone by? 0 for no, 1 for yes, and 2 when you have done
+# what it says: you are out of a lane that is still there, have eaten, or have found the
+# beaten leviathan or the food that the light led to. What is said about one kind goes
+# when there is none left to be seen before it could be read (what lies in wait has a
+# place, and you may swim past it), or only such as are food now; when another opens its
+# mouth at you: you would take the one for the other; and when it has got tired and you
+# do not know yet what its tail is for.
+define _guide_is_over(guide, game, g) as:
+    if g.kind >= 0:
+        local seen is 0
+        if guide.held >= guide.need:
+            seen is 1
+        for h in game.hunters:
+            if h.kind != g.kind and (_opens_at_you of [game, h]):
+                return 1
+            if h.kind == g.kind and h.state != FLEE and ((_you_see of [game, h]) == 1 or (h.spec.lurks == 1 and (_is_near of [game, h, STAYS_NEAR]))):
+                seen is 1
+                if h.state == TIRED and not (_is_known of [guide, "tail"]) and (_guide_hunter of [guide, game, _by_id["tail"], h, false]) > 0:
+                    return 1
+        return 1 - seen
+    if not g.brief or (_guide_applies of [guide, game, g]) > 0:
+        return 0
+    local id is g.id
+    if id == "sweep" and game.sweep != null:
+        return 2
+    if id == "away" or (id == "starving" and game.me.active == 1):
+        return 2
+    if id == "last" and guide.low == -1:
+        return 2
+    if id == "light" and guide.low != -1:
+        return 2
+    if id == "ring" or id == "lead" or id == "lunge":
+        for h in game.hunters:
+            if (is_open of h) == 1 and h.hit == 0 and h.small == 0 and (mouth_hint of h) == id and (_is_near of [game, h, STAYS_NEAR]):
+                return 2
+    return 1
+
+# Which form of it can be read in so many pictures? 2 for the whole text, 1 for the
+# short one, 0 for neither. Whoever has read the whole one needs no more than the other.
+define _form(guide, g, room) as:
+    if room >= (reading_time of (in_your_hand of [g.text, guide.hand])) and (g.short == "" or guide.whole[g.id] == null):
+        return 2
+    if g.short != "" and room >= (reading_time of g.short):
+        return 1
+    return 0
+
+# May it be said now, as far as what was said before goes? About another mouth it may be
+# the same again at once: a pool that stands still without a word looks broken.
+define _guide_open(guide, game, g) as:
+    if g.press == ANSWERS:
+        return true
+    if g.id == guide.now or (_is_known of [guide, g.id]):
+        return false
+    local again is guide.next[g.id]
+    if again != null and guide.time < again and (g.press != AT_YOU or guide.about[g.id] == game.mouths):
+        return false
+    local n is guide.read[g.id]
+    return n == null or n < g.reads
+
+# Do you still need to be shown the way out of this: a lane, or a ring?
+define guide_helps(guide, id) as:
+    return not (_is_known of [guide, id])
+
+# ---- what you did, and what befell you ---------------------------------
+define _guide_listens(guide, game) as:
+    local me is game.me.id
+    for e in game.events:
+        local w is e.what
+        if w == "dash":
+            if e.n == me:
+                guide.dashed is game.tick
+                _count of [guide.count, "dash", 1]
+                if guide.now == "lunge" or guide.now == "lead":
+                    # that is what it says
+                    guide.done is DONE_LASTS
+                    guide.slow is 0
+        elif w == "missed":
+            if e.who == me:
+                if e.kind == JELLY:
+                    guide_learned of [guide, "ring"]
+                elif _a_dash_did_it of [guide, game, e.n]:
+                    if e.kind == LANCER:
+                        guide_learned of [guide, "lead"]
+                    if (_count of [guide.count, "saved", 1]) >= SAVED_TWICE:
+                        guide_learned of [guide, "lunge"]
+                        guide_learned of [guide, "aim"]
+        elif w == "tail_bitten":
+            if e.who == me:
+                dict_set of [guide.bitten, f"{e.n}", 1]
+                guide_learned of [guide, "tail"]
+                if e.kind == LEVIATHAN:
+                    guide_learned of [guide, "boss"]
+        elif w == "killed":
+            if e.who == me:
+                guide_learned of [guide, "again"]
+        elif w == "ate_grazer":
+            if e.n == me and e.kind == GRAZER:
+                guide_learned of [guide, "graze"]
+        elif w == "ate_meat":
+            if e.n == me:
+                if guide.now == "meat" and guide.done == 0:
+                    # that is what it says
+                    guide.done is DONE_LASTS
+                if (_count of [guide.count, "meat", 1]) >= ATE_RED:
+                    guide_learned of [guide, "meat"]
+        elif w == "ate_plant":
+            if e.n == me and (_count of [guide.count, "green", 1]) >= ATE_GREEN:
+                guide_learned of [guide, "swim"]
+        elif w == "bitten":
+            if e.n == me:
+                guide.hurt is FRESH
+        elif w == "gift":
+            guide.gift is FRESH
+        elif w == "divided":
+            guide_learned of [guide, "divide"]
+            if game.grows == 2:
+                guide_learned of [guide, "full"]
+            # half of it is hers now: that is no reason to be told that it is little
+            guide.low is 0
+        elif w == "windup":
+            for h in game.hunters:
+                if h.id == e.n:
+                    _guide_slows of [guide, game, h]
+        elif w == "became_kin":
+            # what befell the old cell is nothing to the new one
+            guide.hurt is 0
+            guide.low is 0
+            guide.slow is 0
+            guide.hold is 0
+            if guide.now != "":
+                _guide_ends of [guide, _by_id[guide.now], 0]
+
+# Did you dash as the lane of this hunter turned white, or after that?
+define _a_dash_did_it(guide, game, id) as:
+    for h in game.hunters:
+        if h.id == id:
+            return game.tick - guide.dashed <= h.lock + h.spec.lunge + JUST_BEFORE
+    return false
+
+# A mouth opens: do you get more time to look at it? At you: until the lunge is over.
+define _guide_slows(guide, game, h) as:
+    local kind is KIND_NAMES[h.kind]
+    if h.small == 1:
+        if (_you_see of [game, h]) == 1 and not (_is_known of [guide, kind]) and (_count of [guide.slowed, kind, 1]) == 1:
+            guide.slow is SLOW_SHOW
+    elif _opens_at_you of [game, h]:
+        local id is mouth_hint of h
+        if guide_helps of [guide, id] and (id != "lunge" or guide.count["saved"] == null):
+            if (_count of [guide.slowed, id, 1]) <= SLOW_TIMES:
+                guide.slow is SLOW_SHOW
+                if id != "ring":
+                    guide.slow is 3 * (h.windup + h.spec.lunge)
+
+# A lane has turned white, and you are in it: does the pool stand still, so that you
+# can read what to do? Only if you can do it.
+define _guide_holds(guide, game) as:
+    if (can_dash of game.me) == 0:
+        return null
+    for h in game.hunters:
+        local id is mouth_hint of h
+        if h.state == WINDUP and h.small == 0 and id != "ring" and h.openings != guide.stood_at and guide_helps of [guide, id]:
+            if (id != "lunge" or guide.count["saved"] == null) and (way_out_of of [game.me, h]) != null:
+                guide.stood_at is h.openings
+                if (_count of [guide.stood, id, 1]) <= HOLDS[id]:
+                    guide.hold is 2 * (reading_time of (guide_text of [id, guide.hand]))
+
+# ---- one tick ----------------------------------------------------------
+define _guide_says(guide, game, g, form) as:
+    if guide.now != "":
+        # it has been read, or it has not been said
+        _guide_ends of [guide, _by_id[guide.now], guide.held >= guide.need or guide.done > 0]
+    guide.now is g.id
+    dict_set of [guide.about, g.id, game.mouths]
+    guide.held is 0
+    guide.done is 0
+    guide.short is form == 1
+    guide.need is reading_time of (guide_says of [guide, guide.hand])
+    local last is [q for q in guide.log if q != g.id]
+    guide.log is [g.id]
+    if (len of last) > 0:
+        append of [guide.log, last[0]]
+    if guide.asked == g.id:
+        guide.asked is ""
+    if g.id == "sweep" or g.id == "beside":
+        guide.crossing is game.sweeps
+    local slow is _slows_with of [guide, g.id]
+    if slow > 0:
+        guide.slow is max of [guide.slow, slow]
+        _count of [guide.slowed, g.id, 1]
+
+# It goes. read is true when there was time to read it, or when it has been done.
+define _guide_ends(guide, g, read) as:
+    if read:
+        dict_set of [guide.next, g.id, guide.time + GUIDE_AGAIN]
+        if not guide.short:
+            dict_set of [guide.whole, g.id, 1]
+        if (_count of [guide.read, g.id, 1]) >= g.reads and not g.deed:
+            guide_learned of [guide, g.id]
+    guide.now is ""
+    guide.done is 0
+    guide.silent is 0
+
+# What becomes of the sentence that is up? Returns how much something else has to
+# press to take its place.
+define _guide_goes_on(guide, game, frames) as:
+    local g is _by_id[guide.now]
+    guide.held is guide.held + frames
+    if guide.done > 0:
+        guide.done is guide.done - frames
+        if guide.done <= 0:
+            _guide_ends of [guide, g, true]
+            return -1
+        return NEW_KIND
+    local over is _guide_is_over of [guide, game, g]
+    if over == 2:
+        guide.done is DONE_LASTS
+        return NEW_KIND
+    if guide.held < guide.need:
+        if over == 0:
+            return g.press
+        _guide_ends of [guide, g, false]
+        return -1
+    # Whoever reads quickly has read it, and from here on it counts as silence. The others
+    # still read: until they are done, only what presses more takes its place, and nothing
+    # at all while a mouth is open at you, for then the next word is about that.
+    local silent is guide.held - guide.need
+    local still is g.press
+    if g.press == AT_YOU:
+        still is ANSWERS
+    if over == 1 or guide.held >= (slow_reading_time of (guide_says of [guide, guide.hand])):
+        _guide_ends of [guide, g, true]
+        still is -1
+    guide.silent is silent
+    return still
+
+# Once a tick; `frames` is for how many pictures this tick will be seen.
+define guide_tick(guide, game, hand is "keys", frames is 1) as:
+    guide.hand is hand
+    guide.slow is max of [0, guide.slow - frames]
+    guide.time is guide.time + frames
+    guide.hurt is max of [0, guide.hurt - frames]
+    guide.gift is max of [0, guide.gift - frames]
+    # -1 while your bar is long enough
+    if game.me.bar > (next_bite of [game, game.me]):
+        guide.low is -1
+    elif guide.low == -1:
+        guide.low is FRESH
+    else:
+        guide.low is max of [0, guide.low - frames]
+    _guide_listens of [guide, game]
+    _guide_holds of [guide, game]
+    local presses is -1
+    if guide.now == "":
+        guide.silent is guide.silent + frames
+    else:
+        presses is _guide_goes_on of [guide, game, frames]
+    # While a mouth is open at you nothing is begun that is not about hunters; and as
+    # long as you have to learn what to do about it, nothing but that. What only explains
+    # something waits until nothing is after you: there would be no time for it.
+    guide.hunted is 0
+    for h in game.hunters:
+        if h.small == 0 and h.state >= STALK and h.state <= TIRED and (_is_near of [game, h, STAYS_NEAR]):
+            guide.hunted is 1
+        if _opens_at_you of [game, h]:
+            presses is max of [presses, SOFT]
+            if guide_helps of [guide, mouth_hint of h]:
+                presses is max of [presses, NEW_KIND]
+    for g in GUIDE:
+        if g.press > presses and (g.press > WAITS or guide.silent >= GUIDE_REST):
+            if (g.brief or g.deed or g.press > WAITS or guide.hunted == 0) and (_guide_open of [guide, game, g]):
+                local form is _form of [guide, g, _guide_applies of [guide, game, g]]
+                if form > 0:
+                    _guide_says of [guide, game, g, form]
+                    return null
+    # what nobody can hear just now is not answered later
+    guide.asked is ""
+
+# ---- the words ---------------------------------------------------------
+define reading_time(text) as:
+    return READ_BEGIN + READ_WORD * (len of (split of [text, " "]))
+define slow_reading_time(text) as:
+    return READ_BEGIN + READ_SLOWLY * (len of (split of [text, " "]))
+
+# hand is "keys" or "mouse", whichever you swim with
+define in_your_hand(text, hand) as:
+    local words is [["<Dash>", "SPACE"], ["<dash>", "SPACE"], ["<Divide>", "E"]]
+    if hand == "mouse":
+        words is [["<Dash>", "The right button"], ["<dash>", "right button"], ["<Divide>", "The button in the corner"]]
+    local out is text
+    for w in words:
+        out is str_replace of [out, w[0], w[1]]
+    return out
+
+# the sentence with this id
+define guide_text(id, hand) as:
+    return in_your_hand of [_by_id[id].text, hand]
+
+# the one that is up, or "" for none
+define guide_says(guide, hand) as:
+    if guide.now == "":
+        return ""
+    if guide.short:
+        return _by_id[guide.now].short
+    return guide_text of [guide.now, hand]

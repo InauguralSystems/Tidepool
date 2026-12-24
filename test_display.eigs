@@ -1,0 +1,535 @@
+# test: All display tests passed
+# What is written over the pool is what the rules do: the red line under your bar is
+# as long as the next bite really takes, the words under it are lit when you may, and
+# your daughter's bar is hers. What she does is told when you can see it, and what is
+# told when you go on as her is true.
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+
+print of "=== Display tests ==="
+draw_record_begin of null
+sprites_open of null
+cam_resize of [1024, 640]
+
+define show(g) as:
+    looked_at of g
+    draw_hud of [g, 0, "Mira", "keys"]
+# the camera stands where it does in the game; what is drawn next is on its own
+define looked_at(g) as:
+    view_draw of g
+    draw_record_begin of null
+# every filled piece in this colour: [x, y, width, height]
+define pieces(ink) as:
+    return [[o.a[0], o.a[1], o.a[2], o.a[3]] for o in (draw_ops of null) if o.op == "rrect" and o.a[5] == ink[0] and o.a[6] == ink[1] and o.a[7] == ink[2]]
+define pics(name) as:
+    return [o.a for o in (draw_ops of null) if o.op == "image" and o.a[0] == name]
+# where a word stands (the middle of it), and its colour
+define word_at(text) as:
+    local found is [o.a for o in (draw_ops of null) if o.op == "text" and o.a[2] == text]
+    if (len of found) == 0:
+        return null
+    local a is found[0]
+    return {"x": a[0] + (gfx_text_width of [a[2], a[6]]) / 2, "y": a[1], "ink": [a[3], a[4], a[5]]}
+
+# ---- your bar ----------------------------------------------------------
+# A hunter with its mouth on you, one tick before it bites. In the last water that
+# is the leviathan.
+define about_to_bite(water, depth, hide, bar, crossing) as:
+    local g is empty_pool of [water, depth]
+    g.me.parts[HIDE] is hide
+    g.me.bar is bar
+    g.me.full is 0
+    g.me.safe is 0
+    if crossing == 1:
+        g.sweep is {"n": 1, "px": g.me.px, "py": wrap_coord of [g.me.py + 20.0, WORLD_H], "ang": 0.0, "t": SWEEP_WARNING, "along": -1.0}
+        g.sweep.py is g.me.py
+        return g
+    local kind is SNAPPER
+    if water == BOSS_WATER:
+        kind is LEVIATHAN
+    local h is hunter_at of [g, kind, 0.0, 0.0, 0.0, LUNGE]
+    h.px is wrap_coord of [g.me.px - h.r * 0.9, WORLD_W]
+    h.py is g.me.py
+    lay_links of h
+    h.prey is g.me
+    return g
+define of_the_bar() as:
+    # the whole bar, from the four empty gauges
+    local four is [p for p in (pieces of [8, 26, 36]) if p[3] == px of 14]
+    assert of [(len of four) == 4, f"the bar has four quarters ({four})"]
+    return {"x": four[0][0], "y": four[0][1], "w": four[3][0] + four[3][2] - four[0][0], "four": four}
+tried is 0
+for water in range of WATERS:
+    for depth in [-6, 0, 6, 20]:
+        for hide in [0, 1, 2]:
+            for crossing in [0, 1]:
+                if crossing == 0 or water == SWEEP_WATER:
+                    place is f"water {water + 1}, pool {depth + 1}, hide {hide}, crossing {crossing}"
+                    g is about_to_bite of [water, depth, hide, 95.0, crossing]
+                    show of g
+                    bar is of_the_bar of null
+                    line is [p for p in (pieces of INK_RED) if p[3] == px of 3]
+                    assert of [(len of line) == 1 and line[0][0] == bar.x, f"{place}: one red line, from the beginning of the bar ({line})"]
+                    had is g.me.bar
+                    n is 0
+                    loop while (you_in of [[e for e in g.events if e.what == "bitten"], g]) != g.me.id or n == 0:
+                        g.events is []
+                        game_tick of g
+                        n is n + 1
+                        if (len of [e for e in g.events if e.what == "bitten"]) > 0 or n > 60:
+                            break
+                    took is had - g.me.bar
+                    assert of [took > 5.0, f"{place}: it bites ({took} after {n} ticks)"]
+                    says is (line[0][2] + (px of 4)) / (bar.w + (px of 4)) * BAR_FULL
+                    assert of [(abs of (says - took)) < 0.8, f"{place}: the red line is as long as the bite ({says}, it took {took})"]
+                    tried is tried + 1
+# the whole bar turns red when that bite would kill you, and not before
+for water in [0, BOSS_WATER]:
+    for more in [-1.0, 1.0]:
+        g is about_to_bite of [water, 0, 0, 50.0, 0]
+        g.me.bar is (next_bite of [g, g.me]) + more
+        show of g
+        red is len of [p for p in (pieces of INK_RED) if p[3] > px of 5]
+        teal is len of [p for p in (pieces of INK_TEAL) if p[3] > px of 5]
+        assert of [(red > 0) == (more < 0.0) and (teal > 0) == (more > 0.0), f"water {water + 1}, {more} from the last bite: {red} red pieces of the bar and {teal} others"]
+        for i in range of 60:
+            if (len of [e for e in g.events if e.what == "died"]) == 0 and g.over == 0:
+                game_tick of g
+        assert of [(g.over == 1) == (more < 0.0), f"water {water + 1}, {more} from the last bite: it dies or not ({g.over})"]
+# It is as full as you are, down to the last drops: it never stands still while you
+# lose something, and whoever lives has something left that can be seen.
+for size in [[1024, 640], [1366, 768], [480, 720]]:
+    cam_resize of [size[0], size[1]]
+    ui_open_fonts of (ui_scale_of of [size[0], size[1]])
+    last is 0
+    for i in range of 101:
+        bar is max of [0.4, 1.0 * i]
+        g is empty_pool of 1
+        g.me.bar is bar
+        show of g
+        q is of_the_bar of null
+        full is 0
+        for ink in [INK_TEAL, INK_RED]:
+            for p in (pieces of ink):
+                if p[1] >= q.y and p[1] + p[3] <= q.y + q.four[0][3]:
+                    full is full + p[2]
+        whole is 4 * (q.four[0][2] - 4)
+        want is bar / BAR_FULL * whole
+        assert of [full >= 2 and (abs of (full - want)) <= 4, f"a bar of {bar} at {size}: {full} of {whole} pixels are filled, not {want}"]
+        assert of [full > last or full == 2, f"a bar of {bar} at {size}: one more is seen ({full} pixels after {last})"]
+        last is full
+cam_resize of [1024, 640]
+ui_open_fonts of 1.0
+print of f"  your bar, and {tried} bites as long as the red line: ok"
+
+# What you may do is lit, under the quarter with which you may.
+define lit(text) as:
+    local q is word_at of text
+    if q == null:
+        return "nowhere"
+    if q.ink[0] == INK[0]:
+        return "lit"
+    return "dim"
+for q in [[74.0, 0, "dim", "dim"], [76.0, 0, "lit", "dim"], [100.0, 1, "lit", "lit"]]:
+    g is empty_pool of 1
+    g.me.bar is q[0]
+    g.me.full is q[1]
+    g.ate is [GREEN]
+    show of g
+    bar is of_the_bar of null
+    assert of [(lit of "divide") == q[2] and (lit of "double") == q[3], f"a bar of {q[0]}: divide is {lit of "divide"}, double is {lit of "double"}"]
+    for i in [2, 3]:
+        mid is (word_at of ["", "", "divide", "double"][i]).x
+        assert of [mid > bar.four[i][0] and mid < bar.four[i][0] + bar.four[i][2], f"and each stands under its quarter ({mid}, {bar.four[i]})"]
+    before is g.water
+    g.me.divide is 1
+    game_tick of g
+    assert of [(g.water > before) == (q[2] == "lit") and (g.grows == 2) == (q[3] == "lit"), f"a bar of {q[0]}: and that is what happens (water {g.water + 1}, {g.grows})"]
+g is empty_pool of BOSS_WATER
+show of g
+assert of [(lit of "divide") == "nowhere" and (lit of "double") == "nowhere", "where nobody divides nothing is said of it"]
+for q in [[BOSS_WATER - 1, 1], [BOSS_WATER, 0]]:
+    g is empty_pool of (q[0])
+    g.ate is [GREEN, SNAPPER]
+    show of g
+    assert of [(len of [o for o in (draw_ops of null) if o.op == "text" and o.a[2] == "to grow"]) == q[1], f"and what there is to grow is shown while there is something to grow (water {q[0] + 1})"]
+# Each of these words lies on a breath of dark, whatever the water behind it; and in a
+# narrow window, where two of them would touch, there is the one that comes next.
+for size in [[1024, 640], [480, 720]]:
+    cam_resize of [size[0], size[1]]
+    ui_open_fonts of (ui_scale_of of [size[0], size[1]])
+    for q in [[60.0, 0, "divide"], [80.0, 0, "double"], [100.0, 1, "double"]]:
+        g is empty_pool of 1
+        g.me.bar is q[0]
+        g.me.full is q[1]
+        g.ate is [GREEN]
+        bear_kin of [g, g.me]
+        show of g
+        there is []
+        for o in (draw_ops of null):
+            if o.op == "text" and (list_contains of [["a bite", "divide", "double", "to grow", "Mira"], o.a[2]]):
+                append of [there, o.a]
+        words is [a[2] for a in there]
+        both is (list_contains of [words, "divide"]) and (list_contains of [words, "double"])
+        assert of [both == (size[0] > 1000) and (list_contains of [words, q[2]]), f"{size}, a bar of {q[0]}: {words}"]
+        for i in range of (len of there):
+            a is there[i]
+            wide is gfx_text_width of [a[2], a[6]]
+            under is [o.a for o in (draw_ops of null) if o.op == "rrect" and o.a[0] < a[0] and o.a[0] + o.a[2] > a[0] + wide and o.a[1] <= a[1] and o.a[1] + o.a[3] >= a[1] + (gfx_text_height of a[6]) and o.a[5] < 40]
+            assert of [(len of under) == 1, f"{size}: '{a[2]}' lies on one dark pill ({len of under})"]
+            for b in there[i + 1:]:
+                assert of [b[1] != a[1] or b[0] >= a[0] + wide or b[0] + (gfx_text_width of [b[2], b[6]]) <= a[0], f"{size}: '{a[2]}' and '{b[2]}' do not touch"]
+cam_resize of [1024, 640]
+ui_open_fonts of 1.0
+# The button that divides is lit for as long as you may press it, and beats when the
+# part would grow double.
+define button_light(bar, full) as:
+    local out is []
+    local g is empty_pool of 1
+    g.me.bar is bar
+    g.me.full is full
+    looked_at of g
+    for i in range of 60:
+        draw_record_begin of null
+        _ui.hot is []
+        draw_hud of [g, i, "", "keys"]
+        local there is [r for r in _ui.hot if r.id == "divide"]
+        local light is 0
+        if (len of there) == 1:
+            local r is there[0]
+            for a in (pics of "glow_teal"):
+                if (abs of (a[1] + a[3] / 2 - r.x - r.w / 2)) < 2.0 and (abs of (a[2] + a[4] / 2 - r.y - r.h / 2)) < 2.0:
+                    light is a[5]
+        append of [out, light]
+    return [min of out, max of out]
+for q in [[74.0, 0, 0, 0], [76.0, 0, 50, 70], [100.0, 1, 80, 200]]:
+    light is button_light of [q[0], q[1]]
+    assert of [light[0] >= q[2] and light[1] <= q[3] and (light[1] - light[0] > 80) == (q[1] == 1), f"a bar of {q[0]}: the button is lit from {light[0]} to {light[1]}"]
+# What hunted you two waters ago is past, and has left the ladder.
+for water in range of WATERS:
+    g is empty_pool of (water)
+    show of g
+    seen is 0
+    for q in (ladder_row of g):
+        family is FAMILY[q[0]]
+        there is (len of (pics of f"{family}0")) + (len of (pics of f"dark_{family}")) + (len of (pics of f"fry_{family}"))
+        if q[0] == LEVIATHAN:
+            there is there + (len of (pics of "levi1"))
+        want is 1
+        if q[1] < water - 1:
+            want is 0
+        assert of [there == want, f"water {water + 1}: a {KIND_NAMES[q[0]]} of water {q[1] + 1} is there {there} times, not {want}"]
+        seen is seen + there
+    assert of [seen >= 2, f"water {water + 1}: somebody is there"]
+# The beaten leviathan is food like everything you have outgrown: green, with no line
+# under it.
+for beaten in [0, 1]:
+    g is empty_pool of BOSS_WATER
+    hunter_at of [g, LEVIATHAN, 5.0, 0.0, PI, [PATROL, FLEE][beaten]]
+    show of g
+    lines is [p for p in (pieces of INK_AMBER) if p[3] == px of 3]
+    assert of [(len of (pics of "fry_levi")) == beaten and (len of (pics of "levi1")) == 1 - beaten and (len of lines) == 1 - beaten, f"the leviathan, beaten {beaten}: {len of (pics of "fry_levi")} green, {len of (pics of "levi1")} not, {len of lines} lines"]
+print of "  what you may do is lit: ok"
+
+# ---- your daughter -----------------------------------------------------
+# Two quarters of a bar, red when a bite would kill her, and in green what she
+# carries for you.
+define hers(g) as:
+    show of g
+    # small gauges are lower than your bar
+    local empty is [p for p in (pieces of [8, 26, 36]) if p[3] == px of 7]
+    local share is [0.0, 0.0, 0.0]
+    local ink is [null, null, null]
+    for c in [INK_BLUE, INK_RED, INK_GREEN]:
+        for p in (pieces of c):
+            for i in range of (len of empty):
+                if p[3] == px of 7 and p[0] == empty[i][0]:
+                    share[i] is p[2] / empty[i][2]
+                    ink[i] is c
+    return {"n": len of empty, "share": share, "ink": ink}
+for q in [[50.0, 0.0], [50.0, 12.5], [50.0, 25.0], [37.5, 0.0], [26.0, 0.0], [20.0, 0.0]]:
+    g is empty_pool of 1
+    bear_kin of [g, g.me]
+    g.kin[0].bar is q[0]
+    g.kin[0].gift is q[1]
+    s is hers of g
+    assert of [s.n == 3, f"two quarters for her and one for you ({s.n})"]
+    want is [min of [1.0, q[0] / 25.0], max of [0.0, q[0] / 25.0 - 1.0], q[1] / 25.0]
+    for i in range of 3:
+        assert of [(abs of (s.share[i] - want[i])) < 0.1, f"she has {q[0]} and carries {q[1]}: {s.share}, not {want}"]
+    dies is q[0] <= next_bite of [g, g.kin[0]]
+    assert of [(s.ink[0] == INK_RED) == dies, f"she has {q[0]}: red when a bite would kill her"]
+    assert of [s.ink[2] == null or s.ink[2] == INK_GREEN, "and what she carries is green, like food"]
+g is empty_pool of 1
+show of g
+assert of [(len of [p for p in (pieces of [8, 26, 36]) if p[3] == px of 7]) == 0 and (word_at of "Mira") == null, "without a daughter nothing is said of one"]
+
+# Out of sight, a sign at the edge says where she is; in sight there is none.
+for q in [[14.0, 0.0], [-14.0, 0.0], [0.0, 9.0], [0.0, -9.0], [12.0, 8.0], [5.0, 0.0], [0.0, -4.0]]:
+    g is empty_pool of 1
+    bear_kin of [g, g.me]
+    d is g.kin[0]
+    d.px is wrap_coord of [g.me.px + q[0], WORLD_W]
+    d.py is wrap_coord of [g.me.py + q[1], WORLD_H]
+    d.vx is 0.0
+    d.vy is 0.0
+    view_reset of g
+    view_draw of g
+    away is (on_screen of [screen_x of d.px, screen_y of d.py, d.r * _cam.k]) == 0
+    draw_record_begin of null
+    draw_edges of g
+    sign is pics of "kin_body"
+    assert of [(len of sign) == 1 and away or (len of sign) == 0 and not away, f"she is {q} away: {len of sign} signs"]
+    if away:
+        x is sign[0][1] + sign[0][3] / 2
+        y is sign[0][2] + sign[0][4] / 2
+        assert of [x > 10 and x < 1014 and y > 10 and y < 630, f"the sign is inside the window ({x}, {y})"]
+        # and between the lines of the display, so that neither lies on the other
+        draw_record_begin of null
+        draw_hud of [g, 0, "Mira", "keys"]
+        draw_help of [g, "", "", INK]
+        draw_help of [g, "swim", guide_text of ["swim", "keys"], INK]
+        for o in (draw_ops of null):
+            if o.op == "text":
+                wide is gfx_text_width of [o.a[2], o.a[6]]
+                tall is gfx_text_height of o.a[6]
+                half is sign[0][3] / 2
+                assert of [x + half < o.a[0] or x - half > o.a[0] + wide or y + half < o.a[1] or y - half > o.a[1] + tall, f"she is {q} away: her sign does not lie on '{o.a[2]}'"]
+        # it glows amber while something is after her, and then only
+        for after in [0, 1, 2]:
+            g.hunters is []
+            if after > 0:
+                hunter is hunter_at of [g, SNAPPER, q[0] * 1.5, q[1] * 1.5, 0.0, CHASE]
+                hunter.prey is d
+                if after == 2:
+                    # that one is after you
+                    hunter.prey is g.me
+            draw_record_begin of null
+            draw_edges of g
+            warm is [a for a in (pics of "glow_amber") if (abs of (a[1] + a[3] / 2 - x)) < 2.0 and (abs of (a[2] + a[4] / 2 - y)) < 2.0]
+            assert of [(len of warm) == [0, 1, 0][after], f"she is {q} away: her sign glows {len of warm} times when {["nothing", "something", "something else"][after]} is after her"]
+        g.hunters is []
+        # it lies towards her, and looks that way
+        points is sign[0][6] / DEGREES
+        to_her is atan2 of [(screen_y of d.py) - y, (screen_x of d.px) - x]
+        assert of [(abs of (turn_of of (points - to_her))) < 0.05, f"and looks to where she is ({points}, {to_her})"]
+        assert of [(x - 512) * q[0] >= -1.0 and (y - 320) * q[1] >= -1.0, f"on the side where she is ({x}, {y}, she is {q})"]
+
+# What comes for you from beyond the edge lights it up: the more the nearer it is, and
+# beating once its mouth is open.
+define edge_light(dist, state, prey) as:
+    local out is []
+    local g is empty_pool of 2
+    local h is hunter_at of [g, SNAPPER, dist, 0.0, PI, state]
+    h.windup is 50
+    if prey == 1:
+        h.prey is g.me
+    looked_at of g
+    for i in range of 40:
+        _view.frame is i
+        draw_record_begin of null
+        draw_edges of g
+        append of [out, [[a[3], a[5]] for a in (pics of "glow_amber")]]
+    return out
+far is edge_light of [24.0, CHASE, 1]
+near is edge_light of [15.0, CHASE, 1]
+open_ is edge_light of [15.0, WINDUP, 1]
+assert of [(len of far[0]) == 1 and near[0][0][0] > 1.4 * far[0][0][0] and near[0][0][1] > far[0][0][1], f"the nearer the larger ({far[0]}, then {near[0]})"]
+steady is [q[0][1] for q in near]
+beats is [q[0][1] for q in open_]
+assert of [(max of steady) == (min of steady) and (max of beats) - (min of beats) > 100, f"and it beats when a mouth is open ({beats})"]
+assert of [(len of (edge_light of [15.0, CHASE, 0])[0]) == 0 and (len of (edge_light of [5.0, CHASE, 1])[0]) == 0, "not for one that wants somebody else, nor for one that you can see"]
+# Of such a light one sees half at an edge, and not much less in a corner. The beaten
+# leviathan goes round the picture once.
+define seen_of(a) as:
+    # how much of the round light in this box is in the window
+    local all is 0
+    local seen is 0
+    for i in range of 21:
+        for j in range of 21:
+            local dx is (i - 10) / 10.0
+            local dy is (j - 10) / 10.0
+            if dx * dx + dy * dy <= 1.0:
+                all is all + 1
+                local x is a[1] + a[3] * (0.5 + dx / 2)
+                local y is a[2] + a[4] * (0.5 + dy / 2)
+                if x >= 0 and x <= 1024 and y >= 0 and y <= 640:
+                    seen is seen + 1
+    return seen / all
+least is 1.0
+for i in range of 72:
+    turned is i * 5 / DEGREES
+    g is empty_pool of BOSS_WATER
+    hunter_at of [g, LEVIATHAN, 22.0 * (cos of turned), 22.0 * (sin of turned), 0.0, FLEE]
+    looked_at of g
+    draw_record_begin of null
+    draw_edges of g
+    light is pics of "glow_green"
+    assert of [(len of light) == 1, f"one light leads to it, {i * 5} degrees round ({len of light})"]
+    x is light[0][1] + light[0][3] / 2 - 512
+    y is light[0][2] + light[0][4] / 2 - 320
+    assert of [x * (cos of turned) >= -1.0 and y * (sin of turned) >= -1.0, f"on the side where it is ({x}, {y}, {i * 5} degrees)"]
+    least is min of [least, seen_of of light[0]]
+assert of [least > 0.4, f"of the light at least {least} can be seen, wherever it is"]
+
+# What she gives you flies from her to you.
+for q in [[4.0, 1.0], [-3.0, -2.0], [0.5, 3.0]]:
+    g is empty_pool of 1
+    bear_kin of [g, g.me]
+    d is g.kin[0]
+    d.px is wrap_coord of [g.me.px + q[0], WORLD_W]
+    d.py is wrap_coord of [g.me.py + q[1], WORLD_H]
+    view_reset of g
+    e is tell of [g, "gift", d.px, d.py, d.id]
+    _show_event of [g, e]
+    way is []
+    for i in range of 30:
+        update_particles of null
+        view_draw of g
+        draw_record_begin of null
+        draw_particles of null
+        leaves is [a for a in (draw_ops of null) if a.op == "image" and (starts_with of [a.a[0], "leaf"])]
+        if (len of leaves) > 0:
+            x is (sum of [a.a[1] + a.a[3] / 2 for a in leaves]) / (len of leaves)
+            y is (sum of [a.a[2] + a.a[4] / 2 for a in leaves]) / (len of leaves)
+            # how far on the way from her to you they are
+            dx is (x - (screen_x of d.px)) / _cam.k
+            dy is (y - (screen_y of d.py)) / _cam.k
+            append of [way, 0.0 - (dx * q[0] + dy * q[1]) / (q[0] * q[0] + q[1] * q[1])]
+    assert of [(len of way) > 20 and way[0] < 0.45 and way[(len of way) - 1] > 0.8 and way[(len of way) - 1] < 1.25, f"a gift flies from her to you ({way[0]} to {way[(len of way) - 1]} of the way)"]
+print of "  your daughter: ok"
+
+# ---- where a sentence stands -------------------------------------------
+# Above what happens round you, or at the foot when the hunter it speaks of would be
+# behind it; and there it stays while it is up.
+define stands(g, id) as:
+    looked_at of g
+    local ends is draw_help of [g, id, "A sentence of some length, to be read.", INK]
+    local plate is [o.a for o in (draw_ops of null) if o.op == "rrect"]
+    assert of [(len of plate) == 1, f"one plate ({plate})"]
+    local above is plate[0][1] < 320
+    assert of [(ends > 0) == above, "and it says where it ends above, for whatever comes under it"]
+    if above:
+        return "above"
+    return "foot"
+# where the hunter is, where it looks, and where the sentence has to be
+define with_one(dx, dy, kind, state) as:
+    local g is empty_pool of 2
+    hunter_at of [g, kind, dx, dy, atan2 of [0.0 - dy, 0.0 - dx], state]
+    view_reset of g
+    draw_help of [g, "", "", INK]
+    return g
+for q in [[0.5, -6.2, LANCER, WINDUP, "foot"], [0.5, 5.0, LANCER, WINDUP, "above"], [6.0, 0.5, SNAPPER, WINDUP, "above"], [0.0, -5.6, SNAPPER, TIRED, "foot"], [0.0, 4.8, SNAPPER, TIRED, "above"], [10.0, 0.0, ANGLER, WINDUP, "above"]]:
+    g is with_one of [q[0], q[1], q[2], q[3]]
+    at_ is stands of [g, "lunge"]
+    assert of [at_ == q[4], f"a {KIND_NAMES[q[2]]} at {q[0]}, {q[1]}: the sentence is {at_}"]
+    # the hunter swims to the other side, and the sentence does not jump
+    g.hunters[0].py is wrap_coord of [g.me.py - q[1], WORLD_H]
+    assert of [(stands of [g, "lunge"]) == at_, "it stays where it came up"]
+    draw_help of [g, "", "", INK]
+    if (abs of q[1]) > 4.0:
+        assert of [(stands of [g, "lunge"]) != at_, "and the next one finds its own place"]
+print of "  where a sentence stands: ok"
+
+# ---- the giant below ---------------------------------------------------
+# Whoever is new here does not see it before the first lunge at them is over, but
+# sees it in the first two minutes all the same. What is said about it is said while
+# its head is in the window.
+define first_below(lesson, missed_at) as:
+    local g is empty_pool of 0
+    view_reset of [g, lesson]
+    local n is 0
+    loop while n < 6000:
+        g.tick is g.tick + 1
+        g.events is []
+        if n == missed_at:
+            local e is tell of [g, "missed", g.me.px, g.me.py, 9]
+            e["who"] is g.me.id
+            e.kind is SNAPPER
+        view_tick of g
+        n is n + 1
+        if (below_shown of g) == 1:
+            return n
+    return n
+soon is first_below of [false, -1]
+late is first_below of [true, 1800]
+never is first_below of [true, -1]
+assert of [soon < 700 and late > 1800 and late < 2400 and never > 2400 and never < 3000, f"the giant passes {soon} ticks after you came, {late} when a lunge has missed you after 1800, and {never} when none ever does"]
+g is empty_pool of 0
+view_reset of g
+seen is 0
+unobserved:
+    for i in range of 500:
+        g.tick is g.tick + 5
+        if (below_shown of g) == 1:
+            draw_record_begin of null
+            view_draw of g
+            head is pics of "deep_levi"
+            assert of [(len of head) == 1, "it can be seen when it is spoken of"]
+            head is head[0]
+            x is head[1] + head[3] / 2
+            y is head[2] + head[4] / 2
+            assert of [x > 0 and x < 1024 and y > 0 and y < 640, f"its head is in the window when it is spoken of ({x}, {y})"]
+            seen is seen + 1
+assert of [seen > 60, f"for some seconds ({seen * 5} ticks)"]
+print of "  the giant below: ok"
+
+# ---- what is told ------------------------------------------------------
+# Only what you can see is told of your daughter.
+define told(away, what, kind) as:
+    local g is empty_pool of 2
+    bear_kin of [g, g.me]
+    local d is g.kin[0]
+    d.px is wrap_coord of [g.me.px + away, WORLD_W]
+    d.py is g.me.py
+    local story is new_story of [g.seed, ""]
+    story_tick of [story, g]
+    story.news is ""
+    g.tick is g.tick + DEED_EVERY + 1
+    g.events is []
+    local e is tell of [g, what, d.px, d.py, d.id]
+    e["who"] is d.id
+    e.kind is kind
+    if what == "killed" or what == "swallowed":
+        e.n is kind
+    story_tick of [story, g]
+    return story.news
+for q in [["tail_bitten", "bit an eel"], ["killed", "ate an eel"], ["swallowed", "ate an eel"], ["bitten", "was bitten by an eel"]]:
+    near is told of [4.0, q[0], EEL]
+    assert of [(index_of of [near, q[1]]) > 0, f"{q[0]}, before your eyes: '{near}'"]
+    assert of [(told of [20.0, q[0], EEL]) == "", f"{q[0]}, far away: nobody says a word"]
+# You die, and go on as her: what is said of the part that died with your cell, or
+# half died, is so.
+#   what you had before you divided, how the new part grows, and which it is
+for q in [[[], 1, JAW], [[], 2, JAW], [[FINS, HIDE], 1, JAW], [[FINS, HIDE], 2, COIL], [[FINS], 1, -1]]:
+    g is empty_pool of 1
+    for part in q[0]:
+        g.me.parts[part] is 1
+    g.me.bar is [0.0, 80.0, 100.0][q[1]]
+    g.me.full is q[1] - 1
+    divide_cell of [g, g.me]
+    if q[2] >= 0:
+        g.offer is [q[2]]
+        take_part of [g, q[2]]
+    old is [n for n in g.me.parts]
+    mother is g.me.id
+    story is new_story of [g.seed, ""]
+    story_tick of [story, g]
+    story.news is ""
+    g.me.bar is 0.0
+    g.me.cause is "snapper"
+    game_tick of g
+    story_tick of [story, g]
+    name is f"with {[PART_NAMES[p] for p in q[0]]} and a new part {q[2]}, {q[1]} times"
+    assert of [g.me.id != mother, f"{name}: you go on as her"]
+    gone is [p for p in range of PARTS if g.me.parts[p] < old[p]]
+    if q[2] < 0:
+        assert of [(len of gone) == 0 and story.news == "", f"{name}: nothing is lost, and nothing is said ('{story.news}')"]
+    else:
+        part is str_lower of PART_NAMES[q[2]]
+        want is f"Her {part} died with her."
+        if g.me.parts[q[2]] > 0:
+            want is f"You have her {part}, but not double."
+        assert of [(len of gone) == 1 and gone[0] == q[2] and story.news == want, f"{name}: '{story.news}', not '{want}' ({gone})"]
+print of "  what is told: ok"
+print of "All display tests passed"

@@ -4,30 +4,36 @@ Guidance for working in this repository.
 
 ## What this is
 
-Tidepool is a Spore-style cell-stage evolution game written **entirely in
+Tidepool is a game in the tradition of Spore's cell stage, written **entirely in
 [EigenScript](https://github.com/InauguralSystems/EigenScript)** (`.eigs`
-files), a custom interpreted language with a JIT. You play a single cell:
-eat food, avoid predators, spend DNA on mutations, grow through five scale
-tiers. The repo doubles as a real-world stress test for EigenScript — see
-`GAPS.md` and `docs/EIGENSCRIPT_REQUESTS.md`.
+files), a custom interpreted language with a JIT. You swim a single cell: eat
+to fill one bar, dodge what hunts you, divide to outgrow it, five waters down,
+and finish by eating the leviathan. The repo doubles as a real-world stress
+test for EigenScript — see `GAPS.md`.
 
-There is no Python/JS/native code here. The game, renderer, and a
-from-scratch DQN trainer are all EigenScript.
+The game, the renderer, the pictures, the sounds and the trainer are all
+EigenScript. Python only appears in tools that look at it from outside: planted
+faults and clashing names (`tools/plant.py`, `tools/faults/`,
+`tools/shared_names.py`), pictures of the screen and sheets of pictures, and a
+training run of the old network on another machine (`tools/hf_lane/`, pinned to
+a commit that still has it).
+
+**`docs/DESIGN.md` says what the game is and why.** Read it before changing a
+rule. Section 9 is compared with the code by a test, and section 10 lists what
+must stay true and the command that checks it.
 
 ## Design intent & priorities
 
-Tidepool is a faithful homage to **Spore's cell stage** (Maxis): diet
-choice (herbivore/carnivore/omnivore), eat food and meat, spend DNA in
-the editor on parts (filter/jaw/proboscis mouths; fin/claw/cilia/poison/
-electric/jet appendages), grow through scale tiers via a deliberate evolve
-action (mate-calling is optional flavor — see Progression below),
-dodge giant "epic" cells. The systems are ported faithfully — it is not a
-loose tribute.
+The reference is **Spore's cell stage** (Maxis): start as the smallest thing in
+the pool, eat, grow past what hunted you, live beneath giants. What was taken
+over and what was left out on purpose (the DNA shop, the free-form editor,
+calling a mate) is in `docs/DESIGN.md`, section 11, and compared line by line in
+`docs/ORACLE.md`.
 
 **The differentiator vs. Spore: the cells actually learn.** Spore's
-creatures ran on scripted AI. Tidepool has a neural policy that perceives
-the world the same way a player does (the 107-feature observation) and
-learns to survive. "Spore cell stage where you watch the cells evolve
+creatures ran on scripted AI. Tidepool has a learned mind that senses the pool
+the way a player sees it, and a line of daughters that picks up habits from
+whoever plays. "Spore cell stage where you watch the cells evolve
 their brains, written from scratch in a homemade language" is the pitch.
 
 Current priority order (set by the maintainer):
@@ -38,121 +44,125 @@ Current priority order (set by the maintainer):
 4. **Graphics** — the primitive look was the price of bootstrapping the
    language; the language has grown and the look is now a ceiling. The bar
    is a picture: `docs/concept-2026-09-20.png` (see `docs/ORACLE.md` §3).
-   Route: the runtime's gfx gaps first (EigenScript#1216 — image blit,
-   additive blend, polygons/gradients, fonts), then the renderer; keep the
-   identity (translucent, glowing, dark pool).
+   Keep the identity (translucent, glowing, dark pool).
 
-When physics/gameplay change, the AI must be retrained — those edits alter
-the environment the policy learned in. Sequence work as: land a
-physics/gameplay change → retrain → eval, so each step has a clean
-before/after.
+When physics/gameplay change, the AI must be judged again and usually retrained
+— those edits alter the environment the policy learned in. Sequence work as:
+land a physics/gameplay change → evaluate → retrain → evaluate, so each step has
+a clean before/after.
 
 ## Toolchain
 
 EigenScript is **not** vendored in this repo; it lives in the sibling
 `../EigenScript` repo (override with `EIGS_DIR=`). Build the revision in
-`.devcontainer/Dockerfile`'s `EIGS_REF` to match CI. The renderer uses
-`gfx_blend_mode` and optional alpha on line and point draws.
+`.devcontainer/Dockerfile`'s `EIGS_REF` to match CI.
 
 The **Makefile** wraps the toolchain so you don't hand-manage the binary
-path. These work from any directory:
+path. In the root of the repository (from elsewhere `make -C PATH test`):
 
 ```bash
-make build   # build the hosted EigenScript binary (no SDL2 needed)
-make test    # headless suite (test_regressions, test_ui_hit, test_obs_stack, test_game, test_pacing)
-make lint    # parse-check every .eigs source
-make run     # play the game (needs gfx + a display)
-make shot    # headless screenshot -> docs/screenshot.png (needs xvfb + python3-PIL)
+make build    # build the hosted EigenScript binary (no SDL2 needed)
+make test     # every headless check, side by side
+make lint     # parse-check every .eigs source; no name with two meanings; every planted fault still lands
+make run      # play the game (needs a display)
+make help     # everything else
 ```
 
-Headless is enough for every `test_*.eigs`, `train.eigs`, and
-`eval_policy.eigs`. SDL2 is required for `tidepool.eigs`
-itself and `test_frametime.eigs`. Training/eval are run directly since they
-take args — see the neural rule (`.claude/rules/neural-training.md`).
+Tools for working on the game, each with its options at the top of its file:
 
-Always run `test_regressions.eigs` before committing game-logic changes.
+```bash
+make moments                          # every kind of moment on one sheet: moments.png
+make playtest PLAY="--pilot steady"   # scripted players play whole runs; who wins, who dies of what
+make faults FAULTS="rules mind"       # plant faults one by one: do the tests notice?
+make hints HINTS="--pilot novice"     # whole runs: could what the game says be read? (--each 1: when it came, how long it stood)
+make cost COST="--window 1366x768"    # what a tick and a frame cost on this machine
+make sounds                           # every sound as a WAV file in sounds/
+make art ART="lane"                   # paint the pictures again, or just some
+
+$EIG tools/what_if.eigs "BITE_COST is 34.0" -- tools/playtest.eigs --pilot steady   # try another rule in a copy
+$EIG tools/compare_runs.eigs a.csv b.csv      # two sets of runs, pool by pool, with an interval
+$EIG tools/dodge_window.eigs                  # when a dash saves you, lunge by lunge
+$EIG tools/same_runs.eigs                     # a fingerprint of whole runs: did a clean-up change the game?
+```
+
+Headless is enough for every test, `train.eigs` and `eval_policy.eigs`. SDL2 is
+needed for `tidepool.eigs` itself, `make moments`, `make shot`, `make cost` with a
+window, and the graphics oracle (`make gfx-oracle`).
+
+**A change of the rules needs a test in `test_rules.eigs` that fails without
+it** (for lunges in `test_lunges.eigs`). `make lint` and `make test` before every
+commit.
 
 ## Layout — the non-obvious parts
 
 (`ls src/` for the rest; the file names say what they hold.)
 
-- `src/math_utils.eigs` is hot path — its torus helpers are inlined at
-  per-tick call sites (see Performance).
-- The renderer never calls `gfx_*` directly; it goes through `src/draw.eigs`
-  so frames are headless-inspectable. Details:
-  `.claude/rules/rendering.md`.
-
-Load order matters: `game.eigs` loads `constants`, `math_utils`,
-`entities`. Load `game.eigs` **before** `neural.eigs`.
+- `src/all.eigs` loads every module in order; whatever plays the game, a test
+  too, starts with it.
+- `src/hunters.eigs` is the heart: one table with a row for each kind, one state
+  machine for all of them.
+- `src/lives.eigs` says what a life is worth, for the trainer and the
+  evaluation alike.
+- `src/app.eigs` is the program without a window: `app_event` and `app_tick`, with
+  `app_draw` in `src/screens.eigs`. A test can play a whole session with it.
+- Nothing is painted with `gfx_*` directly; it goes through `src/draw.eigs`
+  so frames are headless-inspectable. Details: `.claude/rules/rendering.md`.
+  The mind: `.claude/rules/neural-training.md`.
 
 ## Architecture notes
 
 - **World is a torus.** All distance/direction math must wrap. Use
   `torus_delta` / `torus_dist` (or the inlined dx/dy wrap pattern you'll
   see in hot loops). Never use raw Euclidean deltas on world coordinates.
-- **The `game` dict is the single source of truth.** `new_game(w, h, seed)`
-  builds it; `game_tick(game)` advances one step reading
-  `game.thrusting` / `game.braking` / `game.turning`. Discrete actions go
-  through `game_action(game, ACTION_*)`.
-- **Five scale tiers**, creature specs (body shape, pattern, sockets,
-  appendages, spines), mutations bought with DNA, combat via appendages
-  (poison clouds, electric bolts, jets) and spikes.
-- **Combat is survivable** (`game_tick` predator-collision branch): a
-  collision you lose deals an energy bite (scaled by the power gap, capped
-  at 60) plus knockback and ~0.75s invulnerability (`invuln_timer`), not
-  an instant kill. You die only when energy hits 0. Epic-cell collisions
-  are still meant to be lethal hazards.
-- The neural policy, DQN trainer, checkpointing, and eval methodology live
-  in `.claude/rules/neural-training.md` (loads when you touch
-  `neural.eigs`/`train.eigs`/`eval_policy.eigs`).
+- **The `game` dict is the single source of truth.** `new_game of [seed, depth]`
+  builds it; `game_tick of game` advances one step. Whoever flies a cell writes
+  its wishes into the cell before the tick (`wx`, `wy` and `thr`, which `steer`
+  sets, `dash` and `divide`); what happened is in `game.events` after it. Sound,
+  particles, hints and the tally read that list and the pool, and change neither.
+- **A seed and the same wishes give the same run.** Nothing outside the rules
+  may draw from their random numbers: `random_*` belongs to the simulation, and
+  the particles and the scripted players have dice of their own.
+- **One threat at a time**, and every bite is drawn before it comes: these are
+  promises to the player, not tuning. `docs/DESIGN.md`, section 10.
+- **Tests enrol themselves** in `make test` with a `# test:` line at their top
+  (`tools/test.sh`).
 
 ## EigenScript conventions
 
 Writing `.eigs` here? → the **`write-eigenscript`** skill (call syntax, the
 single-element-list spread trap, the outward-mutable scope model and when to
-use `local`). v0.13.0+ niceties are available: destructuring, slicing,
-negative indexing, default params.
+use `local`). What has bitten here besides:
 
-## Physics & gameplay roadmap (known gaps)
-
-Concrete, code-grounded opportunities, roughly ranked by impact-per-effort.
-These are the substance behind the "physics" and "gameplay" priorities.
-
-**Progression (settled design):** one canonical gate. Eating
-`FOOD_PER_TIER*(tier+1)` cumulative food sets `game.evolve_ready`; a
-deliberate `ACTION_EVOLVE` (player key E or policy action 5) runs
-`evolve_tier_up` (the rich species/predator refresh) to advance one tier.
-No DNA cost, no mate requirement — the cost is the harsher world it
-summons, so *when* to evolve is the decision. `call_mate`/`update_mate` are
-optional flavor; `update_epic_cells` owns epic spawning. Chosen over a pure
-mate-ritual gate because the policy is the priority and a movement+evolve
-action space keeps the one off-box training run tractable while letting the
-cell *learn* when to evolve.
-
-1. **Food is static and teleport-respawns** (`game_tick`, food-collision
-   block sets a new random position). Letting food drift with the rotating
-   water current would make the current matter and the pool feel alive.
-2. **Thin endgame** — progression caps at tier 5 (`SCALE_TIER_COUNT`) with
-   no graduation payoff. A real win state + escalating threat curve gives
-   runs a point.
+- Keep what changes while the game runs in a dictionary. A function that
+  assigns to a bare name another file defined writes to nowhere (GAP-013), and a
+  function replaces another of the same name in any file, also for code that was
+  using it (GAP-018). `make lint` finds both (`tools/shared_names.py`).
+- Never call a function `observe`, `classify`, `eval` or `state_at`, and never write
+  `x.who is` or `local how is` (nor with `what`, `when`, `where`, `why`) in a file that
+  is loaded: the runtime then records every assignment of the whole program, and the
+  game takes two to three times as long. It is `x["who"] is`. `make test` fails when it
+  happens (GAP-011).
 
 ## Performance
 
-This project targets slow hardware; `game_tick` is the hot path.
-- Hoist module globals into function locals so the JIT's inline caches
-  fire (see `benchmarks/BASELINE.md` "hoist sweep").
-- Inline `torus_*` math at per-tick call sites; compare on
-  distance-squared to avoid `sqrt`; run expensive target searches only
-  on retarget ticks. See `GAPS.md` GAP-004.
-- Benchmark with `test_game_tick.eigs` (headless) or
-  `test_frametime.eigs` (gfx). Baseline numbers in `benchmarks/` are
-  from a specific slow laptop — only compare runs on the same machine.
+This project targets slow hardware; `game_tick`, the minds and the number of
+pictures drawn are what a frame costs the processor. How often the window is
+painted over is what it costs the graphics chip, or the processor again where
+there is none.
+- Hoist module globals into function locals in hot loops so the JIT's inline
+  caches fire (see `benchmarks/BASELINE.md` "hoist sweep").
+- Compare on distance-squared where it is enough, and use `nearest_in_range`
+  for searches.
+- `unobserved:` around a hot loop saves the walk over every dictionary that is
+  assigned to a name.
+- Measure with `make cost`; it prints the machine. Only compare runs on the
+  same one, with nothing else running.
 
 ## Gotchas
 
-- Don't compare benchmark numbers across machines; record the host.
-- `models/` (trained weights) is generated; `saves/` and `*.log` are
-  gitignored.
+- `saves/`, `sounds/`, `moments.png` and `*.log` are generated and ignored by
+  git. `assets/minds/` and `assets/sprites/` are generated too, but they ship:
+  change them through `train.eigs` and `tools/bake_art.eigs`.
 - macOS Intel has the JIT live since EigenScript v0.15.2; Apple Silicon
   (arm64) is interpreter-only until the ARM64 JIT exists — performance work
   won't reproduce on Apple Silicon.

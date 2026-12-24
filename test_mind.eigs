@@ -1,0 +1,286 @@
+# test: All mind tests passed
+# The mind of a cell: the same whichever way the pool is turned, readable as text,
+# and quick to leave a lane. What a line learns from you is in test_habits.eigs.
+load_file of "src/all.eigs"
+load_file of "tools/stage.eigs"
+
+print of "=== Mind tests ==="
+
+define wants(g, w) as:
+    local x is sense of [g, g.me]
+    return matmul of [x, w]
+
+minds is load_minds of null
+shipped is minds[(len of minds) - 1].w
+
+# 1. turn the whole pool by a sixteenth of a circle, and the wishes turn too
+define scene(turned) as:
+    local a is turned * WAY_ARC
+    local g is empty_pool of [0, 0, 7]
+    g.me.ang is turn_of of (0.4 + a)
+    g.me.vx is 3.0 * (cos of (0.4 + a))
+    g.me.vy is 3.0 * (sin of (0.4 + a))
+    local at_ is [[2.0, 0.3], [4.0, 1.9], [5.5, -2.2]]
+    for i in range of (len of at_):
+        # plants of the first bloom, which must be near enough to be looked at
+        plant_at of [g, i, at_[i][0] * (cos of (at_[i][1] + a)), at_[i][0] * (sin of (at_[i][1] + a))]
+    g.blooms[0].px is g.me.px + 5.0 * (cos of (1.0 + a))
+    g.blooms[0].py is g.me.py + 5.0 * (sin of (1.0 + a))
+    g.blooms[0].left is 5
+    local h is hunter_at of [g, SNAPPER, 4.0 * (cos of (2.6 + a)), 4.0 * (sin of (2.6 + a)), turn_of of (2.6 + a + PI), WINDUP]
+    h.t is 12
+    h.windup is 30
+    hunter_at of [g, SNAPPER, 6.0 * (cos of (-1.2 + a)), 6.0 * (sin of (-1.2 + a)), 0.7 + a, CHASE]
+    return wants of [g, shipped]
+still is scene of 0
+for turned in [1, 5, 11]:
+    s is scene of turned
+    worst is 0.0
+    for k in range of WAYS:
+        for j in range of 2:
+            worst is max of [worst, abs of (s[((k + turned) % WAYS) * 2 + j] - still[k * 2 + j])]
+    assert of [worst < 0.000001, f"turning the pool by {turned} sixteenths turns the wishes (off by {worst})"]
+print of "  turning the pool turns the wishes: ok"
+
+# 2. a mind is text a person can read, and text that is not a mind is refused. These
+# numbers have never been text: the mind that ships was read by the same function, and
+# what that loses would be missing on both sides.
+made_up is [0.37 * i - 5.3 for i in range of (SENSES * 2)]
+back is mind_from_text of (mind_to_text of [made_up, 4711])
+assert of [back.lives == 4711, "the number of lives survives the text"]
+for i in range of (SENSES * 2):
+    assert of [(abs of (back.w[i] - made_up[i])) < 0.0000001, "every number survives the text"]
+define refused(text) as:
+    try:
+        mind_from_text of text
+    catch err:
+        return err.kind == "value"
+    return false
+good is mind_to_text of [shipped, 5]
+assert of [refused of "", "an empty file is refused"]
+assert of [refused of (str_replace of [good, " plants", " planets"]), "a wrong name is refused"]
+assert of [refused of (join of [(split of [good, "\n"])[:SENSES - 2], "\n"]), "a short file is refused"]
+assert of [refused of (str_replace of [good, "5 lives\n", ""]), "a file without the first line is refused"]
+print of "  text: ok"
+
+# Which way it goes hangs on every sense that can differ from one direction to the
+# next. Two of these numbers are written by hand and the others are bred: none is
+# left at 0 because nobody thought of it.
+same is [S_HUNGER, S_READY, S_ONE, S_DIVIDE]
+known is concat of [concat of [GO_SENSES, [S_KIN, S_HOME]], same]
+assert of [(sort of known) == [i for i in range of SENSES], f"every sense is bred, written by hand or the same everywhere ({known})"]
+g is empty_pool of [0, 0, 7]
+hunter_at of [g, SNAPPER, -4.0, 0.3, 0.0, WINDUP]
+x is sense of [g, g.me]
+for i in same:
+    assert of [(len of [k for k in range of WAYS if x[k * SENSES + i] != x[i]]) == 0, f"'{SENSE_NAMES[i]}' is the same in every direction"]
+free is mind_free of null
+for i in GO_SENSES:
+    assert of [list_contains of [free, i * 2], f"the trainer may change '{SENSE_NAMES[i]}'"]
+print of "  what is bred: ok"
+
+# 3. every kind of hunter opens its mouth at a cell: the shipped mind is out of
+# the way before it lunges, and one that lies still (mind null) never is
+# (the first mouth of all waits longer, and in the first pool a snapper, a lancer or an
+# angler opens it)
+define bitten_by(seed, kind, mind, bait, first is 0, may_dash is 1) as:
+    local g is empty_pool of [1, 0, seed]
+    g.warned is 1 - first
+    local s is HUNTER_SPECS[kind]
+    local a is (seed % 16) * 0.39
+    local away is (max of [s.range * (1 - s.lurks), s.sight * s.lurks]) * (0.6 + 0.1 * (seed % 5))
+    local h is hunter_at of [g, kind, 0.0 - away * (cos of a), 0.0 - away * (sin of a), a, CHASE]
+    for i in range of bait:
+        # a meal between the two, and round the cell
+        plant_at of [g, STRAYS_FROM + i, 0.0 - (cos of a) * (i % 4) * 0.7 + 0.3 * (cos of i), 0.0 - (sin of a) * (i % 4) * 0.7 + 0.3 * (sin of i)]
+    start_hunt of [h, g.me, 0]
+    h.lunges is 9
+    open_mouth of [g, h, s.windup, s.lock]
+    loop while h.state != TIRED:
+        g.me.bar is 60.0
+        if mind != null:
+            mind_pilot of [g, g.me, mind]
+        g.me.divide is 0
+        if may_dash == 0:
+            g.me.dash is 0
+        game_tick of g
+        for e in g.events:
+            if e.what == "bitten":
+                return 1
+    return 0
+STRAYS_FROM is BLOOMS * BLOOM_PLANTS
+hit is 0
+hit_still is 0
+stung is 0
+for kind in [SNAPPER, LANCER, ANGLER, EEL, JELLY, SHARK]:
+    for seed in range of 12:
+        hit is hit + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0])
+        hit_still is hit_still + (bitten_by of [seed + 1, kind, null, 0])
+assert of [hit <= 2, f"the shipped mind gets out of the way ({hit} of 72 lunges hit)"]
+assert of [hit_still == 72, f"and that takes a mind: lying still, {hit_still} of 72 hit"]
+# Out of most lanes one can swim. With these three kinds that is not always enough,
+# and it takes the dash.
+hit_dashing is 0
+hit_swimming is 0
+for kind in [ANGLER, EEL, SHARK]:
+    for seed in range of 36:
+        hit_dashing is hit_dashing + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0])
+        hit_swimming is hit_swimming + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0, 0, 0])
+assert of [hit_dashing <= 3 and hit_swimming >= 10, f"it dashes where swimming is not enough: {hit_dashing} of 108 hit, and {hit_swimming} when it cannot dash"]
+for seed in range of 12:
+    stung is stung + (bitten_by of [seed + 1, JELLY, new_mind_of of shipped, STRAYS])
+assert of [stung <= 2, f"it leaves a ring even when there is food in it ({stung} of 12 stung)"]
+early is 0
+for kind in [SNAPPER, LANCER, ANGLER]:
+    for seed in range of 12:
+        early is early + (bitten_by of [seed + 1, kind, new_mind_of of shipped, 0, 1])
+assert of [early <= 3, f"nor does the longer warning of the first mouth lead it back into the lane ({early} of 36 hit)"]
+print of f"  72 lunges of six kinds: the shipped mind is hit {hit} times, lying still {hit_still}; by 108 fast ones {hit_dashing} times, without its dash {hit_swimming}; by 36 first mouths {early} times"
+# What she feels of a sting is the ring that is drawn. A third of a second before
+# it comes, no way leads out from near the middle, and near the edge one does.
+define ring_felt(off) as:
+    local g is empty_pool of 1
+    local h is hunter_at of [g, JELLY, 0.0 - off, 0.0, 0.0, WINDUP]
+    h.windup is 92
+    h.t is 72
+    return sense of [g, g.me]
+x is ring_felt of 0.5
+assert of [(len of [k for k in range of WAYS if x[k * SENSES + S_LANE] > 0.9]) == WAYS, "in the middle of a ring there is danger all round"]
+x is ring_felt of (HUNTER_SPECS[JELLY].ring - 0.25)
+assert of [x[S_LANE] < 0.2 and x[8 * SENSES + S_LANE] > 0.9, f"and near its edge one way is free ({x[S_LANE]}, {x[8 * SENSES + S_LANE]})"]
+
+# 4. a tail draws nobody who cannot be there in time
+for q in [[0, true], [100, false]]:
+    g is empty_pool of 1
+    h is hunter_at of [g, SNAPPER, 8.0, 0.0, 0.0, TIRED]
+    h.t is q[0]
+    x is sense of [g, g.me]
+    most is max of [x[k * SENSES + S_TAIL] for k in range of WAYS]
+    assert of [(most > 0.0) == q[1], f"a tail six units off, soft for {q[0]} ticks, is felt {most}"]
+print of "  a tail out of reach is none: ok"
+
+# 5. A daughter beside you. What a cell feels in the direction of (dx, dy):
+define felt(x, sense_no, dx, dy) as:
+    local out is 0.0
+    for k in range of WAYS:
+        if WAY_X[k] * dx + WAY_Y[k] * dy > 0.85 * (sqrt of (dx * dx + dy * dy)):
+            out is max of [out, x[k * SENSES + sense_no]]
+    return out
+define beside_you(far) as:
+    local g is empty_pool of 1
+    g.me.bar is 90.0
+    bear_kin of [g, g.me]
+    local k is g.kin[0]
+    k.px is wrap_coord of [g.me.px + far, WORLD_W]
+    k.py is g.me.py
+    k.vx is 0.0
+    k.vy is 0.0
+    return g
+# what lies within five units of you is yours: she does not even look, however near to
+# her it is
+for q in [[1.0, false], [3.6, false], [4.9, false], [5.1, true], [-1.5, false], [-4.9, false]]:
+    g is beside_you of 6.0
+    plant_at of [g, STRAYS_FROM, q[0], 0.0]
+    g.meat is []
+    spill_meat of [g, wrap_coord of [g.me.px + q[0], WORLD_W], g.me.py, 1, MEAT_WORTH, SNAPPER]
+    g.meat[0].px is wrap_coord of [g.me.px + q[0], WORLD_W]
+    g.meat[0].py is g.me.py
+    meal is new_grazer of [GRAZER, 0]
+    meal.px is g.meat[0].px
+    meal.py is g.me.py
+    g.grazers is [meal]
+    x is sense of [g, g.kin[0]]
+    mine is sense of [g, g.me]
+    for i in [S_PLANT, S_MEAT, S_PREY]:
+        assert of [((felt of [x, i, -1.0, 0.0]) > 0.0) == q[1], f"she is 6 units from you: does she go for what lies {q[0]} from you? ({SENSE_NAMES[i]}: {felt of [x, i, -1.0, 0.0]})"]
+        assert of [(sum of [mine[k * SENSES + i] for k in range of WAYS]) > 0.0, "you see it all the same"]
+# she comes home from far away, and from near as well when she has something for you
+for q in [[5.0, 0.0, 30.0, 0], [5.0, 9.0, 30.0, 0], [5.0, 10.0, 30.0, 2], [5.0, 25.0, 51.0, 0], [12.0, 0.0, 90.0, 1], [20.0, 25.0, 30.0, 2]]:
+    g is beside_you of q[0]
+    g.kin[0].gift is q[1]
+    g.me.bar is q[2]
+    home is felt of [sense of [g, g.kin[0]], S_HOME, -1.0, 0.0]
+    text is f"{q[0]} units off, with {q[1]} for you, and you at {q[2]}: she feels {home} of the way home"
+    if q[3] == 0:
+        assert of [home == 0.0, text]
+    elif q[3] == 1:
+        assert of [home > 0.5 and home < 2.0, text]
+    else:
+        assert of [home > 2.5, text]
+# but not through the lane of an open mouth: her own skin comes first
+for open in [0, 1]:
+    g is beside_you of 9.0
+    g.kin[0].gift is 20.0
+    g.me.bar is 30.0
+    if open == 1:
+        h is hunter_at of [g, SNAPPER, 9.0 + 3.0, 0.0, PI, WINDUP]
+        h.t is 30
+        h.windup is 42
+    x is sense of [g, g.kin[0]]
+    home is felt of [x, S_HOME, -1.0, 0.0]
+    assert of [(home > 2.0) == (open == 0), f"the way home, with an open mouth behind her: {open} ({home})"]
+print of "  a daughter leaves you what is yours, and comes when she has something: ok"
+
+# 6. Judged with the eyes and the hand of a script (tools/clumsy.eigs) a mind feels an
+# open mouth as late as that script notices it, and overlooks as many; and it does not
+# swim quite where it wants to, but as far off as that script.
+load_file of "tools/clumsy.eigs"
+late is []
+overlooked is 0
+for seed in range of 60:
+    g is empty_pool of [1, 0, seed]
+    h is hunter_at of [g, SNAPPER, -4.0, 0.3, 0.0, WINDUP]
+    h.windup is 90
+    m is new_mind_of of shipped
+    fly is with_hands_of of [STEADY, m, seed]
+    noticed is -1
+    for t in range of 60:
+        h.t is t
+        g.tick is t
+        fly of [g, g.me]
+        assert of [h.state == WINDUP, "the mouth stays open whether it is noticed or not"]
+        if noticed < 0 and (calm_of of m.x) < 1.0:
+            noticed is t
+    if noticed < 0:
+        overlooked is overlooked + 1
+    else:
+        append of [late, noticed]
+assert of [(min of late) >= STEADY.react - STEADY.jitter and (max of late) < STEADY.react + STEADY.jitter + THINK_EVERY, f"it feels an open mouth after {min of late} to {max of late} ticks"]
+assert of [overlooked >= 4 and overlooked <= 22, f"and overlooks {overlooked} of 60"]
+g is empty_pool of SWEEP_WATER
+fly is with_hands_of of [STEADY, m, 1]
+seen is []
+for t in [STEADY.react + 20, STEADY.react + 21]:
+    g.sweep is {"px": g.me.px, "py": g.me.py, "ang": 0.0, "along": -20.0, "t": t}
+    g.tick is THINK_EVERY - g.me.id % THINK_EVERY
+    fly of [g, g.me]
+    append of [seen, (calm_of of m.x) < 1.0]
+    assert of [g.sweep != null, "the leviathan still crosses"]
+assert of [seen == [false, true], f"the leviathan's lane too is felt when the script sees it ({seen})"]
+# its hand: the wish is always the same here
+off is []
+kept is []
+for seed in range of 30:
+    g is empty_pool of [1, 0, seed]
+    plant_at of [g, STRAYS_FROM, 3.0, 1.0]
+    free is new_mind_of of shipped
+    mind_think of [g, g.me, free]
+    wish is atan2 of [g.me.wy, g.me.wx]
+    fly is with_hands_of of [STEADY, new_mind_of of shipped, seed]
+    was is null
+    since is 0
+    for t in range of 60:
+        g.tick is t
+        fly of [g, g.me]
+        way is turn_of of ((atan2 of [g.me.wy, g.me.wx]) - wish)
+        if way != was:
+            append of [off, abs of way]
+            if was != null:
+                append of [kept, t - since]
+            was is way
+            since is t
+assert of [(max of off) <= STEADY.off + 0.000001 and (max of off) > 0.6 * STEADY.off, f"it swims up to {max of off} beside its wish, the script up to {STEADY.off}"]
+assert of [(min of kept) == STEADY.every, f"and turns no sooner than the script does ({min of kept})"]
+print of f"  as slow and as unsteady as a script: feels a mouth after {min of late} to {max of late} ticks, overlooks {overlooked} of 60: ok"
+
+print of "All mind tests passed"

@@ -1,0 +1,59 @@
+# test: All climbs passed
+# The arithmetic the trainer lives by (tools/evolve.eigs), on a hill whose top is
+# known: a mistake there would only show in a mind that has been bred for an hour.
+load_file of "tools/evolve.eigs"
+
+print of "=== Evolve ==="
+
+# a change is known by its seed alone, for whoever tries it and whoever counts it
+a is change_of of [7, 2000]
+assert of [([v for v in a]) == ([v for v in (change_of of [7, 2000])]), "the same seed gives the same change"]
+assert of [([v for v in a]) != ([v for v in (change_of of [8, 2000])]), "another seed another one"]
+middle is (sum of [v for v in a]) / 2000
+width is sqrt of ((sum of [v * v for v in a]) / 2000)
+assert of [(abs of middle) < 0.1 and width > 0.9 and width < 1.1, f"it is spread evenly around nothing ({middle}, {width})"]
+print of "  a change and its seed: ok"
+
+# forwards and backwards are mirrored at where one stands, a stride makes it longer
+AT is [1.0, -2.0, 0.5]
+up is shifted of [AT, [1.0, 3.0, 1.0], 5, 0.2]
+down is shifted of [AT, [1.0, 3.0, 1.0], 5, -0.2]
+short is shifted of [AT, [1.0, 1.0, 1.0], 5, 0.2]
+for j in range of 3:
+    assert of [(abs of (up[j] + down[j] - 2.0 * AT[j])) < 1e-12 and up[j] != AT[j], f"number {j} is tried on both sides of where it is"]
+assert of [(abs of ((up[1] - AT[1]) - 3.0 * (short[1] - AT[1]))) < 1e-12 and up[0] == short[0], "a stride of three is three times as long, and only there"]
+print of "  forwards and backwards: ok"
+
+# only the order counts, and the sign
+r is ranked of [0.1, -5.0, 2.0, 0.0]
+assert of [(abs of (r[0] - 1.73 * 2 / 4)) < 1e-12 and (abs of (r[1] + 1.73)) < 1e-12 and (abs of (r[2] - 1.73 * 3 / 4)) < 1e-12 and r[3] == 0.0, f"ranks with signs ({[v for v in r]})"]
+assert of [([v for v in r]) == ([v for v in (ranked of [0.1, -5000.0, 2.0, 0.0])]), "one lucky try counts no more than the first of the others"]
+print of "  ranks: ok"
+
+# The hill: its top is at TOP, the third number hardly matters, and every try has
+# luck of its own, the same forwards and backwards.
+TOP is [2.0, -1.0, 1.5, 0.0, -2.5, 1.0]
+STEEP is [1.0, 1.0, 0.05, 1.0, 1.0, 1.0]
+define height_at(x, luck) as:
+    return luck - (sum of [STEEP[j] * (x[j] - TOP[j]) * (x[j] - TOP[j]) for j in range of (len of TOP)])
+define climbed(stride, luck_is, steps) as:
+    local c is new_climb of [[0.0 for v in TOP], [1.0, 1.0, stride, 1.0, 1.0, 1.0], 0.07]
+    for step in range of steps:
+        local rows is []
+        for seed in range of [step * 24, step * 24 + 24]:
+            local luck is luck_is * (seed % 7)
+            append of [rows, [seed, height_at of [shifted of [c.at, c.stride, seed, 0.18], luck], height_at of [shifted of [c.at, c.stride, seed, -0.18], luck]]]
+        climb of [c, rows]
+    return [v for v in c.at]
+there is climbed of [1.0, 0.0, 120]
+for j in [0, 1, 3, 4, 5]:
+    assert of [(abs of (there[j] - TOP[j])) < 0.25, f"number {j} is at the top after 120 steps ({there[j]}, not {TOP[j]})"]
+lucky is climbed of [1.0, 64.0, 120]
+for j in range of 6:
+    assert of [(abs of (there[j] - lucky[j])) < 1e-6, f"luck that both tries share changes nothing ({there[j]}, {lucky[j]})"]
+begun is climbed of [1.0, 0.0, 12]
+longer is climbed of [3.0, 0.0, 12]
+assert of [longer[2] > begun[2] + 0.3, f"with a stride of three the one that hardly matters gets on faster ({begun[2]}, {longer[2]})"]
+print of "  up the hill: ok"
+
+print of "All climbs passed"

@@ -1,0 +1,117 @@
+# lint: allow-file E003 -- fragment: src/all.eigs is loaded first by whoever uses this
+# lint: allow-file W001 -- read by the tests and the tools
+# Somebody who has never played before plays whole runs in the program, and reads.
+# A scripted player decides what to do and does it with the keys; it is quick and
+# knows how to swim, so it does some things before it could have read about them.
+# For tools/hints.eigs and test_reading.eigs.
+
+# what finding a sentence and reading a word of it takes, in pictures: 180 words a minute
+FINDING is 30
+A_WORD is 20
+define takes_to_read(text) as:
+    return FINDING + A_WORD * (len of (split of [text, " "]))
+
+# What the pilot wants to do is done with the keys, in the next tick.
+define script_plays(app, pilot) as:
+    local me is app.game.me
+    script_pilot of [app.game, me, pilot]
+    local dash is me.dash
+    local divide_now is me.divide == 1 and (may_divide of [app.game, me]) == 1
+    me.dash is 0
+    me.divide is 0
+    local x is 0.0
+    local y is 0.0
+    if me.thr > 0.2:
+        x is me.wx
+        y is me.wy
+    for q in [["d", x], ["a", 0.0 - x], ["s", y], ["w", 0.0 - y]]:
+        dict_set of [app.keys, q[0], 0]
+        if q[1] > 0.38:
+            dict_set of [app.keys, q[0], 1]
+    if dash == 1:
+        app.dashing is DASH_KEPT
+    if divide_now:
+        _app_divides of app
+
+# Is there nothing left of what this sentence was about: a mouth, a tail, the crossing?
+define _gone_by(game, id) as:
+    if id == "sweep" or id == "beside":
+        return game.sweep == null
+    local tail is id == "tail" or id == "again"
+    if not tail and id != "ring" and id != "lead" and id != "lunge":
+        return false
+    for h in game.hunters:
+        if (_you_see of [game, h]) == 1:
+            if tail and h.state == TIRED and h.kind != LEVIATHAN:
+                return false
+            if not tail and (is_open of h) == 1:
+                return false
+    return true
+
+# One run from its start to its end, or for so many pictures. Returns in rows every
+# sentence that came up: which, in which water, for how many pictures, how many it
+# takes to read it, and why it went. And in learned what the player knew at the end.
+#   read    there was time for all of it
+#   done    you had just done what it says
+#   pushed  another one took its place, while what it was about was still there
+#   over    it went, and nothing came in its place
+#   screen  the cards came up, or the end
+# And in mute for how many pictures the pool stood still without a word about it.
+define run_and_read(skill, seed, most) as:
+    local app is new_app of [seed, blank_record of null, load_minds of null]
+    app_resize of [1024, 640]
+    app.seed is seed - 1
+    app_start of [app, "you"]
+    local pilot is new_pilot of [json_decode of (json_encode of SKILLS[skill]), seed]
+    local rows is []
+    local up is null
+    local mute is 0
+    local t is 0
+    loop while app.screen != "end" and t < most:
+        if app.screen == "part":
+            app.since is UNREAD
+            app_press of [app, "part0"]
+        if app.game.over == 0:
+            script_plays of [app, pilot]
+        app.idle is 0
+        app_tick of app
+        app.events is []
+        t is t + 1
+        local now is app.guide.now
+        if app.screen != "play":
+            now is ""
+        elif app.guide.hold > 0 and now == "":
+            mute is mute + 1
+        if up != null:
+            # (in slow motion it is not every picture that is a tick)
+            if now == up.id and app.guide.held >= up.held:
+                up.pictures is up.pictures + 1
+                up.held is app.guide.held
+                if app.guide.done > 0:
+                    up.done is 1
+            else:
+                up["why"] is "over"
+                if up.done == 1:
+                    up["why"] is "done"
+                elif up.pictures >= up.needs:
+                    up["why"] is "read"
+                elif app.screen != "play":
+                    up["why"] is "screen"
+                elif now != "" and not (_gone_by of [app.game, up.id]):
+                    up["why"] is "pushed"
+                append of [rows, up]
+                up is null
+        if up == null and now != "":
+            local text is guide_says of [app.guide, app.hand]
+            up is {"id": now, "text": text, "at": t, "water": app.game.water, "pictures": 1, "held": app.guide.held, "needs": takes_to_read of text, "done": 0, "why": ""}
+    return {"rows": rows, "learned": app.guide.learned, "mute": mute}
+
+# The sentences of one run that came up and were never read, and what they ask for
+# was never done, then or later.
+define never_read(run) as:
+    local out is []
+    for r in run.rows:
+        if not (list_contains of [out, r.id]) and not (list_contains of [run.learned, r.id]):
+            if (len of [q for q in run.rows if q.id == r.id and (q.why == "read" or q.why == "done")]) == 0:
+                append of [out, r.id]
+    return out

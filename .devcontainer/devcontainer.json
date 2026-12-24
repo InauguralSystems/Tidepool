@@ -6,8 +6,9 @@
 
   // EIGS_DIR/PATH are baked into the image; prove the toolchain resolves.
   // In a Codespace: `make test` (headless), `make run`/`make shot` (gfx, under
-  // a display or Xvfb).
-  "postCreateCommand": "eigenscript --version && echo \"EIGS_DIR=$EIGS_DIR\"",
+  // a display or Xvfb). The checkout belongs to whoever made it, not to root, and
+  // git does not read such a folder until it is told that it may.
+  "postCreateCommand": "git config --global --add safe.directory ${containerWorkspaceFolder} && eigenscript --version && echo \"EIGS_DIR=$EIGS_DIR\"",
 
   "customizations": {
     "vscode": {

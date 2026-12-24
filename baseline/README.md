@@ -1,5 +1,10 @@
 # Tidepool#79 baseline (ML-package migration, EigenScript#1410)
 
+> **The network this is a baseline of has left the game** (`docs/DESIGN.md`, section 11).
+> The lane clones the commit that still has it, so what is written here goes on working.
+> But there is nothing in Tidepool any more that the package could take over: its minds
+> are bred, without gradients.
+
 This directory will hold the trained DQN policy that the move to the pure-`.eigs`
 ML package (EigenScript#1410) is graded against. The baseline exists so that
 "no regression" is measured, not asserted.

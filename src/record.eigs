@@ -1,0 +1,162 @@
+# lint: allow-file E003 -- fragment: persistence.eigs and story.eigs are loaded first by the entry point
+# ============================================================
+# Tidepool: what is remembered between runs
+# ============================================================
+#   deepest    how many pools deep you may go: one more than you have won
+#   depth      the pool you chose to swim in, GENTLE_DEPTH for the gentle one
+#   champion   who won the last pool; she is the leviathan of the next one
+#   wore       the parts she had then, in the order of PART_NAMES: 0, 1, or 2 for one
+#              that had grown double
+#   fed        what she lived on: grazer, hunter or both
+#   grazer, hunter, both    runs won on that diet
+#   gentle     how often you won the gentle pool. Nothing you do there counts
+#              towards the rest: it is easier, and a time swum there says nothing.
+define blank_record() as:
+    return {"runs": 0, "wins": 0, "water": 0, "fastest": 0, "deepest": 0, "depth": 0, "champion": "", "wore": [0 for i in range of PARTS], "fed": "", "grazer": 0, "hunter": 0, "both": 0, "gentle": 0, "learned": [], "sound": 1, "line": {}}
+
+# What was last read or written here. What is not new is never written: whoever only
+# opens the window and closes it again leaves the file as it is.
+_last is {"path": "", "text": "", "damaged": 0}
+define load_record(path) as:
+    _last.damaged is 0
+    local r is _read_record of path
+    _last.path is path
+    _last.text is json_encode of r
+    return r
+
+# 1 when the file could not be read and was put aside
+define record_damaged() as:
+    return _last.damaged
+
+# A missing or damaged file is a fresh start, never a crash. A damaged one is kept
+# under another name: perhaps it can be mended.
+define _read_record(path) as:
+    local r is blank_record of null
+    if not (file_exists of path):
+        return r
+    try:
+        local text is read_text of path
+        local kept is null
+        try:
+            kept is json_decode of text
+        catch err:
+            if err.kind != "value":
+                throw of err
+        if (type of kept) != "dict":
+            rename of [path, f"{path}.bad"]
+            _last.damaged is 1
+            return r
+        for k in keys of r:
+            if has_key of [kept, k]:
+                if (type of kept[k]) == (type of r[k]):
+                    r[k] is kept[k]
+    catch err:
+        if err.kind != "type_mismatch" and err.kind != "io":
+            throw of err
+    for k in ["runs", "wins", "fastest", "deepest", "grazer", "hunter", "both", "gentle"]:
+        r[k] is clamp of [floor of r[k], 0, 1000000000]
+    r.wore is _parts_in of (r.wore)
+    if not (list_contains of [["grazer", "hunter", "both"], r.fed]):
+        r.fed is ""
+    r.sound is clamp of [floor of r.sound, 0, 1]
+    r.water is clamp of [floor of r.water, 0, WATERS]
+    r.depth is clamp of [floor of r.depth, GENTLE_DEPTH, r.deepest]
+    if r.depth < 0:
+        r.depth is GENTLE_DEPTH
+    return r
+
+# What a file says about parts, as far as it makes sense.
+define _parts_in(kept) as:
+    local out is [0 for i in range of PARTS]
+    for i in range of (min of [PARTS, len of kept]):
+        if (type of kept[i]) == "num":
+            out[i] is clamp of [floor of kept[i], 0, 2]
+    return out
+
+# how long the line in this record has watched you
+define _watched(r) as:
+    if (type of r.line["lessons"]) == "num":
+        return r.line.lessons
+    return 0
+
+# Another window may have written the file since. What only grows is not taken back,
+# and of two lines the one stays that has watched you longer.
+define _no_less(r, other) as:
+    for k in ["runs", "wins", "water", "deepest", "grazer", "hunter", "both", "gentle"]:
+        r[k] is max of [r[k], other[k]]
+    if other.fastest > 0 and (r.fastest == 0 or other.fastest < r.fastest):
+        r.fastest is other.fastest
+    if r.champion == "":
+        r.champion is other.champion
+        r.wore is other.wore
+        r.fed is other.fed
+    if (_watched of other) > (_watched of r):
+        r.line is other.line
+
+# Returns 0 when it cannot be written: a full disk costs the record, not the game.
+define save_record(path, r) as:
+    if path == _last.path and (json_encode of r) == _last.text:
+        return 1
+    try:
+        if starts_with of [path, "saves/"]:
+            mkdir of "saves"
+        _no_less of [r, _read_record of path]
+        local text is json_encode of r
+        if (atomic_write_text of [path, text]) == 1:
+            _last.path is path
+            _last.text is text
+            return 1
+    catch err:
+        if err.kind != "io":
+            throw of err
+    return 0
+
+# The next pool on the button: the first, then each one deeper that is open to
+# you, then the gentle one.
+define next_pool(r) as:
+    if r.depth < 0:
+        r.depth is 0
+    elif r.depth < r.deepest:
+        r.depth is r.depth + 1
+    else:
+        r.depth is GENTLE_DEPTH
+
+define pool_name(depth) as:
+    if depth < 0:
+        return "the gentle pool"
+    return f"pool {depth + 1}"
+
+# Add a finished run; `name` is who you were at the end. Returns what was a
+# best: "", "water", "fastest", "pool" (a deeper one is open to you now) or
+# "gentle" (that one is won, and the first pool is chosen for the next run).
+define record_run(r, game, name) as:
+    local best is ""
+    r.runs is r.runs + 1
+    if game.depth < 0:
+        if game.won == 0:
+            return ""
+        r.gentle is r.gentle + 1
+        r.depth is 0
+        return "gentle"
+    if game.won == 1:
+        r.wins is r.wins + 1
+        r.champion is name
+        r.wore is [p for p in game.me.parts]
+        r.fed is diet_of of game
+        r[r.fed] is r[r.fed] + 1
+        if r.fastest == 0 or game.tick < r.fastest:
+            r.fastest is game.tick
+            best is "fastest"
+        # whoever won without dying is not where it is hard yet: two pools at once
+        local opens is game.depth + 1
+        if game.back < 0:
+            opens is opens + 1
+        if opens > r.deepest:
+            r.deepest is opens
+            r.depth is opens
+            best is "pool"
+    if game.water + game.won > r.water:
+        r.water is game.water + game.won
+        if best == "":
+            best is "water"
+    return best

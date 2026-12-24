@@ -1,0 +1,1 @@
+- `make faults` breaks the rules, the picture, the app, the sounds, the hints, the mind and the tools, one thing at a time and each time in a private copy, and reports which breaks the tests do not notice. `make lint` says which of them no longer find their text.

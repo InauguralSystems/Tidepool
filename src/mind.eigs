@@ -1,0 +1,448 @@
+# lint: allow-file E003 -- fragment: constants, math_utils, cells, food and hunters are loaded first by the entry point
+# lint: allow-file W001 -- the senses are read by the trainer and by the pictures
+# ============================================================
+# Tidepool: the mind of a cell
+# ============================================================
+# Ten times a second a mind looks in sixteen directions. For each one it
+# senses the same few things, and gives the direction one score for swimming
+# there and one for dashing there. It swims to the best one.
+#
+# The weights are the same for all directions, so a mind that has learned to
+# fear a mouth on its left fears one on its right. It is a network of one
+# layer, small enough to read: a row for each sense, a column for each score.
+# train.eigs finds the numbers by trying: nobody wrote them.
+
+WAYS is 16
+WAY_ARC is TAU / WAYS
+WAY_X is buffer of WAYS
+WAY_Y is buffer of WAYS
+for _k in range of WAYS:
+    WAY_X[_k] is cos of (_k * WAY_ARC)
+    WAY_Y[_k] is sin of (_k * WAY_ARC)
+
+# What it senses in a direction. Nearer things count for more.
+S_PLANT is 0
+S_PREY is 1
+S_MEAT is 2
+S_TAIL is 3
+S_HUNTER is 4
+S_BEHIND is 5
+S_LANE is 6
+S_DASHED is 7
+S_KIN is 8
+S_BLOOM is 9
+S_AHEAD is 10
+S_DRIFT is 11
+S_HOME is 12
+S_HUNGER is 13
+S_READY is 14
+S_ONE is 15
+# The last row is no sense, and the picture of the pool has only zeros for it.
+# Its two numbers say how full the cell is when it divides: in quiet water, and
+# with a mouth open on it. At 1 it waits until it has been full.
+S_DIVIDE is 16
+SENSES is 17
+SENSE_NAMES is ["plants", "prey", "meat", "soft tails", "hunters", "a hunter behind", "a lane there", "a lane there after a dash", "kin", "the next bloom", "straight on", "drifting there", "home", "hunger", "a dash ready", "always", "dividing"]
+
+THINK_EVERY is 6
+SEES is 11.0
+# kin are only felt this near, skin to skin
+KIN_SEES is 3.0
+
+# A thing in one direction is also a little in the directions beside it.
+_BLUR is buffer of [WAYS, WAYS]
+for _k in range of WAYS:
+    for _q in [[0, 1.0], [1, 0.8], [15, 0.8], [2, 0.35], [14, 0.35]]:
+        _BLUR[_k * WAYS + (_k + _q[0]) % WAYS] is _q[1]
+
+define _splat(x, sense_no, dx, dy, w) as:
+    local a is (atan2 of [dy, dx]) / WAY_ARC
+    local lo is floor of a
+    local part is a - lo
+    local i is (lo % WAYS) * SENSES + sense_no
+    local j is ((lo + 1) % WAYS) * SENSES + sense_no
+    x[i] is x[i] + w * (1.0 - part)
+    x[j] is x[j] + w * part
+
+define _sense_plants(game, c, x, first, count) as:
+    local plants is game.plants
+    for i in range of count:
+        local p is plants[first + i]
+        if p.active == 1:
+            local dx is torus_delta of [c.px, p.px, WORLD_W]
+            local dy is torus_delta of [c.py, p.py, WORLD_H]
+            local d is sqrt of (dx * dx + dy * dy)
+            if d < SEES and not (is_yours of [game, c, p]):
+                local gap is max of [0.0, d - c.r]
+                _splat of [x, S_PLANT, dx, dy, 1.0 / ((1.0 + gap) * (1.0 + gap))]
+
+# How dangerous a lane would be after going `far` units in each direction:
+# 1 inside it, falling to 0 a unit outside. ax, ay is the cell seen from where
+# the lane starts.
+define _sense_lane(x, sense_no, ax, ay, fx, fy, half, long, far, weight) as:
+    for k in range of WAYS:
+        local px is ax + WAY_X[k] * far
+        local py is ay + WAY_Y[k] * far
+        local along is px * fx + py * fy
+        if along > 0.0 - half and along < long:
+            local aside is py * fx - px * fy
+            if aside < 0.0:
+                aside is 0.0 - aside
+            local q is (1.0 + half - aside) * weight
+            if q > weight:
+                q is weight
+            local i is k * SENSES + sense_no
+            if q > x[i]:
+                x[i] is q
+
+# The same for a sting: 1 inside the ring. ax, ay is the cell seen from its
+# middle.
+define _sense_ring(x, sense_no, ax, ay, ring, far, weight) as:
+    for k in range of WAYS:
+        local px is ax + WAY_X[k] * far
+        local py is ay + WAY_Y[k] * far
+        local q is (1.0 + ring - (sqrt of (px * px + py * py))) * weight
+        if q > weight:
+            q is weight
+        local i is k * SENSES + sense_no
+        if q > x[i]:
+            x[i] is q
+
+# how far a cell gets in t seconds, swimming, and after a dash
+define _swims(c, t) as:
+    return (cell_speed of c) * t
+define _dashes(c, t) as:
+    return (cell_speed of c) * t + (dash_speed of c) * (1.0 - (exp of (0.0 - CELL_GRIP * t))) / CELL_GRIP
+
+# can a cell that is so far from the tail of a tired hunter still be there in time?
+define can_reach_tail(h, far) as:
+    return far < (h.spec.tired - h.t) * TICK * 8.0 + 1.0
+
+define sense(game, c) as:
+    local x0 is buffer of [WAYS, SENSES]
+    # food: the plants of the blooms near by, the strays, and the next bloom
+    local best is 0.0
+    local best_dx is 1.0
+    local best_dy is 0.0
+    for b in range of BLOOMS:
+        local bloom is game.blooms[b]
+        local dx is torus_delta of [c.px, bloom.px, WORLD_W]
+        local dy is torus_delta of [c.py, bloom.py, WORLD_H]
+        local d is sqrt of (dx * dx + dy * dy)
+        if d < SEES + BLOOM_R:
+            _sense_plants of [game, c, x0, b * BLOOM_PLANTS, BLOOM_PLANTS]
+        local left is bloom.left / (6.0 + d)
+        if left > best:
+            best is left
+            best_dx is dx
+            best_dy is dy
+    if best > 0.0:
+        _splat of [x0, S_BLOOM, best_dx, best_dy, 1.0]
+    _sense_plants of [game, c, x0, BLOOMS * BLOOM_PLANTS, STRAYS]
+    for g in game.grazers:
+        if g.active == 1:
+            local dx is torus_delta of [c.px, g.px, WORLD_W]
+            local dy is torus_delta of [c.py, g.py, WORLD_H]
+            local d is sqrt of (dx * dx + dy * dy)
+            local gap is d - c.r - g.r
+            if gap < SEES and not (is_yours of [game, c, g]):
+                _splat of [x0, S_PREY, dx, dy, g.worth / GRAZER_WORTH / (1.0 + (max of [0.0, gap]))]
+    for m in game.meat:
+        local dx is torus_delta of [c.px, m.px, WORLD_W]
+        local dy is torus_delta of [c.py, m.py, WORLD_H]
+        local d is sqrt of (dx * dx + dy * dy)
+        local gap is d - c.r
+        if gap < SEES and not (is_yours of [game, c, m]):
+            _splat of [x0, S_MEAT, dx, dy, 1.0 / (1.0 + (max of [0.0, gap]))]
+    # kin, and for a daughter the way home to you
+    for k in game.cells:
+        if k.id != c.id:
+            local dx is torus_delta of [c.px, k.px, WORLD_W]
+            local dy is torus_delta of [c.py, k.py, WORLD_H]
+            local d is sqrt of (dx * dx + dy * dy)
+            if d < SEES:
+                _splat of [x0, S_KIN, dx, dy, max of [0.0, 1.0 - (d - c.r - k.r) / KIN_SEES]]
+            if k.id == game.me.id:
+                if c.gift >= GIFT_LEAST and k.bar < GIFT_BELOW:
+                    _splat of [x0, S_HOME, dx, dy, HOME_MOST]
+                elif d > HOME_NEAR:
+                    _splat of [x0, S_HOME, dx, dy, min of [HOME_MOST, (d - HOME_NEAR) / HOME_FULL]]
+    # hunters
+    for h in game.hunters:
+        local dx is torus_delta of [c.px, h.px, WORLD_W]
+        local dy is torus_delta of [c.py, h.py, WORLD_H]
+        local d is sqrt of (dx * dx + dy * dy)
+        local gap is max of [0.0, d - c.r - h.r]
+        if h.state == FLEE:
+            if not (is_yours of [game, c, h]) and (c.kin == 0 or h.kind != LEVIATHAN):
+                _splat of [x0, S_PREY, dx, dy, 3.0 / (1.0 + gap)]
+        elif h.state == TIRED:
+            local tail is h.links[(len of h.links) - 1]
+            local tx is torus_delta of [c.px, tail[0], WORLD_W]
+            local ty is torus_delta of [c.py, tail[1], WORLD_H]
+            local far is max of [0.0, (sqrt of (tx * tx + ty * ty)) - c.r]
+            if (tail_is_free of [game, h, c]) and (can_reach_tail of [h, far]):
+                _splat of [x0, S_TAIL, tx, ty, 2.0 / (2.0 + far)]
+        elif gap < SEES and h.state != FEED and h.state != BOLT:
+            local q is 1.0 - gap / SEES
+            local w is q * q
+            if h.state == PATROL or h.state == STALK or h.small == 1:
+                w is w * 0.3
+            _splat of [x0, S_HUNTER, dx, dy, w]
+    local x is matmul of [_BLUR, x0]
+    # what lies in every direction after a stroke that way
+    for h in game.hunters:
+        if h.spec.ring > 0.0 and (is_open of h) == 1:
+            local ax is torus_delta of [h.px, c.px, WORLD_W]
+            local ay is torus_delta of [h.py, c.py, WORLD_H]
+            local t is 0.1
+            if h.state == WINDUP:
+                t is max of [t, (h.windup - h.t) * TICK]
+            local ring is h.spec.ring + c.r * HURT_SHARE + 0.15
+            _sense_ring of [x, S_LANE, ax, ay, ring, _swims of [c, t], 1.0]
+            _sense_ring of [x, S_DASHED, ax, ay, ring, _dashes of [c, t], 1.0]
+        elif h.state == WINDUP or h.state == LUNGE:
+            local lane is lane_of of h
+            local ax is (torus_delta of [h.px, c.px, WORLD_W]) - lane[0]
+            local ay is (torus_delta of [h.py, c.py, WORLD_H]) - lane[1]
+            local fx is cos of h.ang
+            local fy is sin of h.ang
+            local left is 0.0
+            local weight is 1.0
+            local long is lane[2] - h.r
+            if h.state == WINDUP:
+                left is (h.windup - h.t) * TICK
+                if h.t <= h.windup - h.lock:
+                    # it is still aiming
+                    weight is 0.5
+            else:
+                long is long * (1.0 - h.t / h.spec.lunge)
+            # it strikes from the end of what it still swims
+            local on is long - (lunge_reach of h)
+            if h.state == LUNGE:
+                on is 0.0
+            local t is left + (max of [0.0, ax * fx + ay * fy - on - h.r]) / h.spec.speeds[LUNGE]
+            t is clamp of [t, 0.1, 0.6]
+            local half is h.r + c.r * HURT_SHARE + 0.15
+            _sense_lane of [x, S_LANE, ax, ay, fx, fy, half, long + half, _swims of [c, t], weight]
+            _sense_lane of [x, S_DASHED, ax, ay, fx, fy, half, long + half, _dashes of [c, t], weight]
+    if game.sweep != null:
+        local s is game.sweep
+        local ax is torus_delta of [s.px, c.px, WORLD_W]
+        local ay is torus_delta of [s.py, c.py, WORLD_H]
+        local fx is cos of s.ang
+        local fy is sin of s.ang
+        local half is SWEEP_R + c.r * HURT_SHARE + 0.3
+        local ahead is ax * fx + ay * fy - s.along
+        if ahead > 0.0 - half:
+            # seen from the head of it
+            ax is ax - fx * s.along
+            ay is ay - fy * s.along
+            _sense_lane of [x, S_LANE, ax, ay, fx, fy, half, 99.0, _swims of [c, 0.5], 1.0]
+            _sense_lane of [x, S_DASHED, ax, ay, fx, fy, half, 99.0, _dashes of [c, 0.5], 1.0]
+    local ca is cos of c.ang
+    local sa is sin of c.ang
+    local vx is c.vx / CELL_SPEED
+    local vy is c.vy / CELL_SPEED
+    local hunger is 1.0 - c.bar / BAR_FULL
+    local ready is can_dash of c
+    # nobody swims home through a lane
+    local calm is calm_of of x
+    for k in range of WAYS:
+        local i is k * SENSES
+        x[i + S_HOME] is x[i + S_HOME] * calm
+        x[i + S_BEHIND] is x[((k + 8) % WAYS) * SENSES + S_HUNTER]
+        x[i + S_AHEAD] is WAY_X[k] * ca + WAY_Y[k] * sa
+        x[i + S_DRIFT] is WAY_X[k] * vx + WAY_Y[k] * vy
+        x[i + S_HUNGER] is hunger
+        x[i + S_READY] is ready
+        x[i + S_ONE] is 1.0
+    return x
+
+# 1 in open water, 0 in the lane of an open mouth
+define calm_of(x) as:
+    local worst is 0.0
+    for k in range of WAYS:
+        if x[k * SENSES + S_LANE] > worst:
+            worst is x[k * SENSES + S_LANE]
+    return 1.0 - worst
+
+# ---- a mind ------------------------------------------------------------
+# w has a row for each sense and two columns: swim there, dash there. A daughter
+# of a line (habits.eigs) is born with a little less than was bred. own is what is
+# added to it because of her player, and young what would be if she had seen nothing;
+# for any other mind both are null. yours says for each sense when such a habit last
+# decided where she swims, and when it decided a dash. felt are the weights of the
+# last thought.
+define new_mind_of(w) as:
+    return {"w": w, "bred": w, "own": null, "young": null, "felt": w, "x": null, "s": null, "way": 0, "yours": [-1000 for i in range of (SENSES * 2)]}
+
+# A mind that knows nothing: it swims straight on. Only two numbers are written
+# by hand. A cell is trained alone, so its feelings for kin and for home cannot
+# be: they say how a family spreads out and holds together.
+define blank_mind() as:
+    local w is buffer of [SENSES, 2]
+    w[S_KIN * 2] is -0.8
+    w[S_HOME * 2] is 1.0
+    return w
+
+# Which of the others mean anything: hunger and the like are the same in every
+# direction, so they cannot choose one, and a dash is judged by what is at
+# stake. (Where a dash would end counts for the way it goes as well, because it
+# dashes the way it swims.)
+GO_SENSES is [S_PLANT, S_PREY, S_MEAT, S_TAIL, S_HUNTER, S_BEHIND, S_LANE, S_DASHED, S_BLOOM, S_AHEAD, S_DRIFT]
+DASH_SENSES is [S_PREY, S_MEAT, S_TAIL, S_HUNTER, S_BEHIND, S_LANE, S_DASHED, S_HUNGER, S_ONE]
+define mind_free() as:
+    local out is [i * 2 for i in GO_SENSES]
+    for i in DASH_SENSES:
+        append of [out, i * 2 + 1]
+    append of [out, S_DIVIDE * 2]
+    append of [out, S_DIVIDE * 2 + 1]
+    return out
+
+# ---- a mind as text ----------------------------------------------------
+# First how many lives it took to find it, then one line for each sense: its
+# weight for swimming, its weight for dashing, and its name.
+define mind_to_text(w, lives) as:
+    local lines is [f"{lives} lives"]
+    for i in range of SENSES:
+        append of [lines, f"{w[i * 2]} {w[i * 2 + 1]} {SENSE_NAMES[i]}"]
+    return (join of [lines, "\n"]) + "\n"
+
+# Returns {"w", "lives"}.
+define mind_from_text(text) as:
+    local lines is split of [trim of text, "\n"]
+    if (len of lines) != SENSES + 1:
+        throw of {"kind": "value", "message": f"a mind has {SENSES + 1} lines, not {len of lines}"}
+    local head is split of [lines[0], " "]
+    if (len of head) != 2 or head[(len of head) - 1] != "lives":
+        throw of {"kind": "value", "message": "the first line of a mind says how many lives it took"}
+    local w is buffer of [SENSES, 2]
+    for i in range of SENSES:
+        local words is split of [lines[i + 1], " "]
+        if (len of words) < 3 or (join of [words[2:], " "]) != SENSE_NAMES[i]:
+            throw of {"kind": "value", "message": f"line {i + 2} of a mind should be two numbers and '{SENSE_NAMES[i]}'"}
+        w[i * 2] is num of words[0]
+        w[i * 2 + 1] is num of words[1]
+    return {"w": w, "lives": num of head[0]}
+
+define load_mind(path) as:
+    try:
+        return mind_from_text of (read_text of path)
+    catch err:
+        throw of {"kind": err.kind, "message": f"{path}: {err.message}"}
+
+# The minds that ship with the game, the youngest first and the trained one
+# last. Without the files a cell knows nothing.
+MIND_FILES is ["assets/minds/mind_0.txt", "assets/minds/mind_1.txt", "assets/minds/mind_2.txt", "assets/minds/mind.txt"]
+define load_minds() as:
+    local out is []
+    for path in MIND_FILES:
+        if file_exists of path:
+            append of [out, load_mind of path]
+    if (len of out) == 0:
+        append of [out, {"w": blank_mind of null, "lives": 0}]
+    return out
+
+# What a mind makes of each direction, for showing it: how strongly it wants
+# to go there for something to eat, and how strongly it fears what is there. (A
+# hunter behind it holds it back too, but in that direction there is nothing to see.)
+WANT_SENSES is [S_PLANT, S_PREY, S_MEAT, S_TAIL, S_BLOOM]
+FEAR_SENSES is [S_HUNTER, S_LANE, S_DASHED]
+define mind_feelings(mind) as:
+    local want is buffer of WAYS
+    local fear is buffer of WAYS
+    if mind.x == null:
+        return [want, fear]
+    local w is mind.felt
+    for k in range of WAYS:
+        local i is k * SENSES
+        for q in WANT_SENSES:
+            want[k] is want[k] + mind.x[i + q] * w[q * 2]
+        for q in FEAR_SENSES:
+            fear[k] is fear[k] - mind.x[i + q] * w[q * 2]
+        want[k] is max of [0.0, want[k]]
+        fear[k] is max of [0.0, fear[k]]
+    return [want, fear]
+
+# Would she have gone another way without what she has from you? Then the sense
+# whose habit weighs most between the two ways drew her there. young says what every
+# way would be worth to her if she had seen nothing.
+YOUR_SENSES is [S_PREY, S_TAIL]
+define _note_yours(game, c, mind, x, young, best) as:
+    local was is 0
+    for k in range of WAYS:
+        if young[k * 2] > young[was * 2]:
+            was is k
+    local off is (was - best + WAYS) % WAYS
+    if off > 1 and off < WAYS - 1:
+        local most is 0.0
+        local cause is -1
+        for q in YOUR_SENSES:
+            local more is mind.own[q * 2] * (x[best * SENSES + q] - x[was * SENSES + q])
+            if more > most:
+                most is more
+                cause is q
+        if cause >= 0:
+            mind.yours[cause * 2] is game.tick
+    if c.dash == 1 and young[best * 2 + 1] <= 0.0:
+        for q in [S_PREY, S_TAIL]:
+            if x[best * SENSES + q] > 0.0:
+                mind.yours[q * 2 + 1] is game.tick
+
+# Look, and write what it wants into the cell.
+define mind_think(game, c, mind) as:
+    local x is sense of [game, c]
+    local w is mind.w
+    local own is mind.own
+    # In a gentle pool she bites the leviathan whatever you taught her: somebody who
+    # has never dared to bite a tail can win there too.
+    if game.water == BOSS_WATER and game.depth < 0:
+        w is mind.bred
+        own is null
+    # in the lane of an open mouth nothing is a matter of taste
+    local calm is calm_of of x
+    mind.felt is w
+    if own != null:
+        mind.felt is add of [w, multiply of [own, calm]]
+    local s is matmul of [x, mind.felt]
+    local best is 0
+    for k in range of WAYS:
+        if s[k * 2] > s[best * 2]:
+            best is k
+    mind.x is x
+    mind.s is s
+    mind.way is best
+    # a little to the side of the better neighbour
+    local l is s[((best + 15) % WAYS) * 2]
+    local r is s[((best + 1) % WAYS) * 2]
+    local bend is l - 2.0 * s[best * 2] + r
+    local a is best * 1.0
+    if bend < -0.0000001:
+        a is a + 0.5 * (l - r) / bend
+    c.wx is cos of (a * WAY_ARC)
+    c.wy is sin of (a * WAY_ARC)
+    c.thr is 1.0
+    c.dash is 0
+    if s[best * 2 + 1] > 0.0 and (can_dash of c) == 1:
+        c.dash is 1
+    if own != null:
+        _note_yours of [game, c, mind, x, matmul of [x, add of [w, multiply of [mind.young, calm]]], best]
+    c.divide is 0
+    if (may_divide of [game, c]) == 1:
+        local filled is c.bar / BAR_FULL
+        if c.full == 1:
+            filled is 1.0
+        local from_ is [mind.w[S_DIVIDE * 2], mind.w[S_DIVIDE * 2 + 1]]
+        if mind.own != null:
+            from_ is [from_[i] + mind.own[S_DIVIDE * 2 + i] for i in range of 2]
+        if filled >= calm * from_[0] + (1.0 - calm) * from_[1]:
+            c.divide is 1
+
+# Fly a cell for one tick: think now and then, and keep swimming in between.
+define mind_pilot(game, c, mind) as:
+    if (game.tick + c.id) % THINK_EVERY == 0 or mind.x == null:
+        mind_think of [game, c, mind]
+    else:
+        c.dash is 0
+        c.divide is 0
