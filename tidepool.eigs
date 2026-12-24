@@ -11,7 +11,7 @@
 
 load_file of "src/all.eigs"
 
-USAGE is ["eigenscript tidepool.eigs", "  --seed 42       swim in this pool: its number is on the pause and the last screen", "", "Without a window:", "  --demo 7200     the trained brain swims, for so many ticks at most (60 a second)", "  --batch 20      so many pools, one after the other", "  --version"]
+USAGE is ["eigenscript tidepool.eigs", "  --seed 42       swim in this pool: its number is on the pause and the last screen", "", "Without a window:", "  --demo 7200     the trained brain swims, for so many ticks at most (60 a second)", "  --batch 20      so many pools, one after the other, for 7200 ticks unless --demo says else", "  --version"]
 
 RECORD_PATH is "saves/record.json"
 WINDOW_W is 1024
@@ -33,7 +33,7 @@ define _whole_number(text) as:
     return -1
 
 define parse_args(argv) as:
-    local cli is {"demo": 0, "seed": -1, "batch": 1, "version": 0, "help": 0}
+    local cli is {"demo": 0, "seed": -1, "batch": 0, "version": 0, "help": 0}
     local i is 0
     loop while i < (len of argv):
         local name is argv[i]
@@ -52,6 +52,9 @@ define parse_args(argv) as:
         i is i + 1
     if cli.seed < 0:
         cli.seed is (monotonic_ns of null) % 1000000
+    if cli.batch > 0 and cli.demo == 0:
+        cli.demo is 7200
+    cli.batch is max of [1, cli.batch]
     return cli
 
 # The trained brain plays without a window; one line for each run.
@@ -79,7 +82,7 @@ define keep(record) as:
     return 0
 
 define play(seed) as:
-    if not (gfx_open of [WINDOW_W, WINDOW_H, "Tidepool"]):
+    if (no_screen of null) == 1 or not (gfx_open of [WINDOW_W, WINDOW_H, "Tidepool"]):
         print of "tidepool: no window. It needs SDL2 and a display."
         exit of 1
     sprites_open of null

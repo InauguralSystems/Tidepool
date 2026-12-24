@@ -3,7 +3,7 @@
 #
 #   eigenscript tools/what_if.eigs "BITE_COST is 34.0" -- tools/playtest.eigs --pilot steady
 #   eigenscript tools/what_if.eigs "GRAZER_WORTH is 8.0" "SHOWN_CALM is 240" -- test_rules.eigs
-#   eigenscript tools/what_if.eigs 's@"tired": 106@"tired": 60' -- tools/dodge_window.eigs --kind eel
+#   eigenscript tools/what_if.eigs 's@"tired": 132@"tired": 60' -- tools/dodge_window.eigs --kind eel
 #
 # Every change before the -- is made in src/ and must fit exactly one place:
 #   NAME is VALUE   the line that begins with "NAME is " gets a new value; NAME

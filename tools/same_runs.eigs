@@ -7,7 +7,9 @@
 #
 # Plays whole runs with scripted players, daughters and parts, in pools of
 # several depths, and prints for each one line that depends on where everything
-# was at every tenth tick. A single unit in the last place anywhere shows.
+# was at every tenth tick, and on all that happened in every tick: what the
+# sounds, the hints and the tally are made of. A single unit in the last place
+# anywhere shows.
 #
 #   --secs N       stop each run after so many seconds                    (400)
 load_file of "src/all.eigs"
@@ -27,6 +29,8 @@ for q in RUNS:
     mark is {"n": 1}
     pilot is new_pilot of [q[0], q[1]]
     define watched(g, c) as:
+        for e in g.events:
+            mark.n is mixed of [mark.n, json_encode of e]
         if g.tick % 10 == 0:
             local line is f"{g.me.px} {g.me.py} {g.me.bar} {g.calm} {len of g.meat}"
             for h in g.hunters:

@@ -6,8 +6,14 @@
 # The dictionary names every option and its usual value, and comes back with
 # what was given. Where the usual value is a number, a whole number is wanted.
 # Anything that cannot be read ends the program with 2, and so does a count of
-# none: a tool that has done nothing must not look like one that is content.
+# none: a tool that has done nothing must not look like one that is content. A
+# file that is to be written (out, log) needs a folder that is there: that is said
+# before the work, not after it.
+#
+# With OPTIONS_ONLY set in its environment a program names its options and ends with
+# 0 as soon as they are read. That is how test_commands tries what the documents say.
 HOW_MANY is ["procs", "runs", "pools", "pairs", "litters", "secs", "times", "ticks"]
+WRITTEN is ["out", "log"]
 define read_options(argv, o, program) as:
     local i is 0
     loop while i < (len of argv):
@@ -18,13 +24,25 @@ define read_options(argv, o, program) as:
         if (type of o[name]) == "str":
             o[name] is argv[i + 1]
         else:
+            local v is 0.5
             try:
-                o[name] is floor of (num of argv[i + 1])
+                v is num of argv[i + 1]
             catch e:
-                print of f"{program}: {argv[i]} takes a number, not {argv[i + 1]}"
+                v is 0.5
+            if v != (floor of v):
+                print of f"{program}: {argv[i]} takes a whole number, not {argv[i + 1]}"
                 exit of 2
+            o[name] is floor of v
             if o[name] < 1 and list_contains of [HOW_MANY, name]:
                 print of f"{program}: {argv[i]} is how many, so it has to be at least 1"
                 exit of 2
+        if (list_contains of [WRITTEN, name]) and argv[i + 1] != "":
+            local folder is path_dir of argv[i + 1]
+            if folder != "" and not (file_exists of folder):
+                print of f"{program}: {argv[i]} {argv[i + 1]}: there is no folder {folder}"
+                exit of 2
         i is i + 2
+    if (env_get of "OPTIONS_ONLY") != null:
+        print of f"{program}: options read ({join of [keys of o, " "]})"
+        exit of 0
     return o

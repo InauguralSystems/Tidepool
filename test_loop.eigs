@@ -5,6 +5,11 @@
 # functions below; everything else is tidepool.eigs as it is.
 world is {"ms": 0.0, "paints": 0.0, "pictures": 0, "events": [], "said": {}, "open": 0, "freed": 0}
 
+# (there is a screen, whatever this is started on)
+define env_get(name) as:
+    if name == "DISPLAY":
+        return ":0"
+    return null
 define gfx_open(_) as:
     world.open is 1
     draw_record_begin of null

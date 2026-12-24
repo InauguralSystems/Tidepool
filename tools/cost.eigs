@@ -7,7 +7,7 @@
 #   --less N     without the first N of the layers of light, up to 3, as the game
 #                goes on when a machine cannot paint them all in time  (0)
 #   --limit MS   end with 1 if a whole frame is slower than this in one of the
-#                waters, counting the 99th of 100 frames               (none)
+#                waters, counting the 99th of 100 frames; only with a window (none)
 #
 # Somebody swims about, with a daughter beside them, in each of the five waters.
 # Of every time the middle one is shown, and the 99th of 100. One frame at 60
@@ -100,14 +100,29 @@ define machine() as:
     return f"on {count} x {name}, load {load}"
 
 o is read_options of [args of null, {"window": "", "ticks": 900, "less": 0, "limit": ""}, "cost"]
-print of (machine of null)
+define refuse(text) as:
+    print of f"cost: {text}"
+    exit of 2
+define a_number(text) as:
+    try:
+        return num of text
+    catch e:
+        return 0
 w is 1366
 h is 768
 if o.window != "":
-    size is split of [o.window, "x"]
-    w is num of size[0]
-    h is num of size[1]
-    if not (gfx_open of [w, h, "Tidepool: how long does a frame take?"]):
+    size is [a_number of t for t in (split of [o.window, "x"])]
+    if (len of size) != 2 or (min of size) < 100 or (max of size) > 10000:
+        refuse of f"--window takes a size like 1366x768, not {o.window}"
+    w is floor of size[0]
+    h is floor of size[1]
+if o.limit != "" and (a_number of o.limit) <= 0:
+    refuse of f"--limit takes milliseconds, not {o.limit}"
+if o.limit != "" and o.window == "":
+    refuse of "--limit is about a whole frame, and without --window none is painted"
+print of (machine of null)
+if o.window != "":
+    if (no_screen of null) == 1 or not (gfx_open of [w, h, "Tidepool: how long does a frame take?"]):
         print of "cost: no window; it needs SDL2 and a display"
         exit of 2
 else:

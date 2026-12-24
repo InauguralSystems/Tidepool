@@ -2,7 +2,7 @@
 
 Tidepool is a single-player game that runs locally on the EigenScript
 interpreter. It opens no network sockets and stores only local files
-(`models/`, `saves/`). The realistic attack surface is small, but reports are
+(`saves/`). The realistic attack surface is small, but reports are
 welcome.
 
 ## Reporting a vulnerability
@@ -19,10 +19,10 @@ to reproduce and the affected EigenScript version.
   belong in the [EigenScript](https://github.com/InauguralSystems/EigenScript)
   repository, which has its own security process.
 - Tidepool's own scope is the `.eigs` game/trainer code: e.g. unsafe handling
-  of save files (`saves/`) or model files (`models/`) loaded from disk.
+  of save files (`saves/`) or of the files that hold a mind (`assets/minds/`, or
+  whichever one is given to `eval_policy.eigs` and `train.eigs`).
 
 ## Supported versions
 
 The latest release on `main` is supported. Tidepool tracks a pinned EigenScript
-version (see `.devcontainer/Dockerfile`'s `EIGS_REF`); run
-against that or newer (the neural policy's flat buffers need v0.19.0+).
+version (see `.devcontainer/Dockerfile`'s `EIGS_REF`); run against that or newer.

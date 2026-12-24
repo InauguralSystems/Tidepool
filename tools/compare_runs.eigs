@@ -6,8 +6,12 @@
 # Games are paired by seed, so the luck of the draw is the same on both sides.
 # For every number: the mean before and after, the mean change, and a 95%
 # interval for that change from 2,000 resamples of the pairs. An interval that
-# contains 0 is reported as "no clear change", whatever the means look like.
+# contains 0 is reported as "no clear change", whatever the means look like, and
+# where fewer than six pairs differ there is no verdict at all.
 # For every word column (how a game ended, say): how often each word came up.
+#
+# A column `pilot` says who played. Where a file holds several players, each of
+# them gets a table of their own: a rule can help one and hurt another.
 import data
 load_file of "tools/run_stats.eigs"
 
@@ -24,4 +28,20 @@ for i in range of 2:
     if (len of tables[i]) == 0 or not (has_key of [tables[i][0], "seed"]):
         print of f"{argv[i]}: no rows, or no 'seed' column"
         exit of 2
-print of (report_text of (compare_runs of [tables[0], tables[1]]))
+games is 0
+for q in (by_player of [tables[0], tables[1]]):
+    try:
+        found is compare_runs of [q[1], q[2]]
+    catch e:
+        print of f"compare_runs: {e.message}"
+        exit of 2
+    if q[0] != "":
+        print of f"== {q[0]}"
+    print of (report_text of (found))
+    games is games + found.games
+alone is in_one_file of [tables[0], tables[1]]
+if (len of alone) > 0:
+    print of f"in one of the files only, so not compared: {join of [alone, ", "]}"
+if games == 0:
+    print of "compare_runs: nothing to compare, the files have no game in common"
+    exit of 2

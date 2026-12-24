@@ -1,0 +1,69 @@
+# test: All commands understood
+# A command that is written down has to be one that its program still understands. Each
+# in the documents, and each at the top of a tool, is given to a shell as it is written,
+# and ends as soon as its options are read (OPTIONS_ONLY, see tools/options.eigs). And
+# the other way round: whatever a tool takes is named at its top.
+EXE is exe_path of null
+# how a command begins; make hands its variable on to a tool
+BEGINS is ["$EIG ", "eigenscript ", "make playtest PLAY=", "make hints HINTS=", "make cost COST="]
+# where it ends, if not with its line
+ENDS is ["`", "  ", " | ", " > ", " #"]
+# not for the command line: how a tool hires its workers
+OWN is ["work", "school"]
+
+define said_by(script) as:
+    local shell is "eigenscript() { \"$EIG\" \"$@\"; }\nmake() { env -u MAKEFLAGS -u MAKELEVEL make -s EIG=\"$EIG\" \"$@\"; }\n"
+    return exec_capture of (["env", f"EIG={EXE}", "OPTIONS_ONLY=1", "sh", "-c", shell + script])
+define files_in(patterns) as:
+    return split of [trim of ((exec_capture of (["sh", "-c", f"ls {patterns}"]))[1]), "\n"]
+define reads_options(file) as:
+    return (file_exists of file) and file != "tools/options.eigs" and (contains of [read_text of file, "read_options of ["])
+
+# the command in a line, or ""
+define command_in(line) as:
+    for begins in BEGINS:
+        local at_ is index_of of [line, begins]
+        if at_ >= 0:
+            local found is line[at_:]
+            for ends in ENDS:
+                local to is index_of of [found, ends]
+                if to >= 0:
+                    found is found[:to]
+            return found
+    return ""
+
+print of "=== Commands ==="
+tools is [f for f in (files_in of "*.eigs tools/*.eigs") if (reads_options of f) and not (starts_with of [f, "test_"])]
+tried is 0
+silent is []
+# (an audit speaks of the program of its day)
+for file in (files_in of "README.md CLAUDE.md CONTRIBUTING.md $(ls docs/*.md | grep -v docs/audit) .claude/skills/*/SKILL.md .claude/rules/*.md *.eigs tools/*.eigs"):
+    here is 0
+    for line in (split of [read_text of file, "\n"]):
+        command is command_in of line
+        words is split of [command, " "]
+        if (len of words) > 1 and ((words[0] == "make") or (reads_options of words[1]) or words[1] == "tools/what_if.eigs") and not (starts_with of [file, "test_"]):
+            # (N stands for any number; and a test does not read options, it would run)
+            shown is str_replace of [str_replace of [command, "--first N", "--first 1"], "-- test_rules.eigs", "-- tools/same_runs.eigs"]
+            r is said_by of shown
+            assert of [r[0] == 0 and (contains of [r[1], ": options read ("]), f"{file} says {command}, and that ends with {r[0]}: {r[1]}"]
+            here is here + 1
+    tried is tried + here
+    if here == 0 and (list_contains of [tools, file]):
+        append of [silent, file]
+assert of [(len of silent) == 0, f"every tool shows at its top how to start it ({join of [silent, ", "]})"]
+print of f"  {tried} commands as they are written: ok"
+
+for tool in tools:
+    top is ""
+    for line in (split of [read_text of tool, "\n"]):
+        if not (starts_with of [line, "#"]):
+            break
+        top is top + line + "\n"
+    said is (said_by of f"eigenscript {tool}")[1]
+    names is split of [(split of [said, "options read ("])[1], " "]
+    for name in [str_replace of [trim of n, ")", ""] for n in names]:
+        assert of [(list_contains of [OWN, name]) or (contains of [top, f"--{name}"]), f"{tool} takes --{name}, and its top does not say so"]
+print of f"  {len of tools} tools name every option they take: ok"
+print of ""
+print of "All commands understood"

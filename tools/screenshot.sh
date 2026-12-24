@@ -6,7 +6,8 @@
 # the README screenshot and to iterate on the renderer without a monitor.
 #
 # Usage: tools/screenshot.sh <eigenscript-binary> <harness.eigs> <out.png>
-#   env: W, H  window size (default 1024x640)
+#   env: W, H  size of the virtual screen (default 1024x640); how large the window
+#              on it is, the harness says itself
 #
 # Deps: Xvfb (apt install xvfb), xwd (apt install x11-apps), python3 + PIL.
 set -euo pipefail

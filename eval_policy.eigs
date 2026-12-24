@@ -72,7 +72,8 @@ define hire(command) as:
 define share_out(o) as:
     local me is exe_path of null
     local hands is []
-    for p in range of o.procs:
+    # (more programs than lives would leave some with nothing to say)
+    for p in range of (min of [o.procs, o.pools * WATERS]):
         append of [hands, spawn of [hire, [me, "eval_policy.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--minds", o.minds, "--against", o.against, "--pools", f"{o.pools}", "--first", f"{o.first}", "--secs", f"{o.secs}"]]]
     local rows is []
     for h in hands:

@@ -128,3 +128,14 @@ define draw_rrect(args) as:
         append of [_draw.ops, {"op": "rrect", "a": a}]
     else:
         gfx_rrect of a
+
+# Is there no screen to open a window on? On Linux SDL then takes a driver that
+# shows nothing, says that all is well, and a game would play unseen. (Whoever
+# wants another driver names it in SDL_VIDEODRIVER.)
+define no_screen() as:
+    if not (file_exists of "/proc/self"):
+        return 0
+    for name in ["DISPLAY", "WAYLAND_DISPLAY", "SDL_VIDEODRIVER"]:
+        if (env_get of name) != null and (env_get of name) != "":
+            return 0
+    return 1

@@ -9,8 +9,10 @@
 # A scripted player who has been told nothing yet plays whole runs in the program.
 # The table says how often each sentence came up, and why it went: read (there was
 # time for all of it), done (the player had just done it), pushed aside by a more
-# urgent one, over (its moment had passed), or the screen changed. A sentence that
-# is never read in a run, and never done either, has taught nothing.
+# urgent one, over (its moment had passed), or the screen changed; and how often it
+# was too short to be read, whyever it went: whoever has just done it by chance has
+# not learned what it says. A sentence that is never read in a run, and never done
+# either, has taught nothing.
 load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
 load_file of "tools/reader.eigs"
@@ -42,10 +44,10 @@ unobserved:
         for id in (never_read of run):
             append of [missed, id]
 print of f"{o.pilot}, {o.runs} runs from pool {o.first}: {(len of rows) / o.runs} sentences a run"
-print of f"  {wide of ["", 10]}{wide of ["came up", 9]}{join of [[wide of [w, 8] for w in WHYS], ""]}runs in which it was never read, nor done"
+print of f"  {wide of ["", 10]}{wide of ["came up", 9]}{join of [[wide of [w, 8] for w in WHYS], ""]}too short  runs in which it was never read, nor done"
 for g in GUIDE:
     mine is [r for r in rows if r.id == g.id]
     if (len of mine) > 0:
-        print of f"  {wide of [g.id, 10]}{wide of [len of mine, 9]}{join of [[wide of [len of [r for r in mine if r.why == w], 8] for w in WHYS], ""]}{len of [id for id in missed if id == g.id]}"
+        print of f"  {wide of [g.id, 10]}{wide of [len of mine, 9]}{join of [[wide of [len of [r for r in mine if r.why == w], 8] for w in WHYS], ""]}{wide of [len of [r for r in mine if r.pictures < r.needs], 11]}{len of [id for id in missed if id == g.id]}"
 well is len of [r for r in rows if r.why == "read" or r.why == "done"]
-print of f"read or done: {well} of {len of rows}"
+print of f"read or done: {well} of {len of rows}; too short: {len of [r for r in rows if r.pictures < r.needs]}"

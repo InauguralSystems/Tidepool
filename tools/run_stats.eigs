@@ -4,13 +4,25 @@ import stats
 
 RESAMPLES is 2000
 FEWEST_PAIRS is 8
+# So many of the pairs have to differ before it is called a change. Where only
+# four do, a coin would have them all on one side one time in eight.
+FEWEST_DIFFER is 6
+
+# The rows of a file by their seed. A seed that occurs twice would be paired with
+# whichever comes last.
+define _by_seed(rows) as:
+    local out is {}
+    for row in rows:
+        if has_key of [out, f"{row.seed}"]:
+            throw of {"kind": "value", "message": f"seed {row.seed} occurs twice in one file"}
+        dict_set of [out, f"{row.seed}", row]
+    return out
 
 # Rows of both files matched by seed: [[before, after], ...], plus how many
 # rows found no partner.
 define pair_runs(before, after) as:
-    local by_seed is {}
-    for row in after:
-        dict_set of [by_seed, f"{row.seed}", row]
+    local by_seed is _by_seed of after
+    _by_seed of before
     local pairs is []
     for row in before:
         local other is by_seed[f"{row.seed}"]
@@ -33,6 +45,37 @@ define mean_interval(vals) as:
 define is_num(v) as:
     return (type of v) == "num" or (type of v) == "int" or (type of v) == "float"
 
+# Who played, from the column `pilot`, if there is one.
+define _players(rows) as:
+    local out is []
+    for row in rows:
+        local name is row.pilot
+        if name != null and not (list_contains of [out, name]):
+            append of [out, name]
+    return out
+
+# A rule need not do the same for everybody, so whoever plays in both files is
+# compared alone: [[name, before, after], ...]. Two files with one player each
+# are compared whoever it is.
+define by_player(before, after) as:
+    local a is _players of before
+    local b is _players of after
+    if (len of a) < 2 and (len of b) < 2:
+        return [["", before, after]]
+    return [[name, [r for r in before if r.pilot == name], [r for r in after if r.pilot == name]] for name in a if list_contains of [b, name]]
+
+# ... and who is in one of two such files only
+define in_one_file(before, after) as:
+    local a is _players of before
+    local b is _players of after
+    local out is []
+    if (len of a) > 1 or (len of b) > 1:
+        out is [name for name in a if not (list_contains of [b, name])]
+        for name in b:
+            if not (list_contains of [a, name]):
+                append of [out, name]
+    return out
+
 # One dict per column the two files share.
 define compare_runs(before, after) as:
     seed_random of 1
@@ -53,8 +96,13 @@ define compare_runs(before, after) as:
                 local change is [b[i] - a[i] for i in range of (len of a)]
                 local ci is mean_interval of (change)
                 local verdict is "no clear change"
+                local differ is len of [v for v in change if v != 0]
                 if out.games < FEWEST_PAIRS:
                     verdict is "too few games"
+                elif differ == 0:
+                    verdict is "the same"
+                elif differ < FEWEST_DIFFER:
+                    verdict is f"only {differ} differ"
                 elif ci[0] > 0:
                     verdict is "UP"
                 elif ci[1] < 0:
