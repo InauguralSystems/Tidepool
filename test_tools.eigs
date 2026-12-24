@@ -199,7 +199,8 @@ define count_hints() as:
     assert of [contains of [said, f" of {up}; too short: {short}\n"], f"and that is what is told ({said})"]
 
 # A gate that has not looked does not say that all is well: a linter that says nothing,
-# or dies; and a picture of the screen that comes in another form.
+# or dies; a picture of the screen that comes in another form; and a test that ends well
+# although the runtime had to record every assignment for one word in a file it loads.
 define gates_look() as:
     write_text of ["dies", "#!/bin/sh\necho 'fine: no issues found'\nkill -SEGV $$\n"]
     exec_capture of (["chmod", "+x", "dies"])
@@ -208,6 +209,11 @@ define gates_look() as:
         assert of [r[0] == q[1], f"lint with {q[0]} leaves with {r[0]}: {r[1]}"]
     local r is exec_capture of (["python3", "tools/xwd2png.py", "--check"])
     assert of [r[0] == 0 and (index_of of [r[1], "reads every form"]) >= 0, f"every form of dump is read ({r[0]}, {r[1]})"]
+    write_text of ["test_zz_word.eigs", "# test: well done\nload_file of \"zz_word.eigs\"\nprint of \"well done\"\n"]
+    for q in [["d[\"who\"] is 2", 0], ["d.who is 2", 1]]:
+        write_text of ["zz_word.eigs", f"d is \{\"who\": 1\}\n{q[0]}\n"]
+        r is exec_capture of (["bash", "tools/test.sh", exe_path of null, "test_zz_word"])
+        assert of [r[0] == q[1] and (contains of [r[1], "records every assignment"]) == (q[1] == 1), f"a test that loads '{q[0]}' leaves with {r[0]}: {r[1]}"]
     print of "  gates that look: ok"
 
 # started from elsewhere it would find neither its pictures nor its mind
@@ -236,8 +242,11 @@ define reads_its_options() as:
     assert of [r[0] == 0 and (index_of of [r[1], "seed 7: "]) >= 0 and (index_of of [r[1], "seed 8: "]) >= 0, f"--batch swims in one pool after the other ({r[1]})"]
     # where there is no screen it says so, and does not play unseen
     if file_exists of "/proc/self":
-        for words in ["", "--batch 1 --seed 7"]:
-            r is exec_capture of (["sh", "-c", f"env -u DISPLAY -u WAYLAND_DISPLAY -u SDL_VIDEODRIVER SDL_AUDIODRIVER=dummy timeout -s KILL 30 '{exe_path of null}' tidepool.eigs {words}"])
+        # (a game without a screen would never end; a run without one does, on a busy
+        # machine after a while)
+        for q in [["", 60], ["--batch 1 --seed 7", 500]]:
+            local words is q[0]
+            r is exec_capture of (["sh", "-c", f"env -u DISPLAY -u WAYLAND_DISPLAY -u SDL_VIDEODRIVER SDL_AUDIODRIVER=dummy timeout -s KILL {q[1]} '{exe_path of null}' tidepool.eigs {words}"])
             if words == "":
                 assert of [r[0] == 1 and (index_of of [r[1], "no window"]) >= 0, f"without a screen there is no game ({r[0]}, {r[1]})"]
             else:
@@ -256,10 +265,10 @@ define judge_minds() as:
             append of [command, word]
         return exec_capture of (command)
     local bred is "assets/minds/mind.txt"
-    local how is "--against novice --pools 4 --secs 40 --procs 2"
-    local r is judged of (split of [f"--minds {bred} {how}", " "])
+    local trial is "--against novice --pools 4 --secs 40 --procs 2"
+    local r is judged of (split of [f"--minds {bred} {trial}", " "])
     assert of [r[0] == 0 and (index_of of [r[1], "\n  passes: "]) >= 0, f"the bred mind is better than a novice ({r[0]}, {r[1]})"]
-    r is judged of (split of [f"--minds {bred},assets/minds/mind_0.txt {how}", " "])
+    r is judged of (split of [f"--minds {bred},assets/minds/mind_0.txt {trial}", " "])
     assert of [r[0] == 1 and (index_of of [r[1], "\n  passes: "]) >= 0 and (index_of of [r[1], "\n  does NOT pass: "]) > (index_of of [r[1], "mind_0.txt"]), f"the newborn is not, and one good mind of two is not enough ({r[0]}, {r[1]})"]
     # (and more programs than lives do not leave some with nothing to say)
     r is judged of (split of [f"--minds {bred} --pools 2 --secs 1 --procs 40", " "])
@@ -267,7 +276,7 @@ define judge_minds() as:
     # with the eyes and the hand of a novice it is no longer what it was, and says so
     local lives is {}
     for hands in ["", " --hands novice"]:
-        r is judged of (split of [f"--minds {bred} {how} --out lives.csv{hands}", " "])
+        r is judged of (split of [f"--minds {bred} {trial} --out lives.csv{hands}", " "])
         lives[hands] is [num of v for v in (column of ["lives.csv", "worth"])]
         assert of [((index_of of [r[1], "; the minds with the eyes and the hand of novice)"]) >= 0) == (hands != ""), f"it says whose hands ({hands}: {r[1]})"]
     local arms is column of ["lives.csv", "arm"]

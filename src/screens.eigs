@@ -146,9 +146,11 @@ define _draw_waters(game, x, y, w) as:
                 _icon of [f"dark_{FAMILY[kinds[i]]}", kx, at_y + row / 2, px of 26, 230]
         local ty is at_y + (row - (gfx_text_height of _ui.small)) / 2
         ui_text of [x + (px of 82), ty, names, _ui.small, ink]
-        if here:
-            local you is "you are here"
-            ui_text of [x + w - (px of 10) - (gfx_text_width of [you, _ui.small]), ty, you, _ui.small, INK_TEAL]
+        # (its row is lit; in a narrow window that has to be enough)
+        local you is "you are here"
+        local you_x is x + w - (px of 10) - (gfx_text_width of [you, _ui.small])
+        if here and you_x > x + (px of 90) + (gfx_text_width of [names, _ui.small]):
+            ui_text of [you_x, ty, you, _ui.small, INK_TEAL]
     return y + WATERS * row
 
 define _sure_label(app, id, label) as:
@@ -172,27 +174,33 @@ define draw_pause(app) as:
     local worn is _worn_below of app
     if worn != "":
         y is ui_lines of [cx, y, f"{app.story.champion}, who won the last pool, is the leviathan. {worn}", _ui.small, INK_AMBER, w - (px of 28)]
-    # what you were told last: there may have been no time to read it
-    local told is app.guide.log
-    if w < h and (len of told) > 1:
-        told is told[0:1]
-    for id in told:
-        y is ui_lines of [cx, y + (px of 3), guide_text of [id, app.hand], _ui.small, INK, w - (px of 28)]
     # You are in the middle of the window, and it stays free, so that you see where
     # you stopped: the menu on one side, and on the other what lives where and what
-    # you have grown. In a tall window they are above and below you.
+    # you have grown. Where there is no room beside you they are above and below you.
+    local free is (LEAN + game.me.r) * _cam.k
+    local tall_one is w * PAUSE_SIDE - (px of 8) < w / 2 + free
+    # what you were told last: there may have been no time to read it. As much of it as
+    # there is room for above you.
+    local told is app.guide.log
+    if tall_one and (len of told) > 1:
+        told is told[0:1]
+    for id in told:
+        local says is guide_text of [id, app.hand]
+        local deep is (len of (ui_wrap of [says, _ui.small, w - (px of 28)])) * ((gfx_text_height of _ui.small) + 1)
+        if tall_one or y + (px of 3) + deep < h / 2 - free:
+            y is ui_lines of [cx, y + (px of 3), says, _ui.small, INK, w - (px of 28)]
     local menu_x is w * PAUSE_MENU_X
     local menu_y is h * 0.36
     local right is w - (px of 14)
     local wide is min of [px of 400, right - w * PAUSE_SIDE]
     local left is right - wide
     local top is h * 0.31
-    if w < h:
+    if tall_one:
         menu_x is cx
         menu_y is y + (px of 8)
         wide is min of [px of 440, w - (px of 28)]
         left is cx - wide / 2
-        top is h / 2 + (LEAN + game.me.r) * _cam.k + (px of 14)
+        top is h / 2 + free + (px of 14)
     _menu of [[["resume", "Go on"], ["again", _sure_label of [app, "again", "New pool"]], ["sound", _sound_label of app], ["title", _sure_label of [app, "title", "Title"]]], menu_x, menu_y, px of 210, px of 38, px of 10]
     # your parts side by side, or in two rows where their names would touch
     local has is [p for p in range of PARTS if game.me.parts[p] > 0]
@@ -419,14 +427,14 @@ define draw_end(app) as:
     local t is app.tally
     local wide is w - (px of 40)
     local y is ui_lines of [w / 2, h * 0.485, f"{clock_text of game.tick} in {pool_name of game.depth}, {WATER_NAMES[game.water]}", _ui.head, INK, wide]
-    y is ui_lines of [w / 2, y, f"{_diet_line of game}  She dodged {count_text of [t.dodged, "lunge"]}, bit {count_text of [t.bites, "tail"]} and ate {count_text of [t.kills + t.swallowed + t.outgrown, "hunter"]}.", _ui.small, INK_DIM, wide]
+    y is ui_lines of [w / 2, y, f"{_diet_line of game} She dodged {count_text of [t.dodged, "lunge"]}, bit {count_text of [t.bites, "tail"]} and ate {count_text of [t.kills + t.swallowed + t.outgrown, "hunter"]}.", _ui.small, INK_DIM, wide]
     local people is []
     if (len of names) > 1:
         append of [people, f"You were {join of [names, ", then "]}."]
     if game.water == BOSS_WATER and app.story.champion != "":
         append of [people, f"The leviathan was {app.story.champion}."]
     if (len of people) > 0:
-        y is ui_lines of [w / 2, y, join of [people, "  "], _ui.small, INK_DIM, wide]
+        y is ui_lines of [w / 2, y, join of [people, " "], _ui.small, INK_DIM, wide]
     local learned is _learned_line of app.line
     if learned != "":
         y is ui_lines of [w / 2, y, f"Your line does as you do: {learned}.", _ui.small, INK_BLUE, wide]
@@ -463,7 +471,7 @@ define _watched_line(app) as:
         if app.pick == 0:
             return "The brain before its first life. It feels nothing yet, and swims straight on."
         mind is f"The same brain after {pick_name of [app, app.pick]}."
-    return f"{mind}  Green streaks draw it, red dots scare it, and the white point is where it goes."
+    return f"{mind} Green streaks draw it, red dots scare it, and the white point is where it goes."
 
 # The minds side by side, youngest first; the one that swims is lit. Returns where
 # all this ends.

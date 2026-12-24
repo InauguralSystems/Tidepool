@@ -167,26 +167,26 @@ define _whose(g, id) as:
 
 define _watch_events(g, w) as:
     for e in g.events:
-        local what is e.what
-        if not (list_contains of [KNOWN, what]):
-            _fail of [g, f"'{what}' is an event the picture and the sound know"]
-        dict_set of [w.seen, what, 1]
-        if what == "bitten":
+        local deed is e.what
+        if not (list_contains of [KNOWN, deed]):
+            _fail of [g, f"'{deed}' is an event the picture and the sound know"]
+        dict_set of [w.seen, deed, 1]
+        if deed == "bitten":
             local last is w.bites[f"{e.n}"]
             if last != null:
                 if g.tick - last < 60:
                     _fail of [g, f"a bite buys a second of safety ({g.tick - last} ticks)"]
             w.bites[f"{e.n}"] is g.tick
-        elif what == "full":
+        elif deed == "full":
             w.full[f"{e.n}"] is 1
-        elif what == "tail_bitten":
+        elif deed == "tail_bitten":
             # whoever bites one has seen enough of it
             w.shown is 1
-        elif what == "lunge":
+        elif deed == "lunge":
             if (_outside of [e.x, e.y]) < 0.0 and (_whose of [g, e.n]) != null:
                 if (_whose of [g, e.n]).small == 1:
                     w.shown is 1
-        elif what == "windup" or what == "notice":
+        elif deed == "windup" or deed == "notice":
             local h is _whose of [g, e.n]
             if h != null:
                 if h.small == 0 and h.kind != LEVIATHAN and w.hunted == 0:
@@ -195,24 +195,24 @@ define _watch_events(g, w) as:
                     w.lates is w.lates + 1 - w.shown
                     if w.shown == 0 and g.tick - w.entered < 600:
                         _fail of [g, f"in a new water nobody comes for you before you have seen how it is done ({KIND_NAMES[h.kind]}, after {g.tick - w.entered} ticks)"]
-        elif what == "lock":
+        elif deed == "lock":
             local h is _whose of [g, e.n]
             if h != null:
                 if h.spec.ring == 0.0:
                     if g.tick - w.aimed < 48:
                         _fail of [g, f"a dash that met one aim is back before the next one stops ({g.tick - w.aimed} ticks)"]
                     w.aimed is g.tick
-        elif what == "sweep_warning":
+        elif deed == "sweep_warning":
             w.warned is g.tick
-        elif what == "sweep" and g.tick - w.warned < 150:
+        elif deed == "sweep" and g.tick - w.warned < 150:
             _fail of [g, f"the leviathan's lane is seen for two seconds and a half before it comes ({g.tick - w.warned})"]
-        elif what == "gift":
+        elif deed == "gift":
             if e.worth < 10.0 or e.worth > 25.0:
                 _fail of [g, f"a gift is worth a quarter of the bar at most ({e.worth})"]
             # (the bar before this tick, in which a dash may have cost two more)
             if w.bar >= 52.1:
                 _fail of [g, f"and is for whoever has less than half of one ({w.bar})"]
-        elif what == "became_kin":
+        elif deed == "became_kin":
             local lost is -1
             for p in range of PARTS:
                 if w.hers != null:
@@ -220,7 +220,7 @@ define _watch_events(g, w) as:
                         lost is p
             if e.lost != lost:
                 _fail of [g, f"the part you are told you lost is the one you lost ({e.lost}, not {lost})"]
-        elif what == "divided":
+        elif deed == "divided":
             # twice what is left to her is what there was
             local had is g.me.bar * 2.0
             if (had < 75.0 and (w.ripe == 0 or had < 65.0)) or g.water != w.water + 1:

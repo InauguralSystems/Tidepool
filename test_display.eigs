@@ -100,7 +100,7 @@ for water in [0, BOSS_WATER]:
 # lose something, and whoever lives has something left that can be seen.
 for size in [[1024, 640], [1366, 768], [480, 720]]:
     cam_resize of [size[0], size[1]]
-    ui_open_fonts of (sqrt of (size[0] * size[1] / 655360.0))
+    ui_open_fonts of (ui_scale_of of [size[0], size[1]])
     last is 0
     for i in range of 101:
         bar is max of [0.4, 1.0 * i]
@@ -148,11 +148,16 @@ for q in [[74.0, 0, "dim", "dim"], [76.0, 0, "lit", "dim"], [100.0, 1, "lit", "l
 g is empty_pool of BOSS_WATER
 show of g
 assert of [(lit of "divide") == "nowhere" and (lit of "double") == "nowhere", "where nobody divides nothing is said of it"]
+for q in [[BOSS_WATER - 1, 1], [BOSS_WATER, 0]]:
+    g is empty_pool of (q[0])
+    g.ate is [GREEN, SNAPPER]
+    show of g
+    assert of [(len of [o for o in (draw_ops of null) if o.op == "text" and o.a[2] == "to grow"]) == q[1], f"and what there is to grow is shown while there is something to grow (water {q[0] + 1})"]
 # Each of these words lies on a breath of dark, whatever the water behind it; and in a
 # narrow window, where two of them would touch, there is the one that comes next.
 for size in [[1024, 640], [480, 720]]:
     cam_resize of [size[0], size[1]]
-    ui_open_fonts of (sqrt of (size[0] * size[1] / 655360.0))
+    ui_open_fonts of (ui_scale_of of [size[0], size[1]])
     for q in [[60.0, 0, "divide"], [80.0, 0, "double"], [100.0, 1, "double"]]:
         g is empty_pool of 1
         g.me.bar is q[0]
@@ -399,7 +404,7 @@ define first_below(lesson, missed_at) as:
         g.events is []
         if n == missed_at:
             local e is tell of [g, "missed", g.me.px, g.me.py, 9]
-            e.who is g.me.id
+            e["who"] is g.me.id
             e.kind is SNAPPER
         view_tick of g
         n is n + 1
@@ -443,7 +448,7 @@ define told(away, what, kind) as:
     g.tick is g.tick + DEED_EVERY + 1
     g.events is []
     local e is tell of [g, what, d.px, d.py, d.id]
-    e.who is d.id
+    e["who"] is d.id
     e.kind is kind
     if what == "killed" or what == "swallowed":
         e.n is kind

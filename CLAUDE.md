@@ -12,8 +12,10 @@ and finish by eating the leviathan. The repo doubles as a real-world stress
 test for EigenScript — see `GAPS.md`.
 
 The game, the renderer, the pictures, the sounds and the trainer are all
-EigenScript. Python only appears in tools that check something from outside
-(`tools/plant.py`, `tools/check_frame.py`, `tools/xwd2png.py`).
+EigenScript. Python only appears in tools that look at it from outside: planted
+faults and clashing names (`tools/plant.py`, `tools/faults/`,
+`tools/shared_names.py`), pictures of the screen and sheets of pictures, and a
+training run on another machine (`tools/hf_lane/`).
 
 **`docs/DESIGN.md` says what the game is and why.** Read it before changing a
 rule. Section 9 is compared with the code by a test, and section 10 lists what
@@ -55,7 +57,7 @@ EigenScript is **not** vendored in this repo; it lives in the sibling
 `.devcontainer/Dockerfile`'s `EIGS_REF` to match CI.
 
 The **Makefile** wraps the toolchain so you don't hand-manage the binary
-path. These work from any directory:
+path. In the root of the repository (from elsewhere `make -C PATH test`):
 
 ```bash
 make build    # build the hosted EigenScript binary (no SDL2 needed)
@@ -71,7 +73,7 @@ Tools for working on the game, each with its options at the top of its file:
 make moments                          # every kind of moment on one sheet: moments.png
 make playtest PLAY="--pilot steady"   # scripted players play whole runs; who wins, who dies of what
 make faults FAULTS="rules mind"       # plant faults one by one: do the tests notice?
-make hints HINTS="--pilot novice"     # whole runs: which sentence came when, and was there time to read it?
+make hints HINTS="--pilot novice"     # whole runs: could what the game says be read? (--each 1: when it came, how long it stood)
 make cost COST="--window 1366x768"    # what a tick and a frame cost on this machine
 make sounds                           # every sound as a WAV file in sounds/
 make art ART="lane"                   # paint the pictures again, or just some
@@ -83,8 +85,8 @@ $EIG tools/same_runs.eigs                     # a fingerprint of whole runs: did
 ```
 
 Headless is enough for every test, `train.eigs` and `eval_policy.eigs`. SDL2 is
-needed for `tidepool.eigs` itself, `make moments`, `make shot` and the graphics
-oracle (`make gfx-oracle`).
+needed for `tidepool.eigs` itself, `make moments`, `make shot`, `make cost` with a
+window, and the graphics oracle (`make gfx-oracle`).
 
 **A change of the rules needs a test in `test_rules.eigs` that fails without
 it** (for lunges in `test_lunges.eigs`). `make lint` and `make test` before every
@@ -94,15 +96,15 @@ commit.
 
 (`ls src/` for the rest; the file names say what they hold.)
 
-- `src/all.eigs` loads every module in order; every program and test starts
-  with it.
+- `src/all.eigs` loads every module in order; whatever plays the game, a test
+  too, starts with it.
 - `src/hunters.eigs` is the heart: one table with a row for each kind, one state
   machine for all of them.
 - `src/lives.eigs` says what a life is worth, for the trainer and the
   evaluation alike.
-- `src/app.eigs` is the program without a window: `app_event`, `app_tick`,
-  `app_draw`. A test can play a whole session with it.
-- The renderer never calls `gfx_*` directly; it goes through `src/draw.eigs`
+- `src/app.eigs` is the program without a window: `app_event` and `app_tick`, with
+  `app_draw` in `src/screens.eigs`. A test can play a whole session with it.
+- Nothing is painted with `gfx_*` directly; it goes through `src/draw.eigs`
   so frames are headless-inspectable. Details: `.claude/rules/rendering.md`.
   The mind: `.claude/rules/neural-training.md`.
 
@@ -113,12 +115,12 @@ commit.
   see in hot loops). Never use raw Euclidean deltas on world coordinates.
 - **The `game` dict is the single source of truth.** `new_game of [seed, depth]`
   builds it; `game_tick of game` advances one step. Whoever flies a cell writes
-  its wishes into the cell (`steer`, `dash`, `divide`) before the tick; what
-  happened is in `game.events` after it. Sound, particles, hints and the tally
-  only read that list.
+  its wishes into the cell before the tick (`wx`, `wy` and `thr`, which `steer`
+  sets, `dash` and `divide`); what happened is in `game.events` after it. Sound,
+  particles, hints and the tally read that list and the pool, and change neither.
 - **A seed and the same wishes give the same run.** Nothing outside the rules
   may draw from their random numbers: `random_*` belongs to the simulation, and
-  the picture, the story and the scripted players have their own dice.
+  the particles and the scripted players have dice of their own.
 - **One threat at a time**, and every bite is drawn before it comes: these are
   promises to the player, not tuning. `docs/DESIGN.md`, section 10.
 - **Tests enrol themselves** in `make test` with a `# test:` line at their top
@@ -134,8 +136,11 @@ use `local`). What has bitten here besides:
   assigns to a bare name another file defined writes to nowhere (GAP-013), and a
   function replaces another of the same name in any file, also for code that was
   using it (GAP-018). `make lint` finds both (`tools/shared_names.py`).
-- Never call a function `observe`, `classify`, `eval` or `state_at`: the whole
-  program gets about 16 times slower (GAP-011).
+- Never call a function `observe`, `classify`, `eval` or `state_at`, and never write
+  `x.who is` or `local how is` (nor with `what`, `when`, `where`, `why`) in a file that
+  is loaded: the runtime then records every assignment of the whole program, and the
+  game takes two to three times as long. It is `x["who"] is`. `make test` fails when it
+  happens (GAP-011).
 
 ## Performance
 

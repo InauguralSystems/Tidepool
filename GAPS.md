@@ -24,12 +24,16 @@ There is no way from a buffer of bytes to an image with alpha, so
 `tools/bake_art.eigs` writes PNG files (`tools/gfx_png.eigs`) and the game
 loads them.
 
-### GAP-011: The name of a function can make the whole program slow
+### GAP-011: One word can make the whole program slow
 
-[EigenScript#3232](https://github.com/InauguralSystems/EigenScript/issues/3232).
-A function called `observe`, `classify`, `eval` or `state_at` switches off the
-fast path everywhere; the pool then runs about 16 times slower. None of ours is
-called that.
+[EigenScript#3232](https://github.com/InauguralSystems/EigenScript/issues/3232) and
+[EigenScript#3309](https://github.com/InauguralSystems/EigenScript/issues/3309).
+A function called `observe`, `classify`, `eval` or `state_at` makes the runtime record
+every assignment of the program, and so does a line like `e.who is c.id` or
+`local how is 3` (with any of the six question words) in a file that is loaded. A loop
+over dictionaries then takes up to 16 times as long, and the whole game two to three
+times. Nine such lines stood in ours until somebody looked. It is `e["who"] is c.id`
+here, and `tools/test.sh` fails a check whose program was recorded.
 
 ### GAP-012: Filled polygons cost by the row
 
@@ -101,16 +105,17 @@ returned channel id.
 ### GAP-003: Per-channel volume control
 
 Resolved by [EigenScript PR #375](https://github.com/InauguralSystems/EigenScript/pull/375)
-(2026-07-03). Tidepool keeps the channel of the heartbeat, makes it louder the
-nearer an open mouth is with `audio_volume`, and stops it with `audio_stop`.
+(2026-07-03). Tidepool keeps the channel of the heartbeat, makes it louder with
+`audio_volume` the nearer a hunter that is after somebody comes, and louder still when
+its mouth is open, and stops it with `audio_stop`.
 
 ### GAP-004: Inner-loop function-call performance
 
 Resolved upstream by the bytecode/copy-and-patch JIT in EigenScript v0.12.0
-and the `nearest_in_range` / `nearest_in_range_all` builtins. The modernization
-audit measured one representative `torus_dist_sq` call as 63,798 fewer
-Cachegrind instructions than its manual inline form. The hunters find their
-prey with `nearest_in_range`.
+and the `nearest_in_range` / `nearest_in_range_all` builtins. In the game before the
+redesign the modernization audit compared one place that called a function with the same
+place written out by hand: over 550 ticks the call was cheaper by 0.24 percent of all
+instructions. The hunters that lie in wait look for prey with `nearest_in_range`.
 
 ### GAP-005: Non-blocking channel receive
 
@@ -133,5 +138,5 @@ Resolved in EigenScript v0.18.0 by `audio_music_play`,
 ### GAP-008: Question-word assignment lint
 
 Resolved by [EigenScript issue #583](https://github.com/InauguralSystems/EigenScript/issues/583)
-(2026-07-13), which documents W019/E004. Tidepool keeps the clear `reason`
-naming but no longer needs a local house-rule workaround.
+(2026-07-13), which documents W019/E004. (Such a name still costs something in a file
+that is loaded: GAP-011.)

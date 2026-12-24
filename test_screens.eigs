@@ -1,6 +1,6 @@
 # test: All screen tests passed
-# Every screen, and every moment of the game (tools/moments.eigs), at seven
-# window sizes, drawn without a window: all text fits and can be read, every
+# Every screen, and every moment of the game (tools/moments.eigs), at windows of
+# every shape, drawn without one: all text fits and can be read, every
 # button is inside the window and clear of the others, and no frame needs more
 # draw calls or more paint than a slow laptop has, or a larger picture than the
 # runtime paints. A moment shows what it is called after, and the pause screen
@@ -11,7 +11,9 @@ load_file of "tools/gfx_layout.eigs"
 load_file of "tools/gfx_cost.eigs"
 load_file of "tools/look.eigs"
 
-SIZES is [[1366, 768], [1024, 640], [800, 600], [640, 480], [1920, 1080], [480, 720], [2560, 1440]]
+# (the small ones are the hardest for the letters, which do not shrink below eleven
+# pixels, and the flat, the square and the narrow one for everything else)
+SIZES is [[1366, 768], [1024, 640], [640, 480], [1920, 1080], [480, 720], [1000, 1000], [2560, 1080], [2560, 720]]
 # in these some pictures would be larger than the runtime paints
 HUGE is [[3840, 2160], [5120, 1440]]
 
@@ -177,7 +179,7 @@ define every_card(size) as:
             append of [ends, [0, cause, ""]]
             append of [ends, [0, cause, "water"]]
     for who in ["you", "brain"]:
-        app.who is who
+        app["who"] is who
         for q in ends:
             app.game.won is q[0]
             app.game.cause is q[1]
@@ -185,7 +187,7 @@ define every_card(size) as:
             app_goto of [app, "end"]
             look of [app, f"end {who} won {q[0]} {q[1]} {q[2]}", size]
     # a loss after which the gentle pool is offered, and a win in it
-    app.who is "you"
+    app["who"] is "you"
     app.record.wins is 0
     app.game.won is 0
     app.game.cause is "jelly"

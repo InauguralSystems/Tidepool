@@ -27,8 +27,10 @@ paths:
 - **Light means something or stays quiet.** What bites, feeds or warns glows; the
   light in the water is a net of thin threads, quieter than any lane that has turned
   white. The pixel oracle compares the two in every water (`tools/gfx_oracle.eigs`).
-  Everything that hunts wears amber, and what cannot reach you has pale eyes. Red is
-  painted as colour, not as light: added to bright water it turns white.
+  Everything that hunts wears amber, and what cannot reach you has pale eyes. A body
+  that was bitten is painted red as colour, not as light: added to a bright body red
+  turns white. (Sparks and the glow behind the bar are light; they are small, or dark
+  behind.)
 - **What you see is what the rules use.** A lane is as long and as wide as the
   lunge that follows, a ring lies where the sting will be (`test_picture.eigs`),
   and a body is painted as big as it bites (`tools/gfx_oracle.eigs` measures it
@@ -38,9 +40,9 @@ paths:
   holds a budget for both. When a machine cannot paint in time, the water gives
   up its layers of light one by one (`LAYERS` in `src/scene.eigs`; when, says
   `src/pacing.eigs`). Only decoration may go like that, never what shows a rule.
-- **The picture only reads.** Particles, the camera and the story throw their
-  own dice, never the simulation's, so a watched run is the same run
-  (`test_picture.eigs` compares the two).
+- **The picture only reads.** Particles throw dice of their own, the camera and the
+  story need none, and nobody touches the simulation's, so a watched run is the same
+  run (`test_picture.eigs` compares the two).
 - **A button is where it is drawn.** Drawing a button registers its rectangle
   and a click is tested against exactly that (`src/widgets.eigs`).
 - Runtime facts that cost time to find: an image cannot be tinted or mirrored,
@@ -61,7 +63,7 @@ make cost COST="--window 1366x768"  # what a frame costs here
 ```
 
 A new screen or state gets an entry in `tools/moments.eigs`: the sheet shows it
-and `test_screens.eigs` then checks it at seven window sizes for text that leaves
+and `test_screens.eigs` then checks it in windows of every shape for text that leaves
 the window, overlaps or is covered, and for the budget of draw calls and of paint
 (how often a frame paints the whole window over). A test that plays looks at its
 frames in the same way with `tools/look.eigs`: `test_watch.eigs` at whole runs of

@@ -128,17 +128,18 @@ mouse of ["mousedown", over[0].x + 9, over[0].y + 9, 3]
 run of 1
 assert of [me.dash_wait > 0 and app.game.water == 0, "over a button it dashes just the same"]
 # Somebody who swims towards that corner presses there as well, and longer than
-# for a click: that swims and divides nobody.
+# the slowest click: that swims and divides nobody.
 x is over[0].x + 9
 y is over[0].y + 9
 mouse of ["mousedown", x, y, 1]
 run of 1
 assert of [me.thr == 0.0, "a click on the button does not swim"]
 run of (CLICK_LASTS + 2)
-assert of [me.thr > 0.9 and me.wx > 0.0 and me.wy > 0.0, "a long press swims to where the button is"]
+assert of [me.thr > 0.9 and me.wx > 0.0 and me.wy > 0.0, "a longer press swims to where the button is"]
+run of CLICK_MOST
 mouse of ["mouseup", x, y, 1]
 run of 2
-assert of [app.game.water == 0 and me.thr == 0.0, "and letting go divides nobody"]
+assert of [app.game.water == 0 and me.thr == 0.0, "and letting go of a long one divides nobody"]
 mouse of ["mousedown", x, y, 1]
 mouse of ["mouseup", 500, 300, 1]
 run of 2
@@ -214,7 +215,18 @@ assert of [app.game.tick == tick, "nothing moves while it is paused"]
 click of "resume"
 comes_back of ["Go on goes on", tick]
 up of "d"
-# with the mouse alone
+# with the mouse alone, however slowly it is clicked (up to three quarters of a second)
+frame of null
+corner is ([r for r in _ui.hot if r.id == "pause"])[0]
+mouse of ["mousedown", corner.x + 9, corner.y + 9, 1]
+run of 42
+mouse of ["mouseup", corner.x + 9, corner.y + 9, 1]
+frame of null
+assert of [app.screen == "pause", "a slow click is a click"]
+app.hand is "keys"
+click of "resume"
+run of WAKES
+frame of null
 click of "pause"
 frame of null
 assert of [app.screen == "pause", "the button in the corner pauses as well"]
@@ -262,7 +274,8 @@ define divide_at(bar, ate) as:
     local cards is len of g.offer
     tap of "space"
     tap of "return"
-    assert of [app.screen == "part" and (len of g.offer) == cards, "a key that was meant for the pool takes no card"]
+    tap of "tab"
+    assert of [app.screen == "part" and (len of g.offer) == cards and _ui.focus == "part0", f"a key that was meant for the pool takes no card and lights no other ({_ui.focus})"]
     frame of null
     if app.mouse == 0:
         local card is ([r for r in _ui.hot if r.id == "part0"])[0]
@@ -431,8 +444,10 @@ run of (DEATH_HOLDS + END_AFTER + 2)
 assert of [app.screen == "end", "then the card comes"]
 assert of [app.save == 1 and app.record.runs == 1 and app.record.water == 3 and app.record.wins == 0, "the run is remembered"]
 assert of [app.record.line.lessons == app.line.lessons, "and so is what your line learned"]
+lit is _ui.focus
 tap of "return"
-assert of [app.screen == "end", "but not for a key that was meant for the pool"]
+tap of "s"
+assert of [app.screen == "end" and _ui.focus == lit, f"but not for a key that was meant for the pool ({_ui.focus})"]
 run of UNREAD
 tap of "return"
 assert of [app.screen == "play" and app.game.tick == 0 and app.who == "you", "ENTER swims again at once"]
@@ -673,6 +688,10 @@ child is born_of of null
 assert of [child.own == null and (len of [i for i in range of (len of first) if child.w[i] != app.young[0].w[i]]) == 0, "and a brain that knows nobody has daughters like itself"]
 tap of "right"
 assert of [app.pick == 1 and app.game.seed == seed, "so does an arrow key"]
+tap of "a"
+assert of [app.pick == 0, "and the letters you swim with"]
+tap of "d"
+assert of [app.pick == 1 and app.game.seed == seed, "both ways"]
 taught is app.line.lessons
 tap of "space"
 run of 200

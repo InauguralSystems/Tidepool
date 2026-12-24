@@ -17,6 +17,11 @@
 #
 # A test_*.eigs with none of these fails the run, so a new test cannot be
 # left out by accident. As many checks run at once as there are processors.
+#
+# A check fails too when the runtime had to record every assignment for it, which
+# makes a program two to three times slower and changes nothing else. It takes no
+# more than a word: in a file that is loaded a line like `e.who is c.id` looks to it
+# like a question about the past (GAP-011). Write e["who"] is c.id, or take another name.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 [ $# -ge 1 ] || { echo "usage: tools/test.sh EIGENSCRIPT [name...]" >&2; exit 2; }
@@ -64,16 +69,23 @@ one() { # index
         dir=$copy
     fi
     # shellcheck disable=SC2086 -- a command and its arguments, on purpose
-    (cd "$dir" && ${limit[@]+"${limit[@]}"} "$EIG" ${cmds[$1]} </dev/null) >"$LOGS/$1" 2>&1 || rc=$?
+    (cd "$dir" && EIGS_OBS_GATE_STATS=1 ${limit[@]+"${limit[@]}"} "$EIG" ${cmds[$1]} </dev/null) >"$LOGS/$1" 2>&1 || rc=$?
     [ -z "$copy" ] || rm -rf "$copy"
     local t1=$EPOCHREALTIME
     local ms=$(((${t1/./} - ${t0/./}) / 1000))
+    local gate
+    gate=$(grep '^obs-gate: ' "$LOGS/$1")
+    if [ $rc = 0 ] && { [ -z "$gate" ] || grep -q '^obs-gate: observed ' <<<"$gate"; }; then
+        printf '  FAIL %5d ms  %s: %s\n' "$ms" "${labels[$1]}" \
+            "the runtime records every assignment, or no longer says whether it does (see the top of tools/test.sh)"
+        return 1
+    fi
     if [ $rc = 0 ] && grep -qF "${marks[$1]}" "$LOGS/$1"; then
         printf '  ok   %5d ms  %s\n' "$ms" "${labels[$1]}"
         return 0
     fi
     printf '  FAIL %5d ms  %s (exit %d, wanted "%s")\n%s\n' "$ms" "${labels[$1]}" "$rc" "${marks[$1]}" \
-        "$(tail -8 "$LOGS/$1" | sed 's/^/       /')"
+        "$(grep -v '^obs-gate: ' "$LOGS/$1" | tail -8 | sed 's/^/       /')"
     return 1
 }
 

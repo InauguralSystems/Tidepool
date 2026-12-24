@@ -98,9 +98,9 @@ print of "  a chase: nobody outswims it, and it comes round: ok"
 
 # ---- a sting -------------------------------------------------------------
 # Swim straight away from it, beginning no later than a third of a second after
-# the ring is drawn, even if you were swimming at it. In the first pool and in
-# the gentle one that is enough; in the deepest, dash as well. `answers` is 0 for
-# nothing, 1 to swim, 2 to dash too; `first` is 1 for the very first mouth of all.
+# the ring is drawn, even if you were swimming at it. That is enough in every pool, the
+# deepest too, and needs no dash. `answers` is 1 for whoever does it, 0 for whoever
+# does nothing; `first` is 1 for the very first mouth of all.
 define stung(dist, speed, late, answers, depth, first is 0) as:
     local g is empty_pool of [2, depth]
     g.warned is 1 - first
@@ -120,19 +120,17 @@ define stung(dist, speed, late, answers, depth, first is 0) as:
             me.wx is 1.0
             me.wy is 0.0
             me.thr is 1.0
-            if h.t == late and answers == 2:
-                me.dash is 1
         game_tick of g
         if (len of [e for e in g.events if e.what == "bitten"]) > 0:
             return 1
         if h.state == TIRED:
             return 0
     return 0
-for q in [[GENTLE_DEPTH, 1], [0, 1], [8, 2]]:
+for depth in [GENTLE_DEPTH, 0, 8, 16, 30]:
     for dist in [0.9, 1.4, 2.0, 2.8]:
         for speed in [0.0, CELL_SPEED]:
-            assert of [(stung of [dist, speed, RING_SEEN, q[1], q[0]]) == 0 and (stung of [dist, speed, RING_SEEN, q[1], q[0], 1]) == 0, f"there is time to leave a ring (from {dist}, at speed {speed}, depth {q[0]})"]
-            assert of [(stung of [dist, speed, RING_SEEN, 0, q[0]]) == 1, "whoever stays in it is stung"]
+            assert of [(stung of [dist, speed, RING_SEEN, 1, depth]) == 0 and (stung of [dist, speed, RING_SEEN, 1, depth, 1]) == 0, f"there is time to leave a ring (from {dist}, at speed {speed}, depth {depth})"]
+            assert of [(stung of [dist, speed, RING_SEEN, 0, depth]) == 1, "whoever stays in it is stung"]
 print of "  a sting: ok"
 
 # ---- one threat at a time ----------------------------------------------

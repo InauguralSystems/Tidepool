@@ -17,6 +17,12 @@ INK_AMBER is [255, 200, 96]
 INK_RED is [255, 112, 92]
 INK_GREEN is [150, 246, 130]
 
+# How large letters and buttons are in a window. They grow with its area, as the pool
+# does; but the screens need 600 by 660 of the pixels at scale 1, and a very flat or a
+# very narrow window has no more.
+define ui_scale_of(w, h) as:
+    return min of [sqrt of (w * h / 655360.0), h / 600.0, w / 660.0]
+
 # One face at four sizes, for a window `scale` times the one the numbers were
 # chosen for. Without SDL2_ttf the numbers stay plain text scales.
 FONT is "assets/fonts/Quicksand-Bold.ttf"

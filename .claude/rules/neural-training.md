@@ -64,8 +64,9 @@ paths:
   **after breeding another mind, measure it again** with `tools/lessons.eigs --takes 1`,
   in the first pool and in the fourth; `test_habits.eigs` fails when the two do not
   belong together. It also learns whether to dash at a meal, how full to be when
-  dividing, and what to grow. When a run of yours begins, all it saw before counts for
-  no more than `BEFORE` chances (`line_begins`), so she follows whoever plays now.
+  dividing, and what to grow. When a run of yours begins, all it saw of the first three
+  (grazers, tails, dashes) counts for no more than `BEFORE` chances (`line_begins`), so
+  she follows whoever plays now. The other two fade with every division instead.
 - **She feeds you whatever your manners are**: what she does not hunt she wants more
   green for (`GREEN_MORE`, `BLOOM_MORE`), so the bar you go on with after a death is as
   full. Her other manners are worth something: a daughter who bites tails keeps the

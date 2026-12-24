@@ -583,7 +583,7 @@ define hunter_think(game, h) as:
                 if h.hit == 0 and h.small == 0:
                     local e is tell of [game, "missed", h.px, h.py, h.id]
                     e.kind is h.kind
-                    e.who is c.id
+                    e["who"] is c.id
     elif st == TIRED:
         if h.t >= s.tired:
             after_rest of [game, h]
@@ -652,7 +652,7 @@ define kill_hunter(game, h, c) as:
     game.calm is max of [game.calm, calm_now of game]
     game.spawn_wait is max of [game.spawn_wait, REPLACE_AFTER]
     local e is tell of [game, "killed", h.px, h.py, h.kind]
-    e.who is c.id
+    e["who"] is c.id
 
 # take hit points off a hunter; the leviathan loses a bead for each
 define wound_hunter(game, h, c, damage) as:
@@ -693,7 +693,7 @@ define _swallow_it(game, h, c, dx, dy, dist) as:
         return null
     feed_cell of [game, c, OUTGROWN_WORTH, h.kind]
     local e is tell of [game, "swallowed", h.px, h.py, h.kind]
-    e.who is c.id
+    e["who"] is c.id
 
 # a lunge that found a cell in front of the mouth
 define _bite_cell(game, h, c, dx, dy, dist) as:
@@ -703,7 +703,7 @@ define _bite_cell(game, h, c, dx, dy, dist) as:
         set_state of [h, TIRED]
         hurt_cell of [game, c, h.px, h.py, h.spec.cost, h.kind, SPIKE_SHARE[c.parts[SPIKES]]]
         local e is tell of [game, "spiked", h.px, h.py, h.id]
-        e.who is c.id
+        e["who"] is c.id
         spill_meat of [game, h.px + (cos of h.ang) * h.r, h.py + (sin of h.ang) * h.r, SPIKE_MEAT, MEAT_WORTH, h.kind]
         wound_hunter of [game, h, c, 1]
     else:
@@ -748,7 +748,7 @@ define _bite_tail(game, h, c) as:
             tell of [game, "stung", c.px, c.py, c.id]
         local e is tell of [game, "tail_bitten", tail[0], tail[1], h.id]
         e.kind is h.kind
-        e.who is c.id
+        e["who"] is c.id
         h.led is 1 - c.kin
         if c.kin == 1 and h.kind != LEVIATHAN:
             # she has drawn it off whom it was after

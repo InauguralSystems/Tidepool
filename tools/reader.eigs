@@ -90,15 +90,15 @@ define run_and_read(skill, seed, most) as:
                 if app.guide.done > 0:
                     up.done is 1
             else:
-                up.why is "over"
+                up["why"] is "over"
                 if up.done == 1:
-                    up.why is "done"
+                    up["why"] is "done"
                 elif up.pictures >= up.needs:
-                    up.why is "read"
+                    up["why"] is "read"
                 elif app.screen != "play":
-                    up.why is "screen"
+                    up["why"] is "screen"
                 elif now != "" and not (_gone_by of [app.game, up.id]):
-                    up.why is "pushed"
+                    up["why"] is "pushed"
                 append of [rows, up]
                 up is null
         if up == null and now != "":

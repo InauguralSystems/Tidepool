@@ -155,7 +155,7 @@ assert of [busy.now.near == 0 and (len of (keys of busy.now.tails)) == 1, f"with
 # a tail that somebody else bites was not left by you
 g.events is []
 tell of [g, "tail_bitten", h.px, h.py, h.id]
-g.events[0].who is 4711
+g.events[0]["who"] is 4711
 g.events[0].kind is SNAPPER
 _saw_deeds of [busy, g, g.me]
 assert of [(len of (keys of busy.now.tails)) == 0 and busy.had[BITES] == 0.0, f"a tail that your daughter bites is not left ({busy.now})"]

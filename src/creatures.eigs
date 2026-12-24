@@ -134,9 +134,9 @@ define bent_chord(long, bend) as:
     return long * (sin of (bend * 0.5)) / (bend * 0.5)
 
 define _draw_stalk(family, x, y, r, ang, tail_x, tail_y, alpha) as:
-    local how is STALKS[family]
-    local ax is x - (cos of ang) * r * how[0]
-    local ay is y - (sin of ang) * r * how[0]
+    local stalk is STALKS[family]
+    local ax is x - (cos of ang) * r * stalk[0]
+    local ay is y - (sin of ang) * r * stalk[0]
     local dx is ax - tail_x
     local dy is ay - tail_y
     # it leaves the body straight behind it and ends at the soft spot
@@ -146,7 +146,7 @@ define _draw_stalk(family, x, y, r, ang, tail_x, tail_y, alpha) as:
     local name is f"{family}_tail{n + STALK_BENDS}"
     local s is _sprites[name]
     local k is r / HUNT_BAKED
-    local wide is (sqrt of (dx * dx + dy * dy)) / ((bent_chord of [how[3], n * STALK_STEP]) * HUNT_BAKED)
+    local wide is (sqrt of (dx * dx + dy * dy)) / ((bent_chord of [stalk[3], n * STALK_STEP]) * HUNT_BAKED)
     sprite_box of [name, (ax + tail_x) * 0.5, (ay + tail_y) * 0.5, s.w * wide, s.h * k, turn, alpha]
 
 # family is a name from FAMILY (view.eigs); gape 0..1, past a half the throat

@@ -53,6 +53,7 @@ FAULTS = [
     ('without a screen the game plays unseen', "src/draw.eigs", 'define no_screen() as:\n', 'define no_screen() as:\n    return 0\n', PROGRAM),
     ('--batch alone opens a window', "tidepool.eigs", 'if cli.batch > 0 and cli.demo == 0:', 'if false:', PROGRAM),
     ('lint is content with a linter that says nothing', "tools/lint.sh", '[ $left -gt 1 ] || [ -z "$said" ]', '[ $left -gt 1 ]', GATES),
+    ('a test may make the runtime record every assignment', "tools/test.sh", "grep -q '^obs-gate: observed ' <<<\"$gate\"", "false", GATES),
     ('lint is content with a linter that dies', "tools/lint.sh", '[ $left -gt 1 ] || [ -z "$said" ]', '[ -z "$said" ]', GATES),
     ('a dump always has four bytes a pixel', "tools/xwd2png.py", 'size = bits // 8', 'size = 4', GATES),
     ('some of the programs of the judge have nothing to do', "eval_policy.eigs", 'range of (min of [o.procs, o.pools * WATERS])', 'range of o.procs', JUDGE),

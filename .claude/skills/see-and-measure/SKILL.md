@@ -16,9 +16,9 @@ pictures can differ. All commands run in the root of the repository.
 | know what a rule would do | `$EIG tools/what_if.eigs "BITE_COST is 34.0" -- tools/playtest.eigs --pilot steady --out $PWD/new.csv` |
 | the same for a number inside a table | `$EIG tools/what_if.eigs 's@"tired": 132@"tired": 60' -- tools/dodge_window.eigs --kind eel` |
 | know whether that is luck | the same run without the change, then `$EIG tools/compare_runs.eigs old.csv new.csv`: each player has a table of their own |
-| know who wins and who dies of what | `make playtest PLAY="--pilot casual,expert --depth 3 --runs 100"`; a pilot can also be a mind, by its file. Below the first pool the leviathan wears what a winner wore: `--below fins,fins,hide` says what (a part named twice is double), `--below none` that it wears nothing |
+| know who wins and who dies of what | `make playtest PLAY="--pilot casual,expert --depth 3 --runs 100"`; a pilot can also be a mind, by its file. In the game the leviathan of a deeper pool wears what the last winner wore; here it is bare unless you say so: `--below filter,filter,fins,fins` (a part named twice is double). Give it whenever `--depth` is above 0 |
 | know whether a lunge is fair | `$EIG tools/dodge_window.eigs --kind eel --depth 4` |
-| know whether the hints can be read | `make hints HINTS="--pilot casual --runs 4"`: for every sentence how often it came, how long it stood and why it went |
+| know whether the hints can be read | `make hints HINTS="--pilot casual --runs 4"`: for every sentence how often it came and why it went; with `--each 1` also when it came and how long it stood |
 | tidy up without changing the game | `$EIG tools/same_runs.eigs` before and after: the same lines |
 | know what a frame costs | `make cost COST="--window 1366x768"` with nothing else running |
 | hear the sounds | `make sounds` writes them to `sounds/` |
@@ -39,6 +39,10 @@ pictures can differ. All commands run in the root of the repository.
   not say whether something is clear, fair or fun: look at the moments, and play.
 - **Suspect the tool first.** An option that is misspelt, a player who presses a
   key twice, a camera that has not arrived yet: most surprises here were that.
+- **Whoever counts with a faster copy of the rules lets the real program replay the
+  first runs of every row before they read the results.** The first count of the claims
+  in `docs/DESIGN.md` had to be thrown away: an option of the copy that only named a file
+  had also switched off a habit of the scripted players.
 
 ## Before you believe a test
 

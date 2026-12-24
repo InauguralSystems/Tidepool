@@ -6,8 +6,8 @@
 #   make moments MOMENTS="ring cards"   just these
 #
 # Each entry of MOMENTS stages one moment in an app. The pictures come from
-# tools/moments_draw.eigs; test_screens.eigs checks the same moments at seven
-# window sizes. To add one, write a function that brings the app there and put
+# tools/moments_draw.eigs; test_screens.eigs checks the same moments in windows of
+# every shape. To add one, write a function that brings the app there and put
 # it in the list.
 
 # It is you who plays, so the pool does not wait for you.

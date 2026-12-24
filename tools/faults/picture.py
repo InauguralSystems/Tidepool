@@ -85,6 +85,7 @@ FAULTS = [
     ('nobody shows the way back to whoever swims into a lane', VIEW, '        if aside * over >= 0.0 or (abs of aside) > half + me.r + INTO * (abs of over):\n            return null\n', '        return null\n', PICTURE),
     ('the arrows are for whoever knows the way', VIEW, ' and (guide_helps of [guide, mouth_hint of h]):\n', ':\n', PICTURE),
     ('the red line under the bar forgets who bites here', HUD, '    return min of [BAR_FULL, next_bite of [game, me]]\n', '    return bite_price of [game, me, BITE_COST]\n', DISPLAY),
+    ('in the last water there are still parts to grow', HUD, '    if (len of game.ate) > 0 and game.water < WATERS - 1:\n', '    if (len of game.ate) > 0:\n', DISPLAY),
     ('the bar is red as soon as it is short', HUD, '    if me.bar <= danger:\n        c is INK_RED\n', '    if me.bar <= danger + 10.0:\n        c is INK_RED\n', DISPLAY),
     ('the bar shows more than you have', HUD, '        local frac is clamp of [me.bar * QUARTERS / BAR_FULL - i, 0.0, 1.0]\n', '        local frac is clamp of [me.bar * QUARTERS / BAR_FULL - i + 0.2, 0.0, 1.0]\n', DISPLAY),
     ('the last drops of the bar are not seen', HUD, '            frac is max of [frac, 2.0 / (wide - 4.0)]\n', '            frac is frac\n', DISPLAY),

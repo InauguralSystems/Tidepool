@@ -240,8 +240,9 @@ define draw_hud(game, frame, daughter, hand) as:
     local left is x - (px of 115)
     draw_fade of (_steps_back of [game, "foot", left, y - (px of 6), w - left, px of 48])
     _draw_bar of [game, me, frame, x, y, bw, bh]
-    # what you have eaten that you may grow, the newest next to the bar
-    if (len of game.ate) > 0:
+    # what you have eaten that you may grow, the newest next to the bar (in the last
+    # water there is nothing left to grow)
+    if (len of game.ate) > 0 and game.water < WATERS - 1:
         for i in range of OFFER_MOST:
             local gx is x - (px of 52) - i * (px of 25)
             local n is (len of game.ate) - 1 - i

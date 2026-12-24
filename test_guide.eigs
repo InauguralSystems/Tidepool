@@ -82,7 +82,7 @@ define pool_for(id, learned) as:
         local h is hunter_at of [g, SNAPPER, 3.0, 0.0, PI, TIRED]
         local e is tell of [g, "tail_bitten", h.px, h.py, h.id]
         e.kind is SNAPPER
-        e.who is g.me.id
+        e["who"] is g.me.id
     elif id == "meat":
         meat_at of g
     elif id == "full":
@@ -392,7 +392,7 @@ define befalls(q, deeds, you) as:
             e.n is 2
         if you == 0 and (has_key of [e, "who"]):
             # your daughter did it, or it was aimed at her
-            e.who is 2
+            e["who"] is 2
         append of [out, e]
     q.g.events is out
 for d in DEEDS:
@@ -473,7 +473,7 @@ for s in GUIDE:
     assert of [tried == (s.deed and s.id != "early" and s.id != "deepest"), f"{s.id}: every deed that is asked for is tried here"]
 # "again" is for the one that you have bitten
 q is pool_for of ["again", ([])]
-q.g.events[0].who is 2
+q.g.events[0]["who"] is 2
 tick of (q)
 assert of [q.guide.now == "tail", f"a hunter that your daughter has bitten is new to you ({q.guide.now})"]
 # "Eat!": whoever does has done what it says, and that is not learned for good
@@ -668,6 +668,22 @@ for i in range of 2:
             ticks_in of [app, 1]
         app_event of [app, {"type": "keyup", "key": "d"}]
         assert of [app.game.me.bar > bar - 10.0 and app.guide.count["saved"] == 1, f"it has missed you ({bar} before, {app.game.me.bar} after it)"]
+# Dividing is a way out as well: E ends the stillness too, if you may divide.
+for bar in [50.0, 80.0]:
+    app_start of [app, "you"]
+    app.guide.count is {}
+    app.game.warned is 1
+    h is meet_a_mouth of [app, SNAPPER]
+    loop while app.guide.hold == 0 and h.state == WINDUP:
+        ticks_in of [app, 1]
+    app.game.me.bar is bar
+    app_event of [app, {"type": "keydown", "key": "e"}]
+    app_event of [app, {"type": "keyup", "key": "e"}]
+    n is ticks_in of [app, 5]
+    if bar < DIVIDE_FROM:
+        assert of [n == 0 and app.guide.hold > 0, f"E with too little in the bar leaves the pool standing ({n} ticks)"]
+    else:
+        assert of [n > 0 and app.game.water == 2 and app.game.grows == 2, f"E in a white lane divides at once, and the part grows double ({n} ticks, water {app.game.water + 1}, {app.game.grows})"]
 # The dash that ends the stillness goes out of the lane, whatever you hold down or point
 # at: how to press is the first lesson, and where to is the next one. Whoever knows the
 # lesson dashes where they steer, right or wrong.

@@ -210,13 +210,13 @@ define _story_yours(story, game, deeds) as:
 # run it is told in large letters. Returns true then.
 define _story_saved(story, game, e, deeds) as:
     story.did.saved is story.did.saved + 1
-    local what is f"bit {a_kind of e.kind} off you"
+    local act is f"bit {a_kind of e.kind} off you"
     if story.saved >= 0:
-        _deed of [story, game, e.who, what, 3]
+        _deed of [story, game, e.who, act, 3]
         return false
     if not (_in_sight of [game, e.who]):
         return false
-    local text is f"{name_in of [story, e.who]} {what}."
+    local text is f"{name_in of [story, e.who]} {act}."
     for d in deeds:
         if d[0] == e.who and d[1] == "bites":
             text is f"{text} You showed her how."
@@ -308,11 +308,11 @@ define _story_goes_on(story, game) as:
             story.did is _no_deeds of null
             story.sister is ""
             if e.lost >= 0:
-                local what is str_lower of PART_NAMES[e.lost]
+                local lost_part is str_lower of PART_NAMES[e.lost]
                 if game.me.parts[e.lost] > 0:
-                    _news of [story, f"You have her {what}, but not double."]
+                    _news of [story, f"You have her {lost_part}, but not double."]
                 else:
-                    _news of [story, f"Her {what} died with her."]
+                    _news of [story, f"Her {lost_part} died with her."]
         elif w == "beaten":
             _headline of [story, "It is small enough to swallow. Eat it!"]
             story.news_t is 0

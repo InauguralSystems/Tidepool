@@ -27,7 +27,7 @@ your-workspace/
 make build    # build the hosted EigenScript binary
 make test     # run the headless test suite
 make lint     # parse-check every source
-make run      # play the game (needs the graphical binary + a display)
+make run      # play the game (needs SDL2 and a display)
 ```
 
 Use the EigenScript revision pinned in `.devcontainer/Dockerfile`'s `EIGS_REF`
@@ -54,9 +54,10 @@ to match CI.
 ## Is it better?
 
 You can see a change without a monitor (`make moments`) and play it hundreds of
-times without hands: `make playtest` lets scripted players of different skill
-play whole runs, and `tools/compare_runs.eigs` says whether two sets of runs
-really differ. Say what you expect before you measure it.
+times without hands: `make playtest PLAY="--pilot novice,casual,steady,expert"`
+lets scripted players of different skill play whole runs, and
+`tools/compare_runs.eigs` says whether two sets of runs really differ. Say what
+you expect before you measure it.
 
 ## Gameplay vs. the AI
 
@@ -73,6 +74,10 @@ to improve the language rather than work around it. Record it in
 
 ## Reporting bugs
 
-Open an issue with the steps to reproduce, the number of the pool if relevant
-(`eigenscript tidepool.eigs --seed N` swims in it again), and whether it's
-headless or graphical. For security concerns see [SECURITY.md](SECURITY.md).
+Open an issue with the steps to reproduce and whether it's headless or graphical.
+If it has to do with one pool, give both of its numbers: how deep it was (what the
+title calls "Pool: 3") and the small `#22` in the lower right corner of the pause and
+of the last screen, and best of all your `saves/record.json`. With the same record
+`eigenscript tidepool.eigs --seed 22` swims in the same pool again; with another one
+the pool is as deep as that one says. For security concerns see
+[SECURITY.md](SECURITY.md).
