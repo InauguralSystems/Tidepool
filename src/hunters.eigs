@@ -405,6 +405,8 @@ define open_mouth(game, h, ticks, lock, again is 0) as:
         game.warned is 1
         ticks is ticks + FIRST_LONGER
     set_state of [h, WINDUP]
+    # whom it bit last time may be told how to get away this time
+    h.hit is 0
     if h.kind == LEVIATHAN and again == 0 and game.depth >= 0:
         lock is lock - BOSS_ANGER * (h.spec.hp - h.hp)
     local quicker is min of [DEEP_QUICKEST, game.depth * DEEP_QUICKER]
@@ -566,7 +568,6 @@ define hunter_think(game, h) as:
             set_state of [h, LUNGE]
             h.lane_x is cos of h.ang
             h.lane_y is sin of h.ang
-            h.hit is 0
             h.lunges is h.lunges + 1
             local e is tell of [game, "lunge", h.px, h.py, h.id]
             e.kind is h.kind
@@ -741,7 +742,8 @@ define _bite_tail(game, h, c) as:
         set_state of [h, BOLT]
         if h.kind != LEVIATHAN:
             spill_meat of [game, tail[0], tail[1], h.spec.drops + JAW_MEAT[c.parts[JAW]], MEAT_WORTH, h.kind]
-        elif wears_double of [game, SPIKES]:
+        elif (wears_double of [game, SPIKES]) and c.bar > 1.0:
+            # never the last point
             c.bar is max of [1.0, c.bar - WORN_SPIKES]
             tell of [game, "stung", c.px, c.py, c.id]
         local e is tell of [game, "tail_bitten", tail[0], tail[1], h.id]

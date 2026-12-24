@@ -139,11 +139,12 @@ define guide_begin(guide) as:
     guide.slow is 0
     guide.hold is 0
     guide.time is 0
-    # how often each was read, whether that was the whole of it, and when it may be
-    # said again
+    # how often each was read, whether that was the whole of it, when it may be said
+    # again, and which of all mouths was the last one when it was said
     guide.read is {}
     guide.whole is {}
     guide.next is {}
+    guide.about is {}
     guide.slowed is {}
     guide.stood is {}
     guide.stood_at is -1
@@ -346,14 +347,15 @@ define _form(guide, g, room) as:
         return 1
     return 0
 
-# May it be said now, as far as what was said before goes?
-define _guide_open(guide, g) as:
+# May it be said now, as far as what was said before goes? About another mouth it may be
+# the same again at once: a pool that stands still without a word looks broken.
+define _guide_open(guide, game, g) as:
     if g.press == ANSWERS:
         return true
     if g.id == guide.now or (_is_known of [guide, g.id]):
         return false
     local again is guide.next[g.id]
-    if again != null and guide.time < again:
+    if again != null and guide.time < again and (g.press != AT_YOU or guide.about[g.id] == game.mouths):
         return false
     local n is guide.read[g.id]
     return n == null or n < g.reads
@@ -467,6 +469,7 @@ define _guide_says(guide, game, g, form) as:
         # it has been read, or it has not been said
         _guide_ends of [guide, _by_id[guide.now], guide.held >= guide.need or guide.done > 0]
     guide.now is g.id
+    dict_set of [guide.about, g.id, game.mouths]
     guide.held is 0
     guide.done is 0
     guide.short is form == 1
@@ -563,7 +566,7 @@ define guide_tick(guide, game, hand is "keys", frames is 1) as:
                 presses is max of [presses, NEW_KIND]
     for g in GUIDE:
         if g.press > presses and (g.press > WAITS or guide.silent >= GUIDE_REST):
-            if (g.brief or g.deed or g.press > WAITS or not hunted) and (_guide_open of [guide, g]):
+            if (g.brief or g.deed or g.press > WAITS or not hunted) and (_guide_open of [guide, game, g]):
                 local form is _form of [guide, g, _guide_applies of [guide, game, g]]
                 if form > 0:
                     _guide_says of [guide, game, g, form]

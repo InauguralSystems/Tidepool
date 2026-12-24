@@ -33,6 +33,8 @@ for r in rows:
 cut is [f"{r.id} {r.pictures}/{r.needs} {r.why}" for r in rows if r.why != "read" and r.why != "done"]
 assert of [(len of rows) >= 8 and (len of rows) <= MOST, f"{len of rows} sentences in a run"]
 assert of [well >= READ_LEAST * (len of rows), f"{well} of {len of rows} sentences were read or done; not {join of [cut, ", "]}"]
+# a pool that stands still and says nothing looks broken
+assert of [run.mute == 0, f"the pool stood still for {run.mute} pictures without a word"]
 never is never_read of run
 assert of [(len of never) <= 2, f"these came up, could never be read, and were never done: {join of [never, ", "]}"]
 for i in range of ((len of rows) - 1):

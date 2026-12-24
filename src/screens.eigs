@@ -367,6 +367,27 @@ define _draw_glory(cx, cy, frame) as:
 define _offers_gentle(app) as:
     return app.who == "you" and app.game.won == 0 and app.game.depth == 0 and app.game.water < 2 and app.record.wins == 0
 
+# What you can do after a run. The first is what the keys choose at once.
+define end_menu(app) as:
+    local title is ["title", "Title"]
+    local again is ["again", "Swim again"]
+    local depth is app.game.depth
+    if app.who == "brain":
+        return [["watch", "Watch again"], title]
+    if app.best == "pool":
+        return [["again", f"Dive into pool {app.record.depth + 1}"], title]
+    if app.best == "gentle":
+        return [["again", "Dive into pool 1"], title]
+    if app.game.won == 1:
+        # the next one was open before, and that is where you are heading
+        return [["deeper", f"Dive into pool {depth + 2}"], again, title]
+    if _offers_gentle of app:
+        return [again, ["gentle", "Try the gentle pool"], title]
+    if depth > 0:
+        # where two pools open at once somebody may find themselves too deep
+        return [again, ["higher", f"Go up to pool {depth}"], title]
+    return [again, title]
+
 # Whoever wins is the leviathan of the pool that opens, with what she had double.
 define waits_line(name, parts) as:
     local worn is worn_line of (parts)
@@ -426,18 +447,7 @@ define draw_end(app) as:
         y is ui_lines of [w / 2, y, waits_line of [name, game.me.parts], _ui.small, INK_AMBER, wide]
     if game.won == 0:
         draw_sentence of [lesson_text of game, max of [h * 0.63, y + (px of 6)]]
-    local menu is [["again", "Swim again"], ["title", "Title"]]
-    if app.who == "brain":
-        menu[0] is ["watch", "Watch again"]
-    elif app.best == "pool":
-        menu[0] is ["again", f"Dive into pool {app.record.depth + 1}"]
-    elif app.best == "gentle":
-        menu[0] is ["again", "Dive into pool 1"]
-    elif _offers_gentle of app:
-        menu is [["again", "Swim again"], ["gentle", "Try the gentle pool"], ["title", "Title"]]
-    elif app.who == "you" and game.won == 0 and game.depth > 0:
-        # where two pools open at once somebody may find themselves too deep
-        menu is [["again", "Swim again"], ["higher", f"Go up to pool {game.depth}"], ["title", "Title"]]
+    local menu is end_menu of app
     local tall is px of 34
     local gap is px of 8
     _menu of [menu, w / 2, h - (px of 24) - (len of menu) * (tall + gap), px of 250, tall, gap]

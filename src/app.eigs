@@ -101,9 +101,7 @@ define app_goto(app, screen) as:
     elif screen == "pause":
         _ui.focus is "resume"
     elif screen == "end":
-        _ui.focus is "again"
-        if app.who == "brain":
-            _ui.focus is "watch"
+        _ui.focus is (end_menu of app)[0][0]
     elif screen == "part":
         _ui.focus is "part0"
 
@@ -235,6 +233,9 @@ define app_press(app, id) as:
         app_start of [app, "you"]
     elif id == "higher":
         app.record.depth is max of [0, app.game.depth - 1]
+        app_start of [app, "you"]
+    elif id == "deeper":
+        app.record.depth is app.game.depth + 1
         app_start of [app, "you"]
     elif id == "pause":
         app_goto of [app, "pause"]

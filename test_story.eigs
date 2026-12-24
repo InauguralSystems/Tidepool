@@ -424,6 +424,14 @@ for q in [[1, 0, 0, 0, "Nobody died: you may dive two pools down, into pool 3.",
         click of "higher"
         assert of [app.screen == "play" and app.who == "you" and app.game.depth == q[2] - 1 and app.record.depth == q[2] - 1 and app.record.deepest == q[3], f"{q}: up to pool {app.game.depth + 1}"]
         ends of [q[0], q[1], q[2], q[3]]
+    # and whoever wins where the next pool was open before goes on down with one key
+    assert of [(is_there of "deeper") == (q[0] == 1 and not opens), f"{q}: there is a way on down"]
+    if is_there of "deeper":
+        assert of [(label_of of "deeper") == f"Dive into pool {q[2] + 2}", f"{q}: and it says where to ('{label_of of "deeper"}')"]
+        app.since is UNREAD
+        app_event of [app, {"type": "keydown", "key": "return"}]
+        assert of [app.screen == "play" and app.who == "you" and app.game.depth == q[2] + 1 and app.record.depth == q[2] + 1 and app.record.deepest == q[3], f"{q}: down to pool {app.game.depth + 1}"]
+        ends of [q[0], q[1], q[2], q[3]]
     app.since is UNREAD
     app_press of [app, "again"]
     assert of [app.game.depth == q[5], f"{q}: again in pool {app.game.depth + 1}"]

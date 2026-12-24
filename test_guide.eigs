@@ -572,16 +572,16 @@ define alone(app) as:
     app.guide.slow is 0
     app.guide.hold is 0
     app.slow is 0
-    # not so soon after the last one that it would be the same twice in a row
-    app.guide.time is app.guide.time + 3000
     return g
 # The tick in which a mouth opens is staged as in the game: the guide hears of it.
-define meet_a_mouth(app, kind) as:
+# has_bitten: 1 for a hunter whose last lunge has bitten somebody.
+define meet_a_mouth(app, kind, has_bitten is 0) as:
     local g is alone of app
     local h is hunter_at of [g, kind, 0.0, 5.0, 0.0, PATROL]
     start_hunt of [h, g.me, 0]
     # it opens within the tick, not before it: the events of a tick begin empty
     set_state of [h, CHASE]
+    h.hit is has_bitten
     h.ang is atan2 of [-1.0, 0.0]
     h.px is g.me.px
     h.py is wrap_coord of [g.me.py + h.spec.range * 0.8, WORLD_H]
@@ -610,6 +610,7 @@ define until_white(app, h) as:
         if app.guide.hold > 0:
             out.still is out.still + 1
     return out
+# (each mouth opens soon after the last one, as in the game: the same words come again)
 for hand in ["keys", "mouse"]:
     app_start of [app, "you"]
     app.guide.count is {}
@@ -618,7 +619,8 @@ for hand in ["keys", "mouse"]:
     assert of [(ticks_in of [app, 60]) == 60, "a tick for every picture"]
     white is {"keys": "Now! Dash aside: SPACE!", "mouse": "Now! Dash aside: right button!"}[hand]
     for i in range of 4:
-        h is meet_a_mouth of [app, SNAPPER]
+        # whoever has been bitten needs it most: every second one has bitten before
+        h is meet_a_mouth of [app, SNAPPER, i % 2]
         # (each of these is cut short before it has bitten or missed)
         app.game.warned is 1
         q is until_white of [app, h]
@@ -756,6 +758,8 @@ app_start of [app, "you"]
 app_start of [app, "you"]
 for i in range of 3:
     alone of app
+    # (not so soon after the last one that it would be the same twice in a row)
+    app.guide.time is app.guide.time + GUIDE_AGAIN
     hunter_at of [app.game, SNAPPER, 3.0, 0.0, PI, TIRED]
     slow is ticks_in of [app, 60]
     text is guide_says of [app.guide, "keys"]

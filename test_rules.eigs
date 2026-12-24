@@ -1320,7 +1320,7 @@ for q in [[-1, NOTHING], [FILTER, [33, 6, 6, 3]], [JAW, [40, 5, 5, 3]], [POISON,
     if q[0] >= 0:
         assert of [(champion_bites of [q[0], 1, 0]) == NOTHING, f"but a single part {q[0]} does nothing"]
 assert of [(champion_bites of [FILTER, 2, GENTLE_DEPTH])[1] == 5, "nor does a double one in the gentle pool"]
-assert of [(champion_bitten of [SPIKES, 2, 60.0]) == 4 and (champion_bitten of [SPIKES, 1, 60.0]) == 0 and (champion_bitten of [SPIKES, 2, 3.0]) == 2, "with double spikes its tail stings, but never takes your last point"]
+assert of [(champion_bitten of [SPIKES, 2, 60.0]) == 4 and (champion_bitten of [SPIKES, 1, 60.0]) == 0 and (champion_bitten of [SPIKES, 2, 3.0]) == 2 and (champion_bitten of [SPIKES, 2, 0.2]) == 0, "with double spikes its tail stings, but never takes your last point, and gives you none"]
 define champion_is(part, much) as:
     local g is champion_with of [part, much, 0]
     local h is new_hunter of [g, LEVIATHAN, 0.0, 0.0]

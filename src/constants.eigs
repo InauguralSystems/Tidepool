@@ -280,8 +280,9 @@ GENTLE_DEPTH is -6
 # you meet it (how it looks far below you: BELOW_R in src/view.eigs). When it crosses
 # the fourth water it is this big, half of how wide its lane is.
 SWEEP_R is 4.8
-# What its bite costs, and being in its way when it crosses: a third. Whoever has
-# just divided, however early, survives one.
+# What its bite costs, and being in its way when it crosses: a third. In the first pool
+# that leaves something to whoever has just divided with three quarters, but not to
+# whoever waited until the offer was nearly gone.
 LEVI_COST is 33.0
 SWEEP_WATER is 3
 SWEEP_FIRST is 480

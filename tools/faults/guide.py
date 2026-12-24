@@ -13,8 +13,10 @@ READING = '"$EIGENSCRIPT" test_reading.eigs novice 97101'
 
 GUIDE = "src/guide.eigs"
 APP_SRC = "src/app.eigs"
+HUNTERS = "src/hunters.eigs"
 
 FAULTS = [
+    ('nobody is warned of a hunter that has bitten before', HUNTERS, '    h.hit is 0\n', '', GUIDE_TEST),
     ('a sentence flickers with what it is about', GUIDE, '    if not g.brief or (_guide_applies of [guide, game, g]) > 0:\n        return 0\n', '    if (_guide_applies of [guide, game, g]) > 0:\n        return 0\n', GUIDE_TEST),
     ('what is over is still said', GUIDE, '    if not g.brief or (_guide_applies of [guide, game, g]) > 0:\n        return 0\n', '    if true:\n        return 0\n', GUIDE_TEST),
     ('what is said of one kind stays when another opens its mouth at you', GUIDE, '            if h.kind != g.kind and (_opens_at_you of [game, h]):\n', '            if h.kind == LEVIATHAN:\n', GUIDE_TEST),
@@ -29,6 +31,8 @@ FAULTS = [
     ('a sentence is begun though it cannot be finished', GUIDE, '    if g.short != "" and room >= (reading_time of g.short):\n        return 1\n    return 0\n', '    if g.short != "" and room >= (reading_time of g.short):\n        return 1\n    return 2\n', GUIDE_TEST),
     ('it says everything again in full', GUIDE, '    if room >= (reading_time of (in_your_hand of [g.text, guide.hand])) and (g.short == "" or guide.whole[g.id] == null):\n', '    if room >= (reading_time of (in_your_hand of [g.text, guide.hand])):\n', GUIDE_TEST),
     ('it is short before you have read it once', GUIDE, '    if room >= (reading_time of (in_your_hand of [g.text, guide.hand])) and (g.short == "" or guide.whole[g.id] == null):\n', '    if room >= (reading_time of (in_your_hand of [g.text, guide.hand])) and g.short == "":\n', GUIDE_TEST),
+    ('the next mouth is met without a word if it opens soon', GUIDE, ' and (g.press != AT_YOU or guide.about[g.id] == game.mouths):\n', ':\n', GUIDE_TEST),
+    ('the pool stands still and says nothing', GUIDE, ' and (g.press != AT_YOU or guide.about[g.id] == game.mouths):\n', ':\n', READING),
     ('the same is said twice in a row', GUIDE, 'GUIDE_AGAIN is 600\n', 'GUIDE_AGAIN is 0\n', GUIDE_TEST),
     ('doing it teaches nothing', GUIDE, '                guide_learned of [guide, "tail"]\n', '', GUIDE_TEST),
     ('doing it is not seen', GUIDE, '        if guide.now == id:\n            guide.done is DONE_LASTS\n', '        if guide.now == id:\n            guide.done is 1\n', GUIDE_TEST),

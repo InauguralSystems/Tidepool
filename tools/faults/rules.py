@@ -263,6 +263,7 @@ FAULTS = [
     ('a mouth opens at a grazer through your daughter', HUNTERS, '    for c in game.cells:\n        local dx is torus_delta of [h.px, c.px, WORLD_W]\n        local dy is torus_delta of [h.py, c.py, WORLD_H]\n        for soon in', '    for c in [game.me]:\n        local dx is torus_delta of [h.px, c.px, WORLD_W]\n        local dy is torus_delta of [h.py, c.py, WORLD_H]\n        for soon in', RULES),
     ('every crossing but the second passes beside you', LEVIATHAN, '    if game.sweeps == 1:\n', '    if game.sweeps != 2:\n', RULES),
     ('the leviathan crosses three times as often', LEVIATHAN, '        game.sweep_wait is game.sweep_wait - 1\n', '        game.sweep_wait is game.sweep_wait - 3\n', RULES),
+    ('a sting gives points to whoever has none left', HUNTERS, '        elif (wears_double of [game, SPIKES]) and c.bar > 1.0:\n', '        elif wears_double of [game, SPIKES]:\n', RULES),
     ('nobody is told who was stung', HUNTERS, '            tell of [game, "stung", c.px, c.py, c.id]\n', '            tell of [game, "stung", c.px, c.py, h.id]\n', RULES),
     ('a bite of hers is called a rescue whoever it was after', HUNTERS, '                if h.prey.id == game.me.id:\n                    e.saved is 1\n', '                if h.prey.id > 0:\n                    e.saved is 1\n', RULES),
     ('a rescue is not told', HUNTERS, '                    e.saved is 1\n', '                    e.saved is 0\n', RULES),

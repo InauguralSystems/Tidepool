@@ -46,8 +46,8 @@ stopped, and it begins again slowly. Keys and buttons do the same on every scree
 A run is five waters. The first lasts a quarter of a minute if you divide as soon
 as you may and a good half if you wait until you are full, the last a little more
 than one, and a run that is won between two and a half and four and a half minutes.
-(Those are the means of the scripted players of section 10. Nobody else has played it
-yet.)
+(Those are the means of a casual and a steady player who are scripts, see section 10.
+Nobody else has played it yet.)
 
 **It is learned by swimming; there is no tutorial.** One sentence at a time says
 what matters at this moment, the urgent before the useful: a lane over you comes
@@ -97,7 +97,8 @@ ways to do it:
 - **At once**, with three quarters. It is the quickest. The part grows single, and you
   begin the next water with little more than a third of a bar.
 - **When you are full.** The part grows double, your daughter has the half of it, and you
-  begin with half a bar. It is the safest way, and takes a third longer.
+  begin with half a bar. It takes a third to nearly half as long again, and is the safest
+  way, though in the tenth pool only for somebody who is seldom bitten.
 - **In the white light.** Whoever divides inside a lane that has lit up for them grows
   the part double as well, full or not. It is almost as quick as the first and pays like
   the second, for whoever has the nerve to wait for the light with an open mouth in
@@ -214,9 +215,8 @@ opens too: keep away from it, or bring somebody there.
 The first hunter of the first four waters drives one past you and opens its mouth where
 you cannot miss it, and nobody is after you until two seconds after that lunge, five in
 the first water. If you have seen none within ten seconds, that calm begins all the same.
-A tired
-hunter is there for whoever is brave. Bite one, and it comes for you. In the last water
-there is only the leviathan, and nobody to show it to you.
+A tired hunter is there for whoever is brave. Bite one, and it comes for you. In the last
+water there is only the leviathan, and nobody to show it to you.
 
 Nothing that can hurt you ever appears on the screen: it swims in from outside.
 
@@ -465,7 +465,7 @@ of them.
 | 12 | Nobody opens a mouth at a grazer through you or your daughter, and a mouth that waits for a grazer never turns to you, nor does the second lunge of an eel | `test_rules` |
 | 13 | Every screen and every kind of moment fits at seven window sizes: no text leaves the window or meets another, no button covers another, no frame needs more than 250 draw calls or paints the window over more than ten times | `test_screens`; `test_watch` and `test_hands` in whole runs |
 | 14 | A run can be won from the title to the last card with the keys alone and with the mouse alone; whoever presses anything at all breaks nothing; the pool waits for whoever has gone away, and a run that is left early is remembered | `test_hands`, `test_app` |
-| 15 | Every sentence comes when it helps, one at a time, and only if there is time to read it; what was cut short comes back; and it does not come again once you have done what it says. In whole runs of three kinds of player at least six of ten are read to their end or done at once, and none is pushed aside by one that can wait | `test_guide`, `test_reading` |
+| 15 | Every sentence comes when it helps, one at a time, and only if there is time to read it; what was cut short comes back; and it does not come again once you have done what it says. The pool never stands still without a word. In whole runs of three kinds of player at least six of ten are read to their end or done at once, and none is pushed aside by one that can wait | `test_guide`, `test_reading` |
 | 16 | What is written over the pool is what the rules do: the red line is as long as the next bite, the bar is red when that bite kills, "divide" and "double" are lit when that is what you would get, your daughter's gauges show what she has and carries, a sentence stands where it hides no open mouth, and what is told of your deeds and of your daughter's happened | `test_display`, `test_story` |
 | 17 | A daughter who carries something comes when you have less than half a bar and gives it to you; what lies within five units of you she leaves to you; and a hunter that she has bitten gives you up | `test_rules`, `test_mind` |
 | 18 | The numbers in section 9 are the ones the game uses | `test_design` |
