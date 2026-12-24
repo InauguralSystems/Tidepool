@@ -44,11 +44,11 @@ for a moment too soon is not lost, a run is never ended by a single press, and
 the pool waits for whoever has gone away. While it is paused you can see where you
 stopped, and it begins again slowly. Keys and buttons do the same on every screen.
 
-A run is five waters. The first lasts a quarter of a minute if you divide as soon
-as you may and a good half if you wait until you are full, the last a little more
-than one, and a run that is won between two and a half and nearly five minutes.
-(Those are the means of a casual and a steady player who are scripts, see section 10.
-Nobody else has played it yet.)
+A run is five waters. In the first pool the first of them lasts a quarter of a minute if
+you divide as soon as you may and a good half if you wait until you are full, the last
+about one, and a run that is won two and a half to three and a half; in the deeper pools
+it is up to nearly five. (Those are the means of a casual and a steady player who are
+scripts, see section 10. Nobody else has played it yet.)
 
 **It is learned by swimming; there is no tutorial.** One sentence at a time says
 what matters at this moment, the urgent before the useful: a lane over you comes
@@ -105,9 +105,9 @@ ways to do it:
   are bitten the more, and it is the safest way, though in the tenth pool only for somebody
   who is seldom bitten.
 - **In the white light.** Whoever divides inside a lane that has lit up for them grows
-  the part double as well, full or not. It is almost as quick as the first and pays like
-  the second, for whoever has the nerve to wait for the light with an open mouth in
-  front of them. But you begin with as little as after the first.
+  the part double as well, full or not. A run takes up to a quarter longer than with the
+  first, and it pays like the second, for whoever has the nerve to wait for the light with
+  an open mouth in front of them. But you begin with as little as after the first.
 
 There is no hurry, only less and less rest: the longer you stay in a water, the shorter
 the calm between hunts, down to two fifths after two minutes.
@@ -267,12 +267,13 @@ green, and when you die the bar you go on with is as full. But what you show her
 what she does for you. **A hunter that she bites gives you up**: its hunt is over, and
 the calm begins. The leviathan's tail she takes only after you have, one bite for each
 of yours: she helps you to win, and does not do it for you. A daughter who learned
-nothing of the sort leaves it all to you, and in the deeper pools that costs you runs
-(section 10, claim I). How to swim and what to flee is not up for teaching. In a lane
-that has turned white her habits are silent, and while it still follows her they count
-half; and what you leave alone in the lane of an open mouth is not taken for a habit of
-yours. In the gentle pool she bites the leviathan's tail whatever you taught her:
-somebody who comes there to learn may never do it.
+nothing of the sort leaves it all to you, and that costs runs: a beginner in the first
+pool, a gentle player in the deeper ones (section 10, claim I). How to swim and what to
+flee is not up for teaching. In a lane that has turned white her habits are silent, and
+while it still follows her they count half; and what you leave alone in the lane of an
+open mouth is not taken for a habit of yours. In the gentle pool she bites the
+leviathan's tail whatever you taught her: somebody who comes there to learn may never do
+it.
 
 She has a name, and the game tells you what she does when you can see it: "Mira bit
 a lancer." "You are Mira now." What she does because of you is told as that: "Mira bit
@@ -301,9 +302,10 @@ had grown double she fights with:**
 | Poison | what she bites off you nobody can eat |
 | Hide | she has one ring more |
 
-So what you grow double is what you will have to face. Each of these makes the last fight
-a little harder and none decides it; what waited for you full costs you some of what it
-gave.
+So what you grow double is what you will have to face. None of it decides the last fight:
+all four parts of a cell that always waited until she was full make it a quarter to half a
+minute longer and cost the scripts a few wins in a hundred at the most
+([MEASURED.md](MEASURED.md)). What waited for you full costs you some of what it gave.
 
 **The hunters change places**: each may have swapped with its neighbour in the ladder,
 and so may the angler and the jelly, in ten ways in all. So it differs from pool to pool
@@ -367,7 +369,8 @@ light it has not found out.
 It plays better than the best of the scripted players, and part of that is quicker eyes
 and a steadier hand: it looks ten times a second, overlooks no mouth and steers exactly.
 With the eyes and the hand of a script it still does better than that script, and that
-is judgement. [MEASURED.md](MEASURED.md) has both.
+is judgement. (In the last water nothing of it is left with the two weaker hands.)
+[MEASURED.md](MEASURED.md) has all of it.
 
 "Watch the brain swim" puts the trained mind in your place. The petals round it
 are what it feels in each of the sixteen directions: green pulls it, red scares
@@ -494,14 +497,19 @@ scripts differ in nothing but skill. Below the first pool the leviathan is a cel
 filter, fins, poison and hide, the parts most winners have: single after somebody who
 divided at once, and double after somebody who waited (`--below`).
 
-How the words are judged: "more often" and "worth
-more" mean that the whole 95% interval of the difference, taken pool by pool, lies above
-zero; "at least 5 points" that the difference is 5 or more, and its interval on the
-right side of zero; "at most 10 points" that the whole interval lies within them.
+How the words are judged: "more often" and "worth more" mean that the whole 95% interval
+of the difference, taken pool by pool, lies above zero; "at least 5 points" that the
+difference is 5 or more, and its interval on the right side of zero; "at most 10 points"
+that the whole interval lies within them. A fixed number, as in "fewer than 10 in 100"
+or "four times", is compared as it is.
 
 **Eight of the ten hold. A and E each failed in one part:** from the tenth pool to the
 thirteenth an expert loses about 3 points and not 5, and the fins gain a little more than
-four times as much as a middling part. The claims stand below as they were made.
+four times as much as a middling part. The claims stand below as they were made, though
+two words in them say more than was counted. In B somebody who "never bites" is a script
+that never goes for a tail, but bites one that comes before its mouth. And in D "first"
+means as soon as a card offers the part, because the first card can only offer the filter,
+the fins and the part of the one hunter in the first water.
 
 | | Claim | Measured with |
 |---|---|---|
@@ -518,15 +526,20 @@ four times as much as a middling part. The claims stand below as they were made.
 
 ## 11. What was left out, and why
 
-- **DNA, the parts shop and the free-form editor.** Parts were free and nearly
-  without limit, so choosing them decided nothing. Now it is one part for a
+- **DNA, the parts shop and the free-form editor.** The editor's parts were free
+  and nearly without limit, so choosing them decided nothing. Now it is one part for a
   division, first of all from what you ate, and never more than four of the eight.
 - **Choosing a diet from a menu.** You are what you ate, and the last card says
   so: mostly green, mostly meat, or both alike.
 - **Calling a mate.** Nothing came of it. Dividing does its job.
 - **The deep Q-network.** It never produced a policy good enough to ship, and
   its senses did not contain the leviathan. It is in the history at `53410e7`,
-  which is what the baseline of #79 is pinned to.
+  which is what the baseline of #79 is pinned to. With it goes the plan to move this
+  repository's network into a package and to use it from there (EigenScript#1410, #81):
+  a mind that is bred has no gradient, so whoever takes that up finds the network there.
+- **The language's toolkit (`lib/ui`).** Editor, menus and display were built with it. What
+  is left is a handful of buttons that must fit every shape of window and be drawn through
+  `src/draw.eigs`, where the tests can see them; `src/widgets.eigs` does that.
 - **Tank controls.** You point, the cell turns.
 - **Dark water, random drops, contact bites.** Anything that can kill you must
   be readable.

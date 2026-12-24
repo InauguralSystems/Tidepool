@@ -15,7 +15,8 @@ The game, the renderer, the pictures, the sounds and the trainer are all
 EigenScript. Python only appears in tools that look at it from outside: planted
 faults and clashing names (`tools/plant.py`, `tools/faults/`,
 `tools/shared_names.py`), pictures of the screen and sheets of pictures, and a
-training run on another machine (`tools/hf_lane/`).
+training run of the old network on another machine (`tools/hf_lane/`, pinned to
+a commit that still has it).
 
 **`docs/DESIGN.md` says what the game is and why.** Read it before changing a
 rule. Section 9 is compared with the code by a test, and section 10 lists what

@@ -27,7 +27,8 @@ paths:
 - **How it is bred** (`train.eigs`): evolution strategies, from `blank_mind`,
   which knows nothing. Change all free numbers (`mind_free`) at random, let the
   change and its mirror image live in the same pool, move towards what lived
-  better. No replay buffer, no gradient through the game, no reward shaping. Two
+  better. No replay buffer, no gradient through the game, and no reward on the way: a
+  life is paid once, when it is over, by a sum that was made by hand (below). Two
   schools: many short lives with large changes, then fewer long ones with small
   changes. Three litters go to the first, and the one whose last lives were worth
   most goes to the second. Workers are programs of their own; the numbers of a pool
@@ -37,11 +38,12 @@ paths:
   finds out that a tired hunter's tail is worth biting. Without it, it neither
   gets out of a water quickly nor beats the leviathan. Half of the breedings
   missed it until three things came together: the two numbers for tails change by
-  larger steps (`TAIL_STRIDE`, which does most of it), only the order of the gains
-  counts (`ranked`), and the last water gets two lives of six (`water_of`). One litter
-  in four still leaves the first school far behind the others and has not caught up
-  after the second: that is what the other litters are for. Change one of these things and breed at least a
-  dozen seeds before you believe the result; `docs/MEASURED.md` has the tables.
+  larger steps (`TAIL_STRIDE`, which is missed most when it is left out, but does nothing
+  alone), only the order of the gains counts (`ranked`), and the last water gets two lives
+  of six (`water_of`). One litter in four still leaves the first school far behind the
+  others and has not caught up after the second: that is what the other litters are for.
+  Change one of these things and breed at least a dozen seeds before you believe the
+  result; `docs/MEASURED.md` has the tables.
 - **What a life is worth** (`src/lives.eigs`) is one definition for the trainer
   and the evaluation. The dead hold nothing, so it never pays to die rich
   (#88). Change it and every earlier number is void: say so where you publish
