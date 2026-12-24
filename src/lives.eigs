@@ -59,9 +59,10 @@ define whole_run(fly, seed, line, seconds, choose, depth is 0, champion is null)
                 game.offer is []
     return {"game": game, "tally": t}
 
-# Minds are bred and judged in the first so many pools: a player's daughters
-# swim in all of them.
-DEPTHS_LIVED is 6
+# Minds are bred and judged in the first so many pools: a player's daughters swim in
+# all of them. In the deep ones there is less time to get out of a lane, and a mind
+# that has only seen the first six is caught there (docs/MEASURED.md).
+DEPTHS_LIVED is 20
 
 # Fly one cell for so many seconds. `fly` is called each tick with the game and
 # the cell, and writes what it wants into the cell.

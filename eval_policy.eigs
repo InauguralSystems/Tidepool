@@ -5,6 +5,7 @@
 #
 #   --minds F,F    minds to judge                    (assets/minds/mind.txt)
 #   --against P    the script to judge them by, from SKILLS       (expert)
+#   --hands P      the minds see and steer no better than this script  (as they do)
 #   --pools N      pools for each of the five waters                 (400)
 #   --first N      number of the first pool. Training uses numbers above
 #                  1,000,000, so stay below that                  (500001)
@@ -13,9 +14,12 @@
 #   --out F        also write a row for each life
 #
 # One cell alone is put into a pool, in one of the five waters and as deep as
-# one of the first six pools, once with each mind and once with the script. What
+# one of the first twenty pools, once with each mind and once with the script. What
 # its life was worth is counted as in training (src/lives.eigs): mostly time
 # alive with a full bar, and every water risen.
+#
+# By itself a mind has better eyes and a steadier hand than any script. With --hands
+# steady --against steady both have the same, and what is left is judgement.
 #
 # A mind passes if over the five waters its lives are worth more than the script's,
 # with the whole 95% interval of the difference above nothing, no more than 5% less in
@@ -25,16 +29,18 @@
 load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
 load_file of "tools/run_stats.eigs"
+load_file of "tools/clumsy.eigs"
 
 ALL_LEAST is 0.0
 ONE_LEAST is -5.0
 TAILS_LEAST is 1.0
 
 define options(argv) as:
-    local o is read_options of [argv, {"minds": "assets/minds/mind.txt", "against": "expert", "pools": 400, "first": 500001, "secs": 120, "procs": 4, "out": "", "work": -1}, "eval_policy"]
-    if not (has_key of [SKILLS, o.against]):
-        print of f"eval_policy: no pilot is called {o.against}; there are {join of [keys of SKILLS, ", "]}"
-        exit of 2
+    local o is read_options of [argv, {"minds": "assets/minds/mind.txt", "against": "expert", "hands": "", "pools": 400, "first": 500001, "secs": 120, "procs": 4, "out": "", "work": -1}, "eval_policy"]
+    for name in [o.against, o.hands]:
+        if name != "" and not (has_key of [SKILLS, name]):
+            print of f"eval_policy: no pilot is called {name}; there are {join of [keys of SKILLS, ", "]}"
+            exit of 2
     if o.pools < 2:
         print of "eval_policy: an interval needs at least two pools"
         exit of 2
@@ -62,6 +68,8 @@ define work(o) as:
                 else:
                     local m is new_mind_of of minds[arm - 1]
                     fly is (game, c) => mind_pilot of [game, c, m]
+                    if o.hands != "":
+                        fly is with_hands_of of [SKILLS[o.hands], m, seed]
                 local r is live of [fly, seed, water, o.secs, depth]
                 append of [lines, f"{arm} {water} {seed} {r.worth} {r.alive} {r.bites} {r.ticks / 60.0}"]
     print of (join of [lines, "\n"])
@@ -74,7 +82,7 @@ define share_out(o) as:
     local hands is []
     # (more programs than lives would leave some with nothing to say)
     for p in range of (min of [o.procs, o.pools * WATERS]):
-        append of [hands, spawn of [hire, [me, "eval_policy.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--minds", o.minds, "--against", o.against, "--pools", f"{o.pools}", "--first", f"{o.first}", "--secs", f"{o.secs}"]]]
+        append of [hands, spawn of [hire, [me, "eval_policy.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--minds", o.minds, "--against", o.against, "--hands", o.hands, "--pools", f"{o.pools}", "--first", f"{o.first}", "--secs", f"{o.secs}"]]]
     local rows is []
     for h in hands:
         local r is thread_join of h
@@ -108,6 +116,11 @@ define by_water(rows, arm, column) as:
                 worth[f"{q[2]}"] is q[column]
         append of [out, [worth[k] for k in (sort of (keys of worth))]]
     return out
+
+define whose_hands(o) as:
+    if o.hands == "":
+        return ""
+    return f"; the minds with the eyes and the hand of {o.hands}"
 
 define percent(v) as:
     local text is f"{(round of (v * 10)) / 10}%"
@@ -164,6 +177,6 @@ else:
     good is judge of [o, rows]
     if o.out != "":
         write_text of [o.out, "arm,water,seed,worth,alive,bites,seconds\n" + (join of [[join of [[f"{v}" for v in q], ","] for q in rows], "\n"]) + "\n"]
-    print of f"({len of rows} lives in {round of (((monotonic_ns of null) - began) / 1e9)} s; {o.pools} pools in each water from {o.first}, the first {DEPTHS_LIVED} depths, at most {o.secs} s each)"
+    print of f"({len of rows} lives in {round of (((monotonic_ns of null) - began) / 1e9)} s; {o.pools} pools in each water from {o.first}, the first {DEPTHS_LIVED} depths, at most {o.secs} s each{whose_hands of o})"
     if not good:
         exit of 1

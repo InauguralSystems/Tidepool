@@ -60,6 +60,22 @@ assert of [refused of (join of [(split of [good, "\n"])[:SENSES - 2], "\n"]), "a
 assert of [refused of (str_replace of [good, "5 lives\n", ""]), "a file without the first line is refused"]
 print of "  text: ok"
 
+# Which way it goes hangs on every sense that can differ from one direction to the
+# next. Two of these numbers are written by hand and the others are bred: none is
+# left at 0 because nobody thought of it.
+same is [S_HUNGER, S_READY, S_ONE, S_DIVIDE]
+known is concat of [concat of [GO_SENSES, [S_KIN, S_HOME]], same]
+assert of [(sort of known) == [i for i in range of SENSES], f"every sense is bred, written by hand or the same everywhere ({known})"]
+g is empty_pool of [0, 0, 7]
+hunter_at of [g, SNAPPER, -4.0, 0.3, 0.0, WINDUP]
+x is sense of [g, g.me]
+for i in same:
+    assert of [(len of [k for k in range of WAYS if x[k * SENSES + i] != x[i]]) == 0, f"'{SENSE_NAMES[i]}' is the same in every direction"]
+free is mind_free of null
+for i in GO_SENSES:
+    assert of [list_contains of [free, i * 2], f"the trainer may change '{SENSE_NAMES[i]}'"]
+print of "  what is bred: ok"
+
 # 3. every kind of hunter opens its mouth at a cell: the shipped mind is out of
 # the way before it lunges, and one that lies still (mind null) never is
 # (the first mouth of all waits longer, and in the first pool a snapper, a lancer or an
@@ -190,5 +206,67 @@ for open in [0, 1]:
     home is felt of [x, S_HOME, -1.0, 0.0]
     assert of [(home > 2.0) == (open == 0), f"the way home, with an open mouth behind her: {open} ({home})"]
 print of "  a daughter leaves you what is yours, and comes when she has something: ok"
+
+# 6. Judged with the eyes and the hand of a script (tools/clumsy.eigs) a mind feels an
+# open mouth as late as that script notices it, and overlooks as many; and it does not
+# swim quite where it wants to, but as far off as that script.
+load_file of "tools/clumsy.eigs"
+late is []
+overlooked is 0
+for seed in range of 60:
+    g is empty_pool of [1, 0, seed]
+    h is hunter_at of [g, SNAPPER, -4.0, 0.3, 0.0, WINDUP]
+    h.windup is 90
+    m is new_mind_of of shipped
+    fly is with_hands_of of [STEADY, m, seed]
+    noticed is -1
+    for t in range of 60:
+        h.t is t
+        g.tick is t
+        fly of [g, g.me]
+        assert of [h.state == WINDUP, "the mouth stays open whether it is noticed or not"]
+        if noticed < 0 and (calm_of of m.x) < 1.0:
+            noticed is t
+    if noticed < 0:
+        overlooked is overlooked + 1
+    else:
+        append of [late, noticed]
+assert of [(min of late) >= STEADY.react - STEADY.jitter and (max of late) < STEADY.react + STEADY.jitter + THINK_EVERY, f"it feels an open mouth after {min of late} to {max of late} ticks"]
+assert of [overlooked >= 4 and overlooked <= 22, f"and overlooks {overlooked} of 60"]
+g is empty_pool of SWEEP_WATER
+fly is with_hands_of of [STEADY, m, 1]
+seen is []
+for t in [STEADY.react + 20, STEADY.react + 21]:
+    g.sweep is {"px": g.me.px, "py": g.me.py, "ang": 0.0, "along": -20.0, "t": t}
+    g.tick is THINK_EVERY - g.me.id % THINK_EVERY
+    fly of [g, g.me]
+    append of [seen, (calm_of of m.x) < 1.0]
+    assert of [g.sweep != null, "the leviathan still crosses"]
+assert of [seen == [false, true], f"the leviathan's lane too is felt when the script sees it ({seen})"]
+# its hand: the wish is always the same here
+off is []
+kept is []
+for seed in range of 30:
+    g is empty_pool of [1, 0, seed]
+    plant_at of [g, STRAYS_FROM, 3.0, 1.0]
+    free is new_mind_of of shipped
+    mind_think of [g, g.me, free]
+    wish is atan2 of [g.me.wy, g.me.wx]
+    fly is with_hands_of of [STEADY, new_mind_of of shipped, seed]
+    was is null
+    since is 0
+    for t in range of 60:
+        g.tick is t
+        fly of [g, g.me]
+        way is turn_of of ((atan2 of [g.me.wy, g.me.wx]) - wish)
+        if way != was:
+            append of [off, abs of way]
+            if was != null:
+                append of [kept, t - since]
+            was is way
+            since is t
+assert of [(max of off) <= STEADY.off + 0.000001 and (max of off) > 0.6 * STEADY.off, f"it swims up to {max of off} beside its wish, the script up to {STEADY.off}"]
+assert of [(min of kept) == STEADY.every, f"and turns no sooner than the script does ({min of kept})"]
+print of f"  as slow and as unsteady as a script: feels a mouth after {min of late} to {max of late} ticks, overlooks {overlooked} of 60: ok"
 
 print of "All mind tests passed"

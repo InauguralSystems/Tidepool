@@ -509,8 +509,10 @@ app.game.hunters is []
 app.game.calm is 100000
 app.game.spawn_wait is 100000
 # a grazer right in front of her mouth, which she has just decided to eat, because
-# of you or by herself
+# of you or by herself, and far enough from you to be hers
 define caught(yours) as:
+    her.px is wrap_coord of [app.game.me.px + KIN_LEAVES + 3.0, WORLD_W]
+    her.py is app.game.me.py
     app.minds[f"{her.id}"].yours[S_PREY * 2] is app.game.tick - 1000 * (1 - yours)
     local meal is new_grazer of [GRAZER, 0]
     meal.px is wrap_coord of [her.px + (cos of her.ang) * her.r, WORLD_W]
@@ -561,6 +563,16 @@ offers is [p for p in app.game.offer]
 app.soon is 1
 run of 1
 assert of [list_contains of [offers, SPIKES] and app.game.me.parts[SPIKES] == 1 and app.game.me.parts[JAW] == 0, f"a line grows what you like to grow ({offers}, {app.game.me.parts})"]
+# What your line saw in earlier runs counts for less when you begin another one, so
+# that she follows soon if you play in another way. Watching the brain changes nothing.
+for who in ["brain", "auto", "you"]:
+    app.line.took is [18.0, 9.0, 0.0]
+    app.line.had is [20.0, 20.0, 2.0]
+    app_start of [app, who]
+    if who == "you":
+        assert of [app.line.had == [BEFORE, BEFORE, 2.0] and (abs of (app.line.took[HUNTS] / BEFORE - 0.9)) < 0.000001, f"a run of yours begins with little ({app.line.took} of {app.line.had})"]
+    else:
+        assert of [app.line.had == [20.0, 20.0, 2.0], f"and one of {who} takes nothing away ({app.line.had})"]
 # A run that is left before its last card counts as well: by the menu, by a new
 # pool, or by closing the window, and even in the moment after a win.
 for leave in ["title", "again", "window"]:

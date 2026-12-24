@@ -288,8 +288,9 @@ define blank_mind() as:
 
 # Which of the others mean anything: hunger and the like are the same in every
 # direction, so they cannot choose one, and a dash is judged by what is at
-# stake.
-GO_SENSES is [S_PLANT, S_PREY, S_MEAT, S_TAIL, S_HUNTER, S_BEHIND, S_LANE, S_BLOOM, S_AHEAD, S_DRIFT]
+# stake. (Where a dash would end counts for the way it goes as well, because it
+# dashes the way it swims.)
+GO_SENSES is [S_PLANT, S_PREY, S_MEAT, S_TAIL, S_HUNTER, S_BEHIND, S_LANE, S_DASHED, S_BLOOM, S_AHEAD, S_DRIFT]
 DASH_SENSES is [S_PREY, S_MEAT, S_TAIL, S_HUNTER, S_BEHIND, S_LANE, S_DASHED, S_HUNGER, S_ONE]
 define mind_free() as:
     local out is [i * 2 for i in GO_SENSES]
@@ -347,7 +348,7 @@ define load_minds() as:
 # to go there for something to eat, and how strongly it fears what is there. (A
 # hunter behind it holds it back too, but in that direction there is nothing to see.)
 WANT_SENSES is [S_PLANT, S_PREY, S_MEAT, S_TAIL, S_BLOOM]
-FEAR_SENSES is [S_HUNTER, S_LANE]
+FEAR_SENSES is [S_HUNTER, S_LANE, S_DASHED]
 define mind_feelings(mind) as:
     local want is buffer of WAYS
     local fear is buffer of WAYS

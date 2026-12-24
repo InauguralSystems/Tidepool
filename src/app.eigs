@@ -134,6 +134,7 @@ define app_start(app, who) as:
     elif who == "brain":
         app_pick of [app, app.pick]
     else:
+        line_begins of app.line
         app.family is app.line
         app.minds is {}
     app.kept is 0

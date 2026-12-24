@@ -4,7 +4,7 @@
 #
 #   --minds F      the trained mind the lines begin with   (assets/minds/mind.txt)
 #   --secs N       how long a lesson lasts in each of four waters, in seconds
-#                  (30), and with --beside after how many a run is stopped    (900)
+#                  (30), and in whole runs after how many one is stopped      (900)
 #   --times N      how often all of it is repeated with other pools           (12)
 #   --first N      number of the first pool                               (510001)
 #   --procs N      programs side by side                                       (4)
@@ -13,11 +13,11 @@
 #                  for each of eight players, in the pool --depth (0 is the first).
 #                  The line has seen one run of the player before. What do you take
 #                  of what is there, and what do the daughters who swim beside you?
-#   --takes 1      something else: what the mind takes at each strength of a wish,
-#                  and what src/habits.eigs says about it (TAKES). Alone it is a cell
-#                  that swims by itself, with --beside 1 the daughters of a steady
-#                  player in whole runs. The table holds the mean of the two: measure
-#                  both when another mind ships or a rule about food changes
+#   --takes 1      something else: what the daughters of a steady player take at each
+#                  strength of a wish, in whole runs, and what src/habits.eigs says
+#                  about it (TAKES). The table holds the mean of --depth 0 and
+#                  --depth 3: measure again when another mind ships or a rule about
+#                  food changes
 #
 # Five scripted players of different temperament each teach a line that knows
 # nothing yet, for two minutes. Then the player and the line it taught swim alone
@@ -172,33 +172,24 @@ define once_beside(w, seed, depth, seconds) as:
     for name in PLAYERS:
         local line is new_line of w
         swim_beside of [w, name, seed + RUN_BEFORE, depth, seconds, line, 1]
+        # (as the game does when the next run begins)
+        line_begins of line
         local both is swim_beside of [w, name, seed, depth, seconds, line, 1]
         append of [out, _as_row of ["player", name, seed, both[0]]]
         append of [out, _as_row of ["daughters", name, seed, both[1]]]
     return out
 
-# the pairs of the table, and all of the wish: that should take no more than the last
-define _wishes_of(dashes, habit) as:
-    local t is [q for q in TAKES[dashes][habit]]
-    append of [t, [1.0, t[(len of t) - 1][1]]]
-    return t
-
 # The same for the table of wishes: "wish,<dashes>:<habit>:<strength>,...".
-define once_wishing(w, seed, depth, seconds, beside) as:
+define once_wishing(w, seed, depth, seconds) as:
     local out is []
     for dashes in range of (len of TAKES):
         for habit in range of (len of TAKES[dashes]):
-            for q in (_wishes_of of [dashes, habit]):
+            for q in TAKES[dashes][habit]:
                 local line is new_line of w
                 line_dashes of [line, dashes]
                 line_wants of [line, 1 - habit, MIDDLE]
                 line_wants of [line, habit, q[0]]
-                local counts is null
-                if beside == 1:
-                    counts is (swim_beside of [w, "steady", seed, depth, seconds, line, 0])[1]
-                else:
-                    counts is count_deeds of [by_line of line, seed + 50, seconds, w, null]
-                append of [out, _as_row of ["wish", f"{dashes}:{habit}:{q[0]}", seed, counts]]
+                append of [out, _as_row of ["wish", f"{dashes}:{habit}:{q[0]}", seed, (swim_beside of [w, "steady", seed, depth, seconds, line, 0])[1]]]
     return out
 
 # a minute of play holds how many of the q-th deed, over all these rows?
@@ -292,7 +283,7 @@ define tell_wishes(rows) as:
     for dashes in range of (len of TAKES):
         for habit in range of (len of TAKES[dashes]):
             print of (["grazers near by", "tails in reach"][habit] + [", she saves her dashes", ", she dashes at her food"][dashes])
-            for q in (_wishes_of of [dashes, habit]):
+            for q in TAKES[dashes][habit]:
                 local some is _rows_of of [rows, "wish", f"{dashes}:{habit}:{q[0]}"]
                 local had is sum of [num of r[SHARES + 2 * habit + 1] for r in some]
                 print of f"  a wish of {q[0]}: takes {(round of (_share of [some, habit])) / 100.0} of {had}, and src/habits.eigs says {q[1]}"
@@ -300,7 +291,7 @@ define tell_wishes(rows) as:
 o is read_options of [args of null, {"minds": "assets/minds/mind.txt", "secs": 0, "times": 12, "first": 510001, "procs": 4, "out": "", "takes": 0, "beside": 0, "depth": 0, "work": -1}, "lessons"]
 if o.secs == 0:
     o.secs is 30
-    if o.beside != 0:
+    if o.beside + o.takes != 0:
         o.secs is 900
 if o.work >= 0:
     w is (load_mind of o.minds).w
@@ -309,7 +300,7 @@ if o.work >= 0:
         if i % o.procs == o.work:
             part is null
             if o.takes != 0:
-                part is once_wishing of [w, o.first + 100 * i, o.depth, o.secs, o.beside]
+                part is once_wishing of [w, o.first + i, o.depth, o.secs]
             elif o.beside != 0:
                 part is once_beside of [w, o.first + i, o.depth, o.secs]
             else:

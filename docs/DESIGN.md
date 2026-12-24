@@ -229,8 +229,8 @@ now and then one is killed.
 that she carries, one quarter at most, and it is for you: when you have less than two
 quarters left she comes and gives it to you, skin to skin. The leaf inside her shows
 that she has something. What lies within five units of you is yours: she neither goes for
-it nor eats it. The further away she is the more she wants to be back, so that two
-thirds of the time she is in the picture.
+it nor eats it. The further away she is the more she wants to be back, so that nearly
+two thirds of the time she is in the picture.
 
 **When you die you go on as her**, with what she has and what she carries: about half
 a bar, as at the start of a run. The part you grew last is gone, or half of
@@ -241,24 +241,29 @@ neither of you is left. When you divide again she goes her own way and the new o
 takes her place, so there is never more than one life in reserve.
 
 **She has her skill from the trained mind (section 8) and her manners from you.** From
-birth she finds green, reads a lane and gets out of the way. But she is born a
-grazer: she has no appetite for the small ones that swim or for the tails of tired
-hunters, and she dashes at no meal. While you swim, your line counts what was yours
-to choose. Of the grazers near you in quiet water, how many did you eat? Of the
-tails you could have reached, how many did you bite? She takes about as many of
-hers. And if you dash for half of your meals or more, she dashes too. The line also
-notes how full you are when you divide, and which parts you grow; that shows when it
-swims by itself. What you did lately counts most, and all of it is kept between runs.
+birth she finds green, reads a lane and gets out of the way. But she is born a grazer:
+she has no appetite for the small ones that swim or for the tails of tired hunters, and
+she dashes at no meal. While you swim, your line counts what was yours to choose. Of the
+grazers near you in quiet water, how many did you eat? Of the tails you could have
+reached, how many did you bite? She takes about as many of hers, though of the tails two
+of three at most, because you are the one who is near them; and if you take none she
+turns away from them. And if you dash for half of your meals or more, she dashes too.
+The line also notes how full you are when you divide, and which parts you grow; that
+shows when it swims by itself. All of it is kept between runs. But what you did lately
+counts most, and when a new run begins all the earlier ones together count for no more
+than five chances: whoever plays in another way today, or sits down after somebody else,
+soon has daughters who play that way.
 
-She feeds you whatever your manners are: what she does not hunt she makes up for in
-the green, and when you die the bar you go on with is as full. But what you show her
-changes what she does for you. **A hunter that she bites gives you up**: its hunt is over,
-and the calm begins. The leviathan's tail she takes only after you have, one bite for each
+She feeds you whatever your manners are: what she does not hunt she makes up for in the
+green, and when you die the bar you go on with is as full. But what you show her changes
+what she does for you. **A hunter that she bites gives you up**: its hunt is over, and
+the calm begins. The leviathan's tail she takes only after you have, one bite for each
 of yours: she helps you to win, and does not do it for you. A daughter who learned
-nothing of the sort leaves it all to you (section 10, claim I). How to swim and what to
-flee is not up for teaching. In the lane of an open mouth nothing is counted and the
-habits are silent. And in the gentle pool she bites the leviathan's tail whatever you
-taught her: somebody who comes there to learn may never do it.
+nothing of the sort leaves it all to you, and in the deeper pools that costs you runs
+(section 10, claim I). How to swim and what to flee is not up for teaching. In the lane
+of an open mouth nothing is counted and the habits are silent. And in the gentle pool
+she bites the leviathan's tail whatever you taught her: somebody who comes there to
+learn may never do it.
 
 She has a name, and the game tells you what she does when you can see it: "Mira bit
 a lancer." "You are Mira now." What she does because of you is told as that: "Mira bit
@@ -327,18 +332,29 @@ So what it feels is given and what that is worth is not. It feels in every direc
 whether a stroke or a dash that way gets it out of an open mouth's lane in time; that a
 lane is to be feared, and by how much, it found out by itself.
 
-It is bred, not taught. `train.eigs` begins with a mind that knows nothing, not
-even that green is food. It changes the numbers at random, lets both versions
-live in the same pools, and moves towards the better one. First come some six
-thousand short lives, in which it finds out what is food, what bites and what a
-soft tail is for. How good a mind becomes is mostly decided there, so three litters
-do that, each on its own, and only the best goes on. Then come four thousand lives of
-four minutes each, in which it learns what it is worth to come through several waters
-and to beat the leviathan. A life is paid for the time it is alive, up to twice as much
-with a full bar, for every water it has risen, and for the win. The dead hold nothing,
-so it never pays to die rich. Three things are set by hand, because they mean nothing to
-a cell that lives alone or are a choice of taste: a daughter gives way to you, she wants
-to be near you, and the order in which the brain grows its parts.
+It is bred, not taught. `train.eigs` begins with a mind that knows nothing, not even
+that green is food. It changes the numbers at random, lets both versions live in the
+same pools, and moves towards the better one. First come some six thousand short lives,
+in which it finds out what is food, what bites and what a soft tail is for. How good a
+mind becomes is mostly decided there, so three litters do that, each on its own, and
+only the best goes on. Then come four thousand lives of four minutes each, in which it
+learns what it is worth to come through several waters and to beat the leviathan. All of
+them are spread over the first twenty pools: in the deep ones there is less time to get
+out of a lane, and a mind that has never swum there is caught. A life is paid for the
+time it is alive, up to twice as much with a full bar, for every water it has risen, and
+for the win. The dead hold nothing, so it never pays to die rich. Three things are set
+by hand, because they mean nothing to a cell that lives alone or are a choice of taste:
+a daughter gives way to you, she wants to be near you, and the order in which the brain
+grows its parts.
+
+What came of it was not planned. The mind that ships mostly keeps a division until a
+mouth opens at it, and is gone before the lunge. That a part grows double in the white
+light it has not found out.
+
+It plays better than the best of the scripted players, and part of that is quicker eyes
+and a steadier hand: it looks ten times a second, overlooks no mouth and steers exactly.
+With the eyes and the hand of a script it still does better than that script, and that
+is judgement. [MEASURED.md](MEASURED.md) has both.
 
 "Watch the brain swim" puts the trained mind in your place. The petals round it
 are what it feels in each of the sixteen directions: green pulls it, red scares
@@ -478,10 +494,10 @@ right side of zero; "at most 10 points" that the whole interval lies within them
 | D | No card is a trap and none is a must: of the eight steady players who always take one certain part first, and the others in the usual order, none wins more than 10 points more or less often than the mean of the eight, in the fourth and in the seventh pool | `tools/playtest.eigs --parts jaw,on`, 1,600 runs each |
 | E | Every part is worth having: in the seventh pool a steady player who grows only that one wins more often than one who grows none, or, for the spikes, one who meets lunges with them does; and none gains more than four times the mean of the fourth and the fifth of the eight gains | `tools/playtest.eigs --parts jaw`, 1,600 runs each |
 | F | Bad habits do not pay. In the seventh pool, with the hands of a steady player: whoever swims away from everything wins at least 10 points less often than the steady player does, whoever dashes whenever they can wins fewer than 20 in 100, and whoever leaves the leviathan to their daughter fewer than 10. With the hands of a casual player running away costs at least 5 points too. Of those who only graze fewer than 15 in 100 win the first pool and fewer than 10 the fourth. Spikes are another way to play and not a better one: whoever takes them first and meets every lunge with them wins as often, give or take 8 points, as whoever takes them first and dodges, in the fourth and in the seventh pool | `tools/playtest.eigs --pilot runner`, `masher`, `bystander`, `casual-runner` and `grazes-only`, 600 runs each; `--pilot spiky --parts spikes,on`, 1,600 |
-| G | The brain plays better than the best of the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth more than those of the expert script over the five waters, and in no water more than 5% less; and over the tenth, the thirteenth and the sixteenth pool together it wins whole runs more often. How much of that is quicker eyes and a steadier hand is counted as well, with the brain's wishes carried out by the eyes and the hand of the steady script, and is no claim | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 400 runs in each pool |
-| H | Your daughters do as you do: eight kinds of player, each with a line that has seen one run of theirs, in the first and the fourth pool. Of the grazers near them and of the tails within their reach the daughters take a share within 15 points of the player's. They dash for more than 80 of 100 meals beside a player who dashes for more than half of them, and for fewer than 10 beside everybody else | `tools/lessons.eigs --beside 1`, 200 runs each |
-| I | She swims with you, feeds you, and no manner is a trap: beside each of the eight, in the first, the fourth and the seventh pool, she is in the picture at least 55 hundredths of the time, and whoever goes on as her has between 35 and 60 in the bar in the mean. Of the seven who do more than graze none wins more than 15 points less often than with daughters who have all that was bred | `tools/playtest.eigs --kin taught` and `--kin on`, 2,000 runs each |
-| J | What the game says can be read: in the first run of a novice, a casual and a steady player, from the first sentence on, at least three sentences of four are up for as long as it takes to read them at 180 words a minute, or have been obeyed before | `tools/hints.eigs`, 6 runs each |
+| G | The brain plays better than the best of the scripts, and breeding it is not luck: for each of three seeds, on pools it never saw, its lives are worth more than those of the expert script over the five waters, and in no water more than 5% less; and over the tenth, the thirteenth and the sixteenth pool together it wins whole runs more often. And not all of that is quicker eyes and a steadier hand: with the eyes and the hand of the casual, the steady or the expert script the mind that ships still beats that script, in what its lives are worth over the five waters and in whole runs over the same three pools | `eval_policy.eigs`, 400 pools in each water; `tools/playtest.eigs`, 400 runs in each pool; `--hands` in both |
+| H | Your daughters do as you do: eight kinds of player, each with a line that has seen one run of theirs, in the first and the fourth pool. Of the grazers near them the daughters take a share within 10 points of the player's. Of the tails within their reach they take at least half beside a player who takes more than 70 of 100, and a share within 15 points of the player's beside everybody else. They dash for more than 80 of 100 meals beside a player who dashes for more than half of them, and for fewer than 10 beside everybody else | `tools/lessons.eigs --beside 1`, 200 runs each |
+| I | She swims with you and feeds you whatever your manners are, and what you teach her counts: beside each of the eight, in the first, the fourth and the seventh pool, she is in the picture at least 55% of the time, and whoever goes on as her has between 35 and 60 in the bar in the mean (wherever at least fifty did). Of the five who bite tired hunters none wins more than 15 points less often than with daughters who have all that was bred. A gentle player, who spares them, has daughters who spare them too, and wins at least 15 points less often for it in the fourth and in the seventh pool | `tools/playtest.eigs --kin taught` and `--kin on`, 2,000 runs each |
+| J | What the game says can be read: in the first run of a novice, a casual and a steady player, from the first sentence on, at least three sentences of four are up for as long as it takes to read them at 180 words a minute, or have been obeyed before; and for none of the three is it fewer than two of three | `tools/hints.eigs`, 6 runs each |
 
 ## 11. What was left out, and why
 

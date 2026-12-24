@@ -19,9 +19,11 @@ paths:
   It goes to the best. One layer, the same weights for all directions: a table
   of `SENSES` rows and two columns. Turning the pool turns its wishes with it
   (`test_mind.eigs`).
-- **It senses what a player sees**, and the lane comes from the same `lane_of`
-  the picture is drawn from. A new danger needs a sense here and a picture in
-  `src/view.eigs`, or one of them is blind to it.
+- **What it feels is given, what that is worth is bred.** In every direction it
+  feels what lies there, and whether a stroke or a dash that way gets it out of an
+  open mouth's lane in time. The lane comes from the same `lane_of` the picture is
+  drawn from. A new danger needs a sense here and a picture in `src/view.eigs`, or
+  one of them is blind to it.
 - **How it is bred** (`train.eigs`): evolution strategies, from `blank_mind`,
   which knows nothing. Change all free numbers (`mind_free`) at random, let the
   change and its mirror image live in the same pool, move towards what lived
@@ -37,8 +39,8 @@ paths:
   missed it until three things came together: the two numbers for tails change by
   larger steps (`TAIL_STRIDE`, which does most of it), only the order of the gains
   counts (`ranked`), and the last water gets two lives of six (`water_of`). One litter
-  in four still leaves the first school weak, and those that do stay weak: that is
-  what the other litters are for. Change one of these things and breed at least a
+  in four still leaves the first school far behind the others and has not caught up
+  after the second: that is what the other litters are for. Change one of these things and breed at least a
   dozen seeds before you believe the result; `docs/MEASURED.md` has the tables.
 - **What a life is worth** (`src/lives.eigs`) is one definition for the trainer
   and the evaluation. The dead hold nothing, so it never pays to die rich
@@ -49,15 +51,21 @@ paths:
   same pools; the gain in percent with a 95% interval. The program exits 1 if a
   mind does not pass. Judge on pools below 1,000,000 that nobody chose a number
   on, and give more than one training seed.
+- **Its lead is partly quicker eyes and a steadier hand**: it looks ten times a
+  second, overlooks no mouth and steers exactly, and no script does. With `--hands
+  steady --against steady` both have the same (`tools/clumsy.eigs`), and what is left
+  is judgement. Publish both numbers.
 - **What a line learns from you** (`src/habits.eigs`): skill is bred, manners are
   learned. A daughter has the weights of the trained mind without two of them, the
   wish for grazers and the wish for tails. The line counts how many of the grazers
   near you and of the tails in your reach you took, and gives her as much of the
   wish back as she needs to take the same share. How much that is was measured
-  (`TAKES`): **after breeding another mind, measure it again** with
-  `tools/lessons.eigs --takes 1`; `test_habits.eigs` fails when the two do not
+  (`TAKES`), on daughters who swim beside a player and leave them what is near them:
+  **after breeding another mind, measure it again** with `tools/lessons.eigs --takes 1`,
+  in the first pool and in the fourth; `test_habits.eigs` fails when the two do not
   belong together. It also learns whether to dash at a meal, how full to be when
-  dividing, and what to grow.
+  dividing, and what to grow. When a run of yours begins, all it saw before counts for
+  no more than `BEFORE` chances (`line_begins`), so she follows whoever plays now.
 - **She feeds you whatever your manners are**: what she does not hunt she wants more
   green for (`GREEN_MORE`, `BLOOM_MORE`), so the bar you go on with after a death is as
   full. Her other manners are worth something: a daughter who bites tails keeps the
@@ -86,9 +94,10 @@ $EIG train.eigs --seed 1 --out mind.txt --log curve.csv --keep DIR
 $EIG train.eigs --from mind.txt --steps 0 --later 40 --out more.txt   # go on from a mind
 $EIG eval_policy.eigs --minds a.txt,b.txt,c.txt     # judge several at once
 $EIG eval_policy.eigs --minds a.txt --against steady --pools 100   # another yardstick
+$EIG eval_policy.eigs --against steady --hands steady --pools 100  # with the eyes and the hand of that script
 $EIG tools/lessons.eigs                             # does a line learn from its player?
 $EIG tools/lessons.eigs --beside 1 --depth 3        # what do daughters do beside you, in whole runs?
-$EIG tools/lessons.eigs --takes 1 --times 96        # what a mind takes at each strength of a wish
+$EIG tools/lessons.eigs --takes 1 --times 96        # what daughters take at each strength of a wish
 make faults FAULTS=mind                             # can the tests of the mind fail?
 ```
 

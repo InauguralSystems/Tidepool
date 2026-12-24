@@ -108,13 +108,13 @@ assert of [takes.had[HUNTS] > 5.0 and takes.took[HUNTS] == takes.had[HUNTS] and 
 assert of [(says of [takes, "hunt grazers"]) and takes.own[S_PREY * 2] > 0.25, f"her line wants them, and says so ({shows of takes})"]
 leaves is grazers_for of [plain_line of null, "leaves", 6]
 assert of [leaves.had[HUNTS] > 5.0 and leaves.took[HUNTS] == 0.0, f"six that swam beside you uneaten are six left ({shows of leaves})"]
-assert of [(says of [leaves, "leave grazers alone"]) and leaves.own[S_PREY * 2] == 0.0, f"and her line does not care for them ({shows of leaves})"]
+assert of [(says of [leaves, "leave grazers alone"]) and leaves.own[S_PREY * 2] < 0.0, f"and her line keeps away from them ({shows of leaves})"]
 takes is tails_for of [plain_line of null, "bites", 6]
 assert of [takes.had[BITES] > 5.0 and takes.took[BITES] == takes.had[BITES] and takes.had[HUNTS] == 0.0, f"six tails bitten are six chances taken ({shows of takes})"]
 assert of [(says of [takes, "bite tired hunters"]) and takes.own[S_TAIL * 2] > 0.4, f"her line wants tails, and says so ({shows of takes})"]
 leaves is tails_for of [plain_line of null, "leaves", 6]
 assert of [leaves.had[BITES] > 5.0 and leaves.took[BITES] == 0.0, f"six hunters who came round again are six left ({shows of leaves})"]
-assert of [(says of [leaves, "leave tired hunters alone"]) and leaves.own[S_TAIL * 2] == 0.0, f"and her line leaves them alone ({shows of leaves})"]
+assert of [(says of [leaves, "leave tired hunters alone"]) and leaves.own[S_TAIL * 2] < 0.0, f"and her line leaves them alone ({shows of leaves})"]
 half is plain_line of null
 for n in range of 8:
     tail_for of [half, n, ["bites", "leaves"][n % 2], 2.0]
@@ -180,6 +180,24 @@ assert of [still.lessons == 0 and (sum of still.had) == 0.0, "whoever lies still
 changed is grazers_for of [plain_line of null, "eats", 40]
 grazers_for of [changed, "leaves", 40]
 assert of [(says of [changed, "leave grazers alone"]) and changed.habits[HUNTS] < 0.2, f"who stops hunting has a line that stops ({shows of changed})"]
+# What earlier runs showed counts for less when a new one begins. Whoever plays as they
+# always do notices nothing; whoever plays in another way has daughters who follow
+# before the run is half over.
+for how in ["eats", "leaves"]:
+    changed is grazers_for of [plain_line of null, "eats", 40]
+    was is changed.own[S_PREY * 2]
+    line_said of changed
+    line_begins of changed
+    assert of [changed.had[HUNTS] == BEFORE and (abs of (changed.own[S_PREY * 2] - was)) < 0.1 * was, f"a new run alone changes nothing ({was}, {changed.own[S_PREY * 2]}: {shows of changed})"]
+    grazers_for of [changed, how, 9]
+    if how == "eats":
+        assert of [(abs of (changed.own[S_PREY * 2] - was)) < 0.1 * was and (says of [changed, "hunt grazers"]), f"nor does going on ({shows of changed})"]
+    else:
+        assert of [changed.habits[HUNTS] < 0.4 and not (says of [changed, "hunt grazers"]), f"nine grazers left alone say more than all the runs before ({shows of changed})"]
+few is grazers_for of [plain_line of null, "leaves", 3]
+was is few.had[HUNTS]
+line_begins of few
+assert of [few.had[HUNTS] == was, f"what was seen three times is not blown up ({few.had})"]
 # a glimpse is no habit
 for q in [[2, 0], [4, 2]]:
     seen is grazers_for of [plain_line of null, "eats", q[0]]
@@ -244,32 +262,54 @@ brain is mind_of_line of (bred_line of shipped)
 assert of [brain.own == null and (len of [i for i in range of (SENSES * 2) if brain.w[i] != shipped[i]]) == 0, "the trained brain lacks nothing"]
 print of "  it knows what a dash was for: ok"
 
-# 3. She takes about as much as the table of wishes says (TAKES), so a line that
-# reads it backwards does as you do: with no wish at all, with some, and with all
-# that was bred into her. And she dashes for her meals or she does not. Tails are
-# rare in so short a time, so their share is only good to a third; the tool measures
-# it properly (tools/lessons.eigs --takes 1).
+# 3. Beside a player a daughter takes about as much as the table of wishes says
+# (TAKES), so a line that reads it backwards does as you do: when she turns away from
+# them, when she wants them as much as she was bred to, and when she wants them most.
+# And she dashes for her meals or she does not. Tails are rare in so short a time, so
+# their share is only good to a third; the tool measures it properly
+# (tools/lessons.eigs --takes 1).
+for dashes in range of 2:
+    for habit in [HUNTS, BITES]:
+        t is TAKES[dashes][habit]
+        for i in range of (len of t):
+            assert of [(wish_for of [habit, t[i][1], dashes]) == t[i][0], f"the table is read backwards ({dashes}, {habit}, {t[i]})"]
+            if i > 0:
+                between is wish_for of [habit, (t[i][1] + t[i - 1][1]) / 2.0, dashes]
+                assert of [t[i][1] > t[i - 1][1] and (abs of (between - (t[i][0] + t[i - 1][0]) / 2.0)) < 0.000001, f"a stronger wish takes more, and in between it lies in between ({between}, {t[i - 1]}, {t[i]})"]
+        assert of [(wish_for of [habit, 0.0, dashes]) == t[0][0] and (wish_for of [habit, 1.0, dashes]) == t[-1][0], "whoever takes none or all of them has the ends of it"]
+# Green makes up for what she does not hunt, and for no more than all of it.
+for q in [[-1.5, 1.0], [0.0, 1.0], [0.5, 0.5], [1.0, 0.0], [3.0, 0.0]]:
+    line is new_line of shipped
+    line_wants of [line, HUNTS, q[0]]
+    green is line.own[S_PLANT * 2] / ((GREEN_MORE - 1.0) * shipped[S_PLANT * 2])
+    assert of [(abs of (green - q[1])) < 0.000001, f"with a wish of {q[0]} for grazers she wants green more by {green}, where it is {q[1]}"]
+define rows_wanting(wish) as:
+    return [[r for r in t if r[0] == wish] for t in TAKES[0]]
 unobserved:
-    for q in [[0, 0], [0, 2], [1, 4]]:
+    # (one who keeps away from grazers is seldom near one, so she needs more pools)
+    for q in [[0, [t[0] for t in TAKES[0]], 30], [0, [r[0] for r in (rows_wanting of 1.0)], 10], [1, [t[-1] for t in TAKES[1]], 10]]:
         line is new_line of shipped
-        want is [TAKES[q[0]][i][q[1]][1] for i in range of 2]
-        append of [want, q[0]]
+        want is [r[1] for r in q[1]]
         for i in range of 2:
-            line_wants of [line, i, TAKES[q[0]][i][q[1]][0]]
+            line_wants of [line, i, q[1][i][0]]
+        append of [want, q[0]]
         line_dashes of [line, q[0]]
         counts is new_line of shipped
         counts.keep is 1.0
-        for i in range of 24:
+        for i in range of q[2]:
             g is new_game of (810001 + i)
-            begin_in of [g, i % BOSS_WATER]
-            m is mind_of_line of line
-            loop while g.tick < 1800 and g.over == 0 and g.water < BOSS_WATER:
-                mind_pilot of [g, g.me, m]
-                line_watches of [counts, g, g.me]
+            begin_in of [g, i % 3]
+            you is new_pilot of [SKILLS["steady"], 810001 + i]
+            minds is {}
+            loop while g.tick < 3600 and g.over == 0 and g.water < BOSS_WATER:
+                script_pilot of [g, g.me, you]
+                fly_daughters of [g, line, minds]
+                for k in g.kin:
+                    line_watches of [counts, g, k]
                 game_tick of g
-                if (len of g.offer) > 0:
-                    g.offer is []
-                    _alone of g
+                loop while (len of g.offer) > 0:
+                    if (choose_part of g) < 0:
+                        g.offer is []
         got is [counts.took[i] / (max of [1.0, counts.had[i]]) for i in range of HABITS]
         for i in range of HABITS:
             assert of [(abs of (got[i] - want[i])) < [0.15, 0.35, 0.1][i], f"habit {i}: she takes {got[i]} of {counts.had[i]}, and should take {want[i]}"]
@@ -347,7 +387,9 @@ mind_think of [g, g.me, b]
 assert of [(calm_of of a.x) < 0.1, "this is the lane of an open mouth"]
 assert of [(max of [abs of (a.s[k * 2] - b.s[k * 2]) for k in range of WAYS]) < 0.5 and a.way == b.way, f"no meal draws her along it ({a.way}, {b.way})"]
 assert of [(max of [abs of (b.felt[i] - b.w[i]) for i in range of (SENSES * 2)]) < 0.3, "and no green"]
-# with a meal on either side she dashes towards one, but that is her own doing
+# with a meal on either side she dashes towards one at the last moment, but that is
+# her own doing
+h.t is 40
 g.grazers is [new_grazer of [GRAZER, 0], new_grazer of [GRAZER, 0]]
 for i in range of 2:
     g.grazers[i].px is g.me.px
@@ -392,7 +434,7 @@ for times in [3, 4, 6, 12]:
     assert of [(divides_at of [late, 99.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1, f"after {times} full divisions it waits until it is full itself ({late.filled})"]
 often is divided_at of [88.0, 0, 12, 0.7]
 assert of [(divides_at of [often, 86.0, 0]) == 0 and (divides_at of [often, 89.0, 0]) == 1 and not (says of [often, "wait until they are full to divide"]), f"who divides a little before that has a line that does the same, and nobody says it waits ({often.filled}, {line_traits of [often, 1]})"]
-# whatever it was born with: the minds that ship divide as soon as they may
+# whatever it was born with
 for m in (load_minds of null):
     late is taught_at of [new_line of (m.w), 92.0, 1, 4]
     assert of [(divides_at of [late, 99.0, 0]) == 0 and (divides_at of [late, 91.0, 1]) == 1, f"the mind after {m.lives} lives learns to wait until it is full"]
@@ -401,7 +443,8 @@ for m in (load_minds of null):
 # Halfway is neither: nobody says that you waited, or that you were in a hurry.
 some_way is taught_at of [new_line of shipped, 85.0, 0, 4]
 assert of [(len of (line_traits of [some_way, 1])) == 0, f"who divides halfway between does neither ({some_way.filled}, {line_traits of [some_way, 1]})"]
-hasty is taught_at of [new_line of shipped, 76.0, 0, 4]
+# (the mind that ships waits until it is full, so it takes a few more to say the other)
+hasty is taught_at of [new_line of shipped, 76.0, 0, 6]
 assert of [says of [hasty, "divide as soon as they can"], f"with the mind that ships too ({hasty.filled}, {line_traits of [hasty, 1]})"]
 for q in [[1, 0], [2, 0], [3, 1]]:
     few is divided_at of [92.0, 1, q[0]]

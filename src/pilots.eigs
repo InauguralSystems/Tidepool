@@ -193,10 +193,14 @@ define _food_behind(best, c, e, pull, hx, hy) as:
 
 define script_pilot(game, c, mind) as:
     _script_wishes of [game, c, mind]
-    # the hand follows
-    local k is mind.skill
-    if k.mash == 1:
+    if mind.skill.mash == 1:
         c.dash is can_dash of c
+    hand_follows of [game, c, mind]
+
+# What a cell is told to do comes from a hand: now and then it follows the wish, and
+# not exactly.
+define hand_follows(game, c, mind) as:
+    local k is mind.skill
     if c.dash == 1 or game.tick - mind.moved >= k.every:
         mind.moved is game.tick
         local a is (atan2 of [c.wy, c.wx]) + ((roll of mind) + (roll of mind) - 1.0) * k.off
@@ -207,6 +211,21 @@ define script_pilot(game, c, mind) as:
     c.wy is mind.hy
     c.thr is mind.ht
 
+# Its eyes are no better. How many ticks a mouth is open before it notices it: some
+# it overlooks.
+define reaction_of(mind) as:
+    local k is mind.skill
+    local ticks is k.react + (floor of ((roll of mind) * (2 * k.jitter + 1))) - k.jitter
+    if (roll of mind) > k.sees:
+        return 999
+    return ticks
+define open_since(h) as:
+    if h.state == LUNGE:
+        return h.t + h.windup
+    return h.t
+define sees_sweep(k, sweep) as:
+    return sweep.t > k.react + 20
+
 define _script_wishes(game, c, mind) as:
     local k is mind.skill
     c.dash is 0
@@ -216,7 +235,7 @@ define _script_wishes(game, c, mind) as:
     # the leviathan's lane
     if game.sweep != null and k.dodge == 1:
         local s is game.sweep
-        if s.t > k.react + 20:
+        if sees_sweep of [k, s]:
             local dx is torus_delta of [s.px, c.px, WORLD_W]
             local dy is torus_delta of [s.py, c.py, WORLD_H]
             if (leave_lane of [c, dx, dy, s.ang, SWEEP_R + 1.7]) == 1:
@@ -230,14 +249,10 @@ define _script_wishes(game, c, mind) as:
         local dist is max of [sqrt of (dx * dx + dy * dy), 0.001]
         if (is_open of th) == 1:
             # how long the mouth has been open, against how fast this pilot is
-            local since is th.t
-            if th.state == LUNGE:
-                since is since + th.windup
+            local since is open_since of th
             if mind.mouth != th.openings:
                 mind.mouth is th.openings
-                mind.delay is k.react + (floor of ((roll of mind) * (2 * k.jitter + 1))) - k.jitter
-                if (roll of mind) > k.sees:
-                    mind.delay is 999
+                mind.delay is reaction_of of mind
             if k.dares == 1 and mind.delay < 999 and (_is_a_chance of [game, c, th]):
                 if since >= th.windup - th.lock + (max of [6, mind.delay * 0.75]):
                     c.divide is 1

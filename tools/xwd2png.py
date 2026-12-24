@@ -62,7 +62,8 @@ def check() -> None:
 
 def main(src: str, dst: str) -> None:
     from PIL import Image
-    w, h, rgb = pixels(open(src, "rb").read())
+    with open(src, "rb") as f:
+        w, h, rgb = pixels(f.read())
     Image.frombytes("RGB", (w, h), rgb).save(dst)
 
 

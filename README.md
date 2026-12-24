@@ -48,10 +48,11 @@ Spore's creatures followed scripts. Here a mind looks round itself in sixteen
 directions and swims where it feels best. In each it senses what lies there, the same
 few things a player sees, and whether a stroke or a dash that way gets it out of an
 open mouth's lane in time. What each of these is worth to it nobody told it: that was
-bred over thousands of lives, and what it makes of them is measured against scripted
-players in pools it has never seen ([docs/MEASURED.md](docs/MEASURED.md)). "Watch the brain swim" on the
-title shows it at work: the petals round it are what it feels, and the buttons
-above swap in its younger selves, back to the one that knew nothing at all.
+bred over thousands of lives. In pools it has never seen it does better than every
+scripted player it was compared with, also with the same slow eyes and the same unsteady
+hand ([docs/MEASURED.md](docs/MEASURED.md)). "Watch the brain swim" on the title shows it
+at work: the petals round it are what it feels, and the buttons above swap in its
+younger selves, back to the one that knew nothing at all.
 
 Your daughters have their skill from that mind and their manners from you: hunt,
 and they hunt; spare the tired, and so will they. When one of them does something

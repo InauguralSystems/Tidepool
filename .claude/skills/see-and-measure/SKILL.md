@@ -23,7 +23,8 @@ pictures can differ. All commands run in the root of the repository.
 | know what a frame costs | `make cost COST="--window 1366x768"` with nothing else running |
 | hear the sounds | `make sounds` writes them to `sounds/` |
 | judge a mind | `$EIG eval_policy.eigs --minds a.txt --first N` on pools nobody has used |
-| know what a line learns | `$EIG tools/lessons.eigs`, and `--beside 1` for daughters in whole runs; after breeding another mind first `--takes 1`, with and without `--beside 1` |
+| know how much of its lead is only quick eyes and a steady hand | the same with `--against steady --hands steady`; whole runs: `make playtest PLAY="--pilot mind --hands steady"` |
+| know what a line learns | `$EIG tools/lessons.eigs`, and `--beside 1` for daughters in whole runs; after breeding another mind first `--takes 1` |
 | know whether the tests would notice | `make faults FAULTS="rules mind"` |
 | play the real program from a list of keys and clicks | `tools/drive.sh -b` of [eigs-gfx-testkit](https://github.com/InauguralSystems/eigs-gfx-testkit) |
 

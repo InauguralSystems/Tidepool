@@ -89,7 +89,7 @@ def end(session):
             if os.getsid(pid) == session:
                 os.kill(pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
-            pass
+            pass  # it ended by itself in the meantime, or it is not ours
 
 
 def run(test, folder, timeout):

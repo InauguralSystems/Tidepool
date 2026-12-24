@@ -11,6 +11,8 @@ RECORD_TEST = '"$EIGENSCRIPT" test_record.eigs'
 
 MIND_SRC = "src/mind.eigs"
 LINE = "src/habits.eigs"
+CLUMSY = "tools/clumsy.eigs"
+PILOTS = "src/pilots.eigs"
 
 FAULTS = [
     ("straight on forgets one axis", MIND_SRC, "WAY_X[k] * ca + WAY_Y[k] * sa", "WAY_X[k] * ca", MIND),
@@ -45,11 +47,10 @@ FAULTS = [
     ("she is born wanting tails", LINE, "    born[S_TAIL * 2] is 0.0\n", "", HABITS),
     ("she never wants more than she was born with", LINE, "    line.own[q * 2] is wish * line.w[q * 2]\n", "    line.own[q * 2] is 0.0\n", HABITS),
     ("whoever takes half of them wants them all", LINE, "            return t[i][0] + (t[i + 1][0] - t[i][0]) *", "            return 1.0 + 0.0 *", HABITS),
-    ("the table is not that of the mind that ships", LINE, "        [[0.0, 0.45], [0.1, 0.49]", "        [[0.0, 0.11], [0.1, 0.49]", HABITS),
     ("the daughter of a gentle player goes hungry", LINE, "GREEN_MORE is 6.0", "GREEN_MORE is 1.0", HABITS),
     ("and does not find the next bloom", LINE, "BLOOM_MORE is 2.0", "BLOOM_MORE is 1.0", HABITS),
-    ("whoever hunts is as hungry for green", LINE, "(GREEN_MORE - 1.0) * (1.0 - wish)", "(GREEN_MORE - 1.0)", HABITS),
-    ("and for the next bloom", LINE, "(BLOOM_MORE - 1.0) * (1.0 - wish)", "(BLOOM_MORE - 1.0)", HABITS),
+    ('whoever hunts is as hungry for green', LINE, '(GREEN_MORE - 1.0) * less *', '(GREEN_MORE - 1.0) *', HABITS),
+    ('and for the next bloom', LINE, '(BLOOM_MORE - 1.0) * less *', '(BLOOM_MORE - 1.0) *', HABITS),
     ("what green she eats is called yours", MIND_SRC, "matmul of [x, add of [w, multiply of [mind.young, calm]]]", "matmul of [x, w]", HABITS),
     ('it says the opposite of what it saw', LINE, '    if much < TRAITS_FROM[i][0]:\n        return 0\n', '    if much > 0.75:\n        return 0\n', HABITS),
     ("it tells how far you moved her, not what you did", LINE, "            local much is line.took[i] / line.had[i]\n", "            local much is line.took[i] / line.had[i]\n            if i < DASHES:\n                local t is TAKES[0][i]\n                much is (much - t[0][1]) / (t[(len of t) - 1][1] - t[0][1])\n", HABITS),
@@ -86,4 +87,20 @@ FAULTS = [
     ('a daughter keeps what she carries for you', MIND_SRC, '                if c.gift >= GIFT_LEAST and k.bar < GIFT_BELOW:\n', '                if false:\n', MIND),
     ('a daughter brings you nothing at all', MIND_SRC, '                if c.gift >= GIFT_LEAST and k.bar < GIFT_BELOW:\n', '                if k.bar < GIFT_BELOW:\n', MIND),
     ('a daughter swims home through a lane', MIND_SRC, '        x[i + S_HOME] is x[i + S_HOME] * calm\n', '', MIND),
+    ('what earlier runs showed weighs as much as ever', LINE, '            line.had[i] is BEFORE\n', '            line.had[i] is line.had[i] * 1.0\n', HABITS),
+    ('a new run forgets what you do', LINE, '            line.took[i] is line.took[i] * BEFORE / line.had[i]\n', '            line.took[i] is 0.0\n', HABITS),
+    ('three glimpses are made into a habit', LINE, '        if line.had[i] > BEFORE:\n', '        if line.had[i] > 0.0:\n', HABITS),
+    ('a clumsy mind overlooks nothing', PILOTS, '    if (roll of mind) > k.sees:\n        return 999\n', '', MIND),
+    ('a clumsy mind sees every mouth at once', CLUMSY, '    return (open_since of h) >= p.noticed[key]\n', '    return true\n', MIND),
+    ('a clumsy mind sees the leviathan come at once', CLUMSY, '        if sweep != null and not (sees_sweep of [p.skill, sweep]):\n            game.sweep is null\n', '', MIND),
+    ('a clumsy mind steers as exactly as ever', CLUMSY, '    hand_follows of [game, c, p]\n', '', MIND),
+    ('looking away calls a hunter off', CLUMSY, '            q[0].state is q[1]\n', '            q[0].t is q[0].t\n', MIND),
+    ('looking away sends the leviathan off', CLUMSY, '        game.sweep is sweep\n', '', MIND),
+    ('where a dash would end is no reason to go another way', MIND_SRC, 'S_LANE, S_DASHED, S_BLOOM', 'S_LANE, S_BLOOM', MIND),
+    ('the trainer may not touch how it swims', MIND_SRC, '    local out is [i * 2 for i in GO_SENSES]\n', '    local out is [i * 2 for i in GO_SENSES if i != S_DRIFT]\n', MIND),
+    ('whoever leaves them alone has daughters who only do not care', LINE, '        return t[0][0]\n', '        return 0.0\n', HABITS),
+    ('whoever takes them all has daughters who want no more than they were bred to', LINE, '    return t[(len of t) - 1][0]\n', '    return 1.0\n', HABITS),
+    ('whoever has seen nothing keeps away from them', LINE, '        if q[0] == 0.0:\n            return q[1]\n    return 0.0\n', '        return q[1]\n    return 0.0\n', HABITS),
+    ('whoever hunts more than she was bred to is afraid of green', LINE, '        local less is 1.0 - (clamp of [wish, 0.0, 1.0])\n', '        local less is 1.0 - wish\n', HABITS),
+    ('the table is not that of the mind that ships', LINE, '[[-1.5, 0.23], [-1.0, 0.27], [-0.5, 0.34], [0.0, 0.41], [0.25, 0.46], [0.5, 0.53], [0.75, 0.63], [1.0, 0.73],', '[[-1.5, 0.03], [-1.0, 0.05], [-0.5, 0.14], [0.0, 0.21], [0.25, 0.26], [0.5, 0.33], [0.75, 0.43], [1.0, 0.53],', HABITS),
 ]

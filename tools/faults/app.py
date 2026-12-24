@@ -168,4 +168,6 @@ FAULTS = [
     ('a card is not as tall as its words', SCREENS, '    local most is max of [len of (ui_wrap of [PART_TEXT[p][game.grows - 1], _ui.small, cw - (px of 24)]) for p in game.offer]\n', '    local most is 3\n', SCREENS_TEST),
     ('she swims behind the cards', SCREENS, '        view_draw of [app.game, app.screen == "part" or app.screen == "end"]\n', '        view_draw of app.game\n', STORY_TEST),
     ('a picture that is painted moves the pool', SCREENS, 'define app_draw(app) as:\n', 'define app_draw(app) as:\n    app.beat is app.beat + 1\n', '"$EIGENSCRIPT" test_hands.eigs keys'),
+    ('your line begins every run as sure as it ended the last', APP_SRC, '        line_begins of app.line\n', '', APP),
+    ('watching the brain makes your line forget', APP_SRC, '        line_begins of app.line\n        app.family is app.line\n        app.minds is {}\n', '        app.family is app.line\n        app.minds is {}\n    line_begins of app.line\n', APP),
 ]

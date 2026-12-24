@@ -26,7 +26,6 @@ FAULTS = [
     ("a script's daughters know everything from the start", "tools/playtest.eigs", '"kin": "taught"', '"kin": "on"', ANSWERS),
     ("a mind has to teach daughters of its own kind", "tools/playtest.eigs", 'if o.kin == "taught" and (has_key of [SKILLS, name]):', 'if o.kin == "taught":', ANSWERS),
     ("a new tool that nobody starts", "test_tools.eigs", '["bake_art", "icon_dash"], "1 pictures in"', '["sounds", "wavs", "bite"], "1 sounds in wavs"', START),
-    ("the table of wishes is measured alone, whatever was asked for", "tools/lessons.eigs", "                if beside == 1:\n", "                if false:\n", WISHES),
     ("every hint counts as read", "tools/reader.eigs", "                elif up.pictures >= up.needs:\n", "                elif true:\n", READING),
     ("whoever takes over has the bar of before", "tools/playtest.eigs", 'append of [by.heirs, f"{round of game.me.bar}"]', 'append of [by.heirs, "100"]', ANSWERS),
     ("the gifts of a daughter are not counted", "tools/playtest.eigs", 'by.gifts is by.gifts + 1', 'by.gifts is by.gifts', ANSWERS),
@@ -60,4 +59,8 @@ FAULTS = [
     ('a document shows an option that is gone', "CLAUDE.md", 'make hints HINTS="--pilot novice"', 'make hints HINTS="--player novice"', COMMANDS),
     ('an example of what_if finds no such number', ".claude/skills/see-and-measure/SKILL.md", '\'s@"tired": 132@', '\'s@"tired": 106@', COMMANDS),
     ('a tool does not say what it takes', "tools/hints.eigs", '{"pilot": "novice", ', '{"pilot": "novice", "depth": 0, ', COMMANDS),
+    ('a mind is judged with better hands than it is said to have', "eval_policy.eigs", '                    if o.hands != "":\n', '                    if o.hands == "nobody":\n', JUDGE),
+    ('and plays with them', "tools/playtest.eigs", '        if o.hands != "":\n            fly is', '        if o.hands == "nobody":\n            fly is', ANSWERS),
+    ('every wish is measured as the same one', "tools/lessons.eigs", '                line_wants of [line, habit, q[0]]\n', '                line_wants of [line, habit, MIDDLE]\n', WISHES),
+    ('daughters learn while a wish is measured', "tools/lessons.eigs", 'depth, seconds, line, 0])[1]', 'depth, seconds, line, 1])[1]', WISHES),
 ]

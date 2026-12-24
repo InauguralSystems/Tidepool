@@ -17,6 +17,7 @@
 #   --below WHAT   what the leviathan wears, as if a cell with these parts had won
 #                  the pool before: jet,coil,coil is a jet and a double coil
 #                                                                        (none)
+#   --hands P      a brain sees and steers no better than this script   (as it does)
 #   --kin WHAT     taught: daughters swim along and learn from whoever plays, as
 #                  in the game (those of a mind are of its own kind); on: they
 #                  have all that was bred; off                         (taught)
@@ -30,6 +31,7 @@
 load_file of "src/all.eigs"
 load_file of "tools/options.eigs"
 load_file of "tools/run_stats.eigs"
+load_file of "tools/clumsy.eigs"
 
 COLUMNS is ["seed", "pilot", "water", "won", "seconds", "bitten", "dodged", "bites", "kills", "swallowed", "plants", "grazers", "meat", "dashes", "daughters", "daughters_lost", "lives", "end", "parts", "crossings", "deaths", "heirs", "gifts", "kin_bites", "kin_seen"]
 # (deaths: what killed each of your cells, heirs: how much the daughter had in her bar as
@@ -42,11 +44,14 @@ for _q in PER_WATER:
         append of [COLUMNS, f"{_q}_{_w + 1}"]
 
 define options(argv) as:
-    local o is read_options of [argv, {"pilot": "novice,casual,steady,expert", "runs": 40, "first": 1001, "secs": 900, "depth": 0, "split": 0, "parts": "on", "below": "none", "kin": "taught", "waters": 0, "procs": 4, "out": "", "work": -1}, "playtest"]
+    local o is read_options of [argv, {"pilot": "novice,casual,steady,expert", "runs": 40, "first": 1001, "secs": 900, "depth": 0, "split": 0, "parts": "on", "below": "none", "hands": "", "kin": "taught", "waters": 0, "procs": 4, "out": "", "work": -1}, "playtest"]
     for name in (split of [o.pilot, ","]):
         if name != "mind" and not (has_key of [SKILLS, name]) and not (file_exists of name):
             print of f"playtest: no pilot is called {name}; there are {join of [keys of SKILLS, ", "]}, mind, and files with a mind"
             exit of 2
+    if o.hands != "" and not (has_key of [SKILLS, o.hands]):
+        print of f"playtest: no pilot is called {o.hands}, whose hands a brain could have"
+        exit of 2
     if not (list_contains of [["on", "taught", "off"], o.kin]):
         print of f"playtest: --kin is on, taught or off, not {o.kin}"
         exit of 2
@@ -97,6 +102,8 @@ define one_run(o, name, seed, brain) as:
     if not (has_key of [SKILLS, name]):
         local m is new_mind_of of brain
         fly is (game, c) => mind_pilot of [game, c, m]
+        if o.hands != "":
+            fly is with_hands_of of [SKILLS[o.hands], m, seed]
     else:
         local skill is dict_merge_of of [SKILLS[name], o.split]
         local p is new_pilot of [skill, seed]
@@ -187,7 +194,7 @@ define share_out(o) as:
     local me is exe_path of null
     local hands is []
     for p in range of o.procs:
-        append of [hands, spawn of [hire, [me, "tools/playtest.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--pilot", o.pilot, "--runs", f"{o.runs}", "--first", f"{o.first}", "--secs", f"{o.secs}", "--depth", f"{o.depth}", "--split", f"{o.split}", "--parts", o.parts, "--below", o.below, "--kin", o.kin]]]
+        append of [hands, spawn of [hire, [me, "tools/playtest.eigs", "--work", f"{p}", "--procs", f"{o.procs}", "--pilot", o.pilot, "--runs", f"{o.runs}", "--first", f"{o.first}", "--secs", f"{o.secs}", "--depth", f"{o.depth}", "--split", f"{o.split}", "--parts", o.parts, "--below", o.below, "--hands", o.hands, "--kin", o.kin]]]
     local rows is []
     for h in hands:
         local r is thread_join of h
@@ -243,6 +250,11 @@ define print_waters(o, rows) as:
         if (len of there) > 0:
             print of f"  the leviathan crossed in {len of [q for q in there if (num of q[19]) > 0]} of {len of there} runs that came to water {SWEEP_WATER + 1}"
 
+define whose_hands(o) as:
+    if o.hands == "":
+        return ""
+    return f", brains with the eyes and the hand of {o.hands}"
+
 define dict_get_or(d, k, other) as:
     if has_key of [d, k]:
         return d[k]
@@ -259,4 +271,4 @@ else:
         print_waters of [o, rows]
     if o.out != "":
         write_text of [o.out, (join of [COLUMNS, ","]) + "\n" + (join of [[join of [q, ","] for q in rows], "\n"]) + "\n"]
-    print of f"({len of rows} runs in {round of (((monotonic_ns of null) - began) / 1e9)} s; pools {o.first} to {o.first + o.runs - 1}, depth {o.depth}, daughters {o.kin}, parts {o.parts}, below {o.below})"
+    print of f"({len of rows} runs in {round of (((monotonic_ns of null) - began) / 1e9)} s; pools {o.first} to {o.first + o.runs - 1}, depth {o.depth}, daughters {o.kin}, parts {o.parts}, below {o.below}{whose_hands of o})"

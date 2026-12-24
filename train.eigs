@@ -36,10 +36,10 @@ load_file of "tools/evolve.eigs"
 SCHOOLS is [{"secs": 1, "longer": 2, "sigma": 0.18, "rate": 0.07}, {"secs": 4, "longer": 1, "sigma": 0.10, "rate": 0.02}]
 KEPT_AT is [0, 1, 3, 10, 30, 100]
 
-# One beginning in four comes out of the first school without having understood
-# what a tail is worth, and the second does not mend that (docs/MEASURED.md). So
-# several litters begin, each with changes and pools of its own, and only the one
-# whose last lives were worth most goes on.
+# One beginning in four comes out of the first school far behind the others, and has
+# not caught up after the second (docs/MEASURED.md). So several litters begin, each
+# with changes and pools of its own, and only the one whose last lives were worth most
+# goes on.
 LITTER_APART is 1000
 LAST_STEPS is 10
 

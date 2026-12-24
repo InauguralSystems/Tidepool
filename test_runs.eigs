@@ -56,7 +56,9 @@ define masher(g, t) as:
     if t % 700 == 699:
         g.me.bar is 99.9
 # plays well, or badly, and its daughter is flown by the brain
-define flown_by(who_) as:
+define flown_by(who_, daughters is null) as:
+    if daughters == null:
+        daughters is shipped
     define fly(g, t) as:
         if t == 0:
             g.fly is new_pilot of [who_, g.seed]
@@ -66,12 +68,15 @@ define flown_by(who_) as:
         script_pilot of [g, g.me, g.fly]
         for k in g.kin:
             if g.flies[f"{k.id}"] == null:
-                g.flies[f"{k.id}"] is new_mind_of of shipped
+                g.flies[f"{k.id}"] is new_mind_of of daughters
             mind_pilot of [g, k, g.flies[f"{k.id}"]]
     return fly
 
 for q in [[1, 0], [2, 3], [3, 9]]:
     play of [q[0], q[1], 3000, masher]
+# a daughter who feels nothing swims straight on, and does not live long
+play of [4, 3, 9000, flown_by of [SKILLS["casual"], blank_mind of null]]
+assert of [seen.kin_died == 1 and seen.kin_left == 1, f"daughters die and grow up ({keys of seen})"]
 # then whole runs, until everything that can happen has happened, and one was
 # won and one was lost
 runs is 0

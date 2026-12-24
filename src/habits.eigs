@@ -30,24 +30,26 @@ HABITS is 3
 DASH_HALF is 0.5
 DASH_FROM is 2.0
 
-# How many of its grazers and of its tails the mind that ships takes, for each
-# strength of the wish: 0 is not to care at all and 1 is all that was bred into it.
-# They are pairs of [wish, share taken], and a line reads them backwards: it wants a
-# thing as much as it takes to do as you do. A stronger wish than the last does not
-# get her more of what is near, only of what is far. Whoever dashes catches more, so
-# there is a row for those who save their dashes and one for those who dash.
-# Measured, not chosen: the mean of a cell of your line that swims alone and of
-# daughters who swim beside you, who leave you some of what is near and come home.
-# tools/lessons.eigs --takes 1 does the first again, and with --beside 1 the second,
-# which is needed when another mind ships or a rule about food or daughters changes.
+# How many of her grazers and of her tails a daughter takes, for each strength of the
+# wish: 1 is as much as was bred into the mind that ships, 0 is not to care at all, and
+# below that she keeps away from them, for whoever swims through the green catches
+# grazers without wanting any. They are pairs of [wish, share taken], and a line reads
+# them backwards: it wants a thing as much as it takes to do as you do. Whoever dashes
+# catches more, so there is a row for those who save their dashes and one for those
+# who dash.
+# Measured, not chosen: the daughters of a steady player, in whole runs in the first
+# pool and in the fourth. They leave you what is near you and come home, so to take as
+# much as you do they have to want it more than the mind by itself does.
+# tools/lessons.eigs --takes 1 measures it again, which is needed when another mind
+# ships or a rule about food or daughters changes.
 TAKES is [
     [
-        [[0.0, 0.45], [0.1, 0.49], [0.2, 0.53], [0.3, 0.61], [0.4, 0.67], [0.5, 0.75], [0.6, 0.80], [0.8, 0.84]],
-        [[0.0, 0.13], [0.1, 0.21], [0.2, 0.34], [0.3, 0.45], [0.4, 0.58], [0.5, 0.63]]
+        [[-1.5, 0.23], [-1.0, 0.27], [-0.5, 0.34], [0.0, 0.41], [0.25, 0.46], [0.5, 0.53], [0.75, 0.63], [1.0, 0.73], [1.5, 0.79], [2.0, 0.83], [3.0, 0.86]],
+        [[-0.3, 0.06], [0.0, 0.14], [0.25, 0.24], [0.5, 0.36], [0.75, 0.47], [1.0, 0.54], [1.5, 0.62], [2.0, 0.63]]
     ],
     [
-        [[0.0, 0.71], [0.1, 0.76], [0.2, 0.81], [0.3, 0.84], [0.4, 0.88], [0.5, 0.92], [0.6, 0.94]],
-        [[0.0, 0.15], [0.1, 0.26], [0.2, 0.40], [0.3, 0.53], [0.4, 0.67], [0.5, 0.73]]
+        [[-1.5, 0.39], [-1.0, 0.48], [-0.5, 0.58], [0.0, 0.70], [0.25, 0.74], [0.5, 0.81], [0.75, 0.89], [1.0, 0.93], [1.5, 0.96], [2.0, 0.97], [3.0, 0.98]],
+        [[-0.3, 0.08], [0.0, 0.15], [0.25, 0.26], [0.5, 0.41], [0.75, 0.53], [1.0, 0.62], [1.5, 0.70], [2.0, 0.72]]
     ]
 ]
 
@@ -67,6 +69,10 @@ DOUBT is 1.0
 KEEP is 0.95
 # after so many it says what it has seen
 SEEN_ENOUGH is 3.0
+# And what earlier runs showed counts for no more than so many of them when a run
+# begins. Whoever plays in another way today, or sits down after somebody else, has
+# daughters who follow within minutes, and whoever does not change notices nothing.
+BEFORE is 5.0
 
 # A grazer is near within so many units of you, and left alone when you have been
 # near one for so many ticks without eating any.
@@ -117,19 +123,27 @@ define mind_of_line(line) as:
 define wish_for(habit, share, dashes) as:
     local t is TAKES[dashes][habit]
     if share <= t[0][1]:
-        return 0.0
+        return t[0][0]
     for i in range of ((len of t) - 1):
         if share < t[i + 1][1]:
             return t[i][0] + (t[i + 1][0] - t[i][0]) * (share - t[i][1]) / (t[i + 1][1] - t[i][1])
-    return 1.0
+    return t[(len of t) - 1][0]
+
+# What she takes who has seen nothing of you, and has no wish either way.
+define _takes_unasked(habit) as:
+    for q in TAKES[0][habit]:
+        if q[0] == 0.0:
+            return q[1]
+    return 0.0
 
 # Let her want it that much, and green so much the more if she does not hunt.
 define line_wants(line, habit, wish) as:
     local q is [S_PREY, S_TAIL][habit]
     line.own[q * 2] is wish * line.w[q * 2]
     if habit == HUNTS:
-        line.own[S_PLANT * 2] is (GREEN_MORE - 1.0) * (1.0 - wish) * line.w[S_PLANT * 2]
-        line.own[S_BLOOM * 2] is (BLOOM_MORE - 1.0) * (1.0 - wish) * line.w[S_BLOOM * 2]
+        local less is 1.0 - (clamp of [wish, 0.0, 1.0])
+        line.own[S_PLANT * 2] is (GREEN_MORE - 1.0) * less * line.w[S_PLANT * 2]
+        line.own[S_BLOOM * 2] is (BLOOM_MORE - 1.0) * less * line.w[S_BLOOM * 2]
 
 # Let her dash at a meal, or not, whatever she was bred to. A dash is worth it when
 # what draws her is more than what holds her back, here when she is half full; at
@@ -151,7 +165,7 @@ define _fills_up(line, i) as:
 
 # What the counts say, and as weights, ready to add to those she is born with.
 define _own_weights(line) as:
-    local born is [TAKES[0][HUNTS][0][1], TAKES[0][BITES][0][1], 0.0]
+    local born is [_takes_unasked of HUNTS, _takes_unasked of BITES, 0.0]
     for i in range of HABITS:
         line.habits[i] is (line.took[i] + DOUBT * born[i]) / (line.had[i] + DOUBT)
     local dashes is 0
@@ -167,6 +181,14 @@ define _own_weights(line) as:
             if _fills_up of [line, i]:
                 waits is 1.0
             line.own[S_DIVIDE * 2 + i] is waits - line.w[S_DIVIDE * 2 + i]
+
+# A run of yours begins.
+define line_begins(line) as:
+    for i in range of HABITS:
+        if line.had[i] > BEFORE:
+            line.took[i] is line.took[i] * BEFORE / line.had[i]
+            line.had[i] is BEFORE
+    _own_weights of line
 
 # You had a chance, and took it (1) or did not (0).
 define _chance(line, habit, taken) as:

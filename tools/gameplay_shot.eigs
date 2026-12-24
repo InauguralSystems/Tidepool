@@ -1,11 +1,13 @@
-# The picture in the README, and the real frame that the graphics oracle inspects: the
-# brain plays until a hunter of the fourth water has fixed its aim at it close by, with
-# its daughter beside it. One frame is drawn, and the window holds it until it has been
-# captured (`make shot`). Not every pool comes to such a moment: then the next one is
-# tried, and after a few it says so and shows nothing.
+# The picture in the README, and the real frame that the graphics oracle inspects: a
+# scripted player plays until a hunter of the fourth water has fixed its aim at them
+# close by, with their daughter beside them. One frame is drawn, and the window holds it
+# until it has been captured (`make shot`). Not every pool comes to such a moment: then
+# the next one is tried, and after a few it says so and shows nothing. (Not the brain:
+# each one that is bred plays differently, and the last was always gone by then.)
 load_file of "src/all.eigs"
+load_file of "tools/reader.eigs"
 
-FIRST_POOL is 18
+FIRST_POOL is 36
 POOLS_TRIED is 12
 WATER is 3
 CLOSE is 5.0
@@ -29,11 +31,19 @@ define is_the_moment(g) as:
 
 # the program in that moment, or null if this pool has none
 define played(pool) as:
-    local app is new_app of [pool, blank_record of null, load_minds of null]
+    # somebody who knows everything the game would tell, so it says nothing
+    local record is blank_record of null
+    record.learned is [g.id for g in GUIDE]
+    local app is new_app of [pool, record, load_minds of null]
     app_resize of [W, H]
-    app.other is pool - 1
-    app_start of [app, "brain"]
+    app.seed is pool - 1
+    app_start of [app, "you"]
+    local pilot is new_pilot of [SKILLS["steady"], pool]
     loop while app.game.over == 0 and app.game.water <= WATER:
+        if app.screen == "part":
+            app.since is UNREAD
+            app_press of [app, "part0"]
+        script_plays of [app, pilot]
         app.idle is 0
         app_tick of app
         app.events is []
@@ -50,8 +60,7 @@ for pool in range of [FIRST_POOL, FIRST_POOL + POOLS_TRIED]:
 if app == null:
     print of f"gameplay_shot: no such moment in the pools {FIRST_POOL} to {FIRST_POOL + POOLS_TRIED - 1}"
     exit of 1
-# as somebody sees it who swims there, without a sentence over it
-app.who is "you"
+# without a sentence over it
 app.guide.now is ""
 app.story.news is ""
 app_draw of app
