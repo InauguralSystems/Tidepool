@@ -24,7 +24,7 @@ RUN apt-get update \
 # *run* it. eigenscript resolves its stdlib relative to the binary (../lib).
 # The game brings its own font and pictures; light is painted with the additive
 # blend mode.
-ARG EIGS_REF=v0.49.0
+ARG EIGS_REF=v0.49.2
 RUN mkdir -p /opt/eigenscript && cd /opt/eigenscript && git init -q \
  && git remote add origin https://github.com/InauguralSystems/EigenScript.git \
  && git fetch -q --depth 1 origin "${EIGS_REF}" && git checkout -q FETCH_HEAD \
